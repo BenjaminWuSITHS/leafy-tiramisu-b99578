@@ -15,6 +15,11 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.0.20
+<!-- date: 2026-11-21T14:34 -->
+<!-- picture: changelog/1.0.20/staten-island-tech-femboy-estimate-infog-2.png | new AM update? -->
+new plugins update lol: make cool stuff
+
 ## 1.0.19
 <!-- date: 2026-11-19T21:42 -->
 - Pet editor, Layers: a new switch, Show the Missing area, hides the red stripes over what other parts hide, so you can see what you draw. Press H to hide them or show them again; the Bucket still fills a hidden piece in one click.

@@ -326,6 +326,14 @@ body.free-speed .tspeed{display:flex}
 :is(#list li,#allCard).playing .tplay{color:var(--accent);border-color:var(--accent)}
 :is(#list li,#allCard).muted .tmute{color:#e53935}
 :is(#list li,#allCard).muted .trow2 input[type=range]{opacity:.45}
+/* Plugins (desktop app, pluginui.js): the card's last row — Loop on the left, the Plugins button on the right, with how
+   many are on the track (yellow while one of them is missing or can't play) */
+.tfoot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tplug{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;font-size:.85rem;border-radius:8px}
+.tplugN{min-width:20px;padding:1px 6px;border-radius:999px;background:color-mix(in srgb,var(--accent) 22%,transparent);font-size:.75rem;line-height:1.3;text-align:center;font-variant-numeric:tabular-nums}
+.tplugN[hidden]{display:none}
+.tplugN.warn{background:#fff4d6;color:#5c4300}
+@media (prefers-color-scheme:dark){.tplugN.warn{background:#3a2f12;color:#ffe08a}}
 /* "All tracks": edits every track at once */
 #allCard[hidden]{display:none}
 #allCard{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
@@ -686,6 +694,90 @@ body.bgm.bgm-fill:not(.phone) #viz{--ui-bg:0;border-top-color:transparent;box-sh
   #petPicDlg .pp-none{padding:8px 16px 0}
   #petPicDlg .pp-foot,#updDlg .pp-foot,#petSheetDlg .pp-foot{padding:10px 16px 14px}
   #petPicDlg .pp-foot button,#updDlg .pp-foot button,#petSheetDlg .pp-foot button{flex:1}
+}
+/* Plugins (desktop app, pluginui.js): a track's plugins, or the score's, in the look of the dialogs above. Each plugin is a
+   row: its grip (drag it up or down), its name and maker (and why it's greyed, if it is), on / off, Open (its own window;
+   pressed while that's open), the arrows (the keyboard's way to move it), remove. Add plugin… puts the search box and the
+   list in their place. Settings → Plugins: the folders (the usual ones grey, your own with ×), Scan, what was found, and
+   the files that couldn't be used. */
+#plugDlg{width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 24px);padding:0;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);box-shadow:0 16px 48px rgba(0,0,0,.4)}
+#plugDlg[open]{display:flex;flex-direction:column}
+#plugDlg:not([open]){display:none}
+#plugDlg::backdrop{background:rgba(0,0,0,.5)}
+#plugDlg [hidden],#plugSet [hidden]{display:none}
+#plugDlg h3{display:flex;align-items:center;min-width:0;margin:0;padding:18px 20px 6px;font-size:1.05rem}
+#plugDlg .pl-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#plugDlg .pl-body{flex:1 1 auto;min-height:0;overflow:auto;padding:6px 20px 0}
+#plugDlg .pp-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px 16px}
+#plugDlg .pp-foot button{min-width:96px}
+.pl-chain{margin:0 0 12px}
+.pl-item{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.pl-item:last-child{border-bottom:1px solid var(--line)}
+.pl-item.pl-dragging{opacity:.5}
+.pl-item.pl-dropb{box-shadow:inset 0 2px 0 var(--accent)}
+.pl-item.pl-dropa{box-shadow:inset 0 -2px 0 var(--accent)}
+.pl-grip{flex:none;display:grid;place-items:center;width:18px;height:28px;color:var(--muted);cursor:grab}
+.pl-grip svg{width:16px;height:16px;fill:currentColor}
+.pl-what{flex:1;min-width:0}
+.pl-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:.92rem}
+.pl-sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:.78rem}
+.pl-why{color:#d0473f;font-size:.78rem;line-height:1.35}
+.pl-item.pl-gone .pl-name,.pl-item.pl-gone .pl-sub{opacity:.55}
+.pl-item.pl-byp .pl-name{color:var(--muted)}
+.pl-ara{display:inline-block;margin-left:4px;padding:0 5px;border:1px solid color-mix(in srgb,var(--accent) 60%,transparent);border-radius:4px;color:var(--accent);font-size:.68rem;font-weight:700;line-height:1.5;vertical-align:1px}
+.pl-open{flex:none;padding:5px 10px;font-size:.85rem}
+.pl-open[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.pl-mv{flex:none;width:28px;height:28px;padding:0;display:grid;place-items:center;border-radius:7px}
+.pl-mv svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.pl-mv:disabled,.pl-open:disabled,.pl-item .x:disabled{opacity:.35;cursor:default}
+.pl-empty,.pl-none{margin:4px 0 12px;color:var(--muted);font-size:.9rem}
+.pl-cant{margin:0 0 12px;color:#d0473f;font-size:.85rem}
+.pl-stop{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px;padding:8px 12px;border:1px solid #e8b931;border-radius:8px;background:#fff4d6;color:#5c4300;font-size:.9rem}
+.pl-stop button{padding:5px 10px;font-size:.85rem}
+.pl-prog{display:flex;align-items:center;gap:10px;margin:-6px 0 12px;color:var(--muted);font-size:.82rem}
+.pl-prog progress{flex:1;min-width:0;height:8px;border:none;border-radius:999px;overflow:hidden;-webkit-appearance:none;appearance:none;background:color-mix(in srgb,var(--fg) 14%,transparent)}
+.pl-prog progress::-webkit-progress-bar{background:transparent}
+.pl-prog progress::-webkit-progress-value{background:var(--accent)}
+.pl-prog progress::-moz-progress-bar{background:var(--accent)}
+.pl-pct{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pl-list{max-height:min(46vh,360px);overflow:auto;margin:0 0 12px;border:1px solid var(--line);border-radius:8px}
+.pl-group{margin:0;padding:8px 12px 4px;color:var(--muted);font-size:.78rem;font-weight:600}
+.pl-pick{display:flex;flex-direction:column;align-items:flex-start;width:100%;min-width:0;padding:7px 12px;border:none;border-radius:0;background:transparent;text-align:left}
+.pl-pick:hover,.pl-pick:focus-visible{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.pl-pick .pl-name,.pl-pick .pl-sub{max-width:100%}
+.pl-pick:disabled{opacity:.5;cursor:progress}
+.pl-msg{min-height:1.3em;margin:0 0 6px;color:var(--muted);font-size:.85rem}
+.pl-folders{margin:0 0 10px}
+.pl-folders li{display:flex;align-items:center;gap:8px;min-height:30px;font-size:.82rem;overflow-wrap:anywhere}
+.pl-folders .pl-fname{flex:1;min-width:0}
+.pl-folders .pl-usual{color:var(--muted)}
+.pl-found{margin:0 0 12px;font-size:.85rem}
+.pl-bad{margin:0 0 12px}
+.pl-bad li{padding:5px 0;border-top:1px solid var(--line);font-size:.82rem;overflow-wrap:anywhere}
+.pl-bad .pl-bname{display:block;font-weight:600}
+.pl-bad .pl-bwhy{display:block;color:var(--muted)}
+#plugScoreBtn{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 10px;font-size:.85rem}
+#plugScoreBtn.pl-warn{border-color:#e8b931}
+/* 1.0.20, plugin tracks: Add track under the tracks; a plugin track's panel (its instrument first, Play the score's notes) */
+#plugAddRow{margin:0 0 12px}
+#plugAddRow .pl-addtrack{display:flex;align-items:center;justify-content:center;gap:6px;padding:7px 8px;border-style:dashed;border-radius:8px}
+#plugAddRow .pl-addtrack svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.pl-item.pl-inst .pl-grip{visibility:hidden}
+.pl-item .x.arm{color:#fff;background:#d0473f;border-color:#d0473f}
+.pl-notes{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:.9rem;cursor:pointer}
+.tplug.pl-rec .tplugN{background:color-mix(in srgb,var(--accent) 40%,transparent)}
+/* 1.0.20, singers: a singer's notes as the score (its panel's line and Use …'s notes as the score; Settings → Score) */
+.pl-singrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 12px}
+.pl-singl{color:var(--muted);font-size:.85rem}
+.pl-use{padding:5px 10px;font-size:.85rem}
+#plugSingRow[hidden]{display:none}
+.pl-singsel{max-width:170px}
+@media (prefers-color-scheme:dark){.pl-stop{border-color:#8a6a1a;background:#3a2f12;color:#ffe08a}}
+@media (max-width:480px){
+  #plugDlg h3{padding:16px 16px 6px}
+  #plugDlg .pl-body{padding-left:16px;padding-right:16px}
+  #plugDlg .pp-foot{padding:10px 16px 14px}
+  #plugDlg .pp-foot button{flex:1}
 }
 /* What's new (newsOpen): every version of CHANGELOG.md on a page of its own. A dialog nearly as big as the window, as the
    pet editor is, so that it opens over anything, the update popup too, and the player behind it leaves its keys alone;
@@ -2891,6 +2983,7 @@ function addTrack(file) {
 
   Object.assign(audio, { _li: li, _tab: tab, _crow: crow, _cin: cin, _warn: li.querySelector('.warnIco') });
   list.appendChild(li);
+  if (window.MAPPluginUI) MAPPluginUI.card(audio); // (desktop app: the card's Plugins button, pluginui.js)
   // Slide in once — only where it can be seen (a hidden panel would replay it every time it's opened)
   slideIn(li, !$('viewTracks').hidden);
   slideIn(tab, true);
@@ -2905,6 +2998,7 @@ function addTrack(file) {
 }
 function removeTrack(audio) {
   audio._gone = true;
+  if (window.MAPPluginUI) MAPPluginUI.gone(audio); // (its plugins go with it — onto its new self while the audio engine adds the tracks again)
   if (!ENG.on && wantPlay && !stdClk.on && tracks.some(x => x !== audio && x._held)) { // (the clock mustn't go by a track that's still waiting: it runs on by itself until the tick starts the lead-in)
     const n = performance.now();
     Object.assign(stdClk, { on: true, at: songTime(), t0: n, until: n + 400 });
@@ -4462,7 +4556,7 @@ function engAttach(a, file) {
     node.port.postMessage({ cmd: 'data', L: pcm.L.buffer, R: pcm.R ? pcm.R.buffer : null, ix: pcm.ix ? pcm.ix.buffer : null, len: pcm.len },
       [pcm.L.buffer, ...(pcm.R ? [pcm.R.buffer] : []), ...(pcm.ix ? [pcm.ix.buffer] : [])]); // (handed over, not copied)
     node.port.postMessage({ cmd: 'loop', on: a._loop });
-    node.connect(a._an);
+    node.connect(a._plugIn || a._an); // (1.0.20: through its plugins' stream when it has one, pluginaudio.js)
     a._node = node;
     engFloor(a);
     a._bytes = pcm.bytes;
@@ -4492,6 +4586,55 @@ function engDetach(a) {
     a._bytes = 0;
   }
   engPickReporter();
+}
+/* 1.0.20, plugin tracks (pluginui.js): a track's sound replaced by another file in its place — the same card, name, volume,
+   mute, colour, loop, shift and place in the list; its file and length change. Precise engine: the new file is decoded on
+   the side while everything plays on (nothing pauses for it), then its player takes over on one sample: the old one fades
+   out (8 ms) as the new one fades in (6 ms), as a stop and a start do. Standard engine: as a file that is added (it loads,
+   and what plays waits for it). → a promise: whether it took (false: the track went, or another file came meanwhile). */
+function swapTrackFile(a, file) {
+  if (!a || a._gone || !tracks.includes(a) || !file) return Promise.resolve(false);
+  a._swap = file;
+  if (!a._eng) { a._file = file; return attachMedia(a, file).then(() => !a._gone && a._file === file); }
+  const stale = () => a._gone || a._swap !== file;
+  const job = ENG.queue.then(async () => {
+    if (stale()) return false;
+    await engLoadModule();
+    const buf = await file.arrayBuffer();
+    if (stale()) return false;
+    const ab = await decodeAudio(buf);
+    if (stale()) return false;
+    const pcm = await toPCM16(ab, null, true);
+    if (stale()) return false;
+    if (ENG.used - (a._bytes || 0) + pcm.bytes > ENG.budget && $('audioEngine').value !== 'precise') throw Object.assign(new Error('memory'), { mem: true });
+    const node = new AudioWorkletNode(actx, 'track-player', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+    node.port.onmessage = e => engReport(e.data);
+    node.port.postMessage({ cmd: 'data', L: pcm.L.buffer, R: pcm.R ? pcm.R.buffer : null, ix: pcm.ix ? pcm.ix.buffer : null, len: pcm.len },
+      [pcm.L.buffer, ...(pcm.R ? [pcm.R.buffer] : []), ...(pcm.ix ? [pcm.ix.buffer] : [])]);
+    node.port.postMessage({ cmd: 'loop', on: a._loop });
+    const old = a._node, sr = actx.sampleRate;
+    node.connect(a._plugIn || a._an); // (into its plugins' stream when it has one, as engAttach's)
+    ENG.used += pcm.bytes - (a._bytes || 0);
+    Object.assign(a, { _node: node, _file: file, _bytes: pcm.bytes, _failed: false, duration: pcm.len / sr, readyState: 4 });
+    engFloor(a);
+    if (ENG.reporter === a) node.port.postMessage({ cmd: 'report', on: true }); // (the track that tells the shared clock: now by its new player)
+    if (ENG.playing) { // (as engJoin, and the old player stops on that same sample)
+      const t = Math.max(actx.currentTime + 0.05, ENG.rep && ENG.rep.start ? ENG.rep.t : 0, ENG.from ? ENG.from.t : 0), at = engFrame(t), clk = engNow(t);
+      node.parameters.get('speed').setValueAtTime(ENG.speed, actx.currentTime);
+      node.port.postMessage({ cmd: 'play', pos: trackPos(a, clk) * sr, clk: clk * sr, r: FREE.on ? a._spd : 1, at, seq: ENG.seq });
+      if (old) old.port.postMessage({ cmd: 'stop', at, seq: ENG.seq });
+    }
+    if (old) {
+      old.port.onmessage = null;
+      setTimeout(() => { old.port.postMessage({ cmd: 'free' }); try { old.disconnect(); } catch (e) {} }, ENG.playing ? 250 : 0);
+    }
+    engPickReporter();
+    checkLengths();
+    syncNotify();
+    return true;
+  });
+  ENG.queue = job.then(() => sleep(40), () => {});
+  return job.catch(err => { if (err && err.mem) engOutOfMemory(); return false; });
 }
 /* One node reports the shared position back (all of them hold the same one). */
 function engPickReporter() {
@@ -4711,6 +4854,7 @@ function engSpeedNow() {
     p.cancelScheduledValues(t);
     p.setValueAtTime(v, t);
   });
+  if (window.MAPPlugins) MAPPlugins._speed(v, t); // (1.0.20: the plugins' streams too, from the same block)
 }
 function setSync(f) { if (ENG.sync !== f) { ENG.sync = f; engSpeedNow(); } }
 /* Start every track at song position pos, `delay` s from now (all on the same sample). */
@@ -4732,6 +4876,7 @@ function engStop() {
   ENG.pausedAt = Math.max(-audioOffset, engNow(t));
   ENG.seq++;
   engPost({ cmd: 'stop', at: engFrame(t), seq: ENG.seq });
+  if (window.MAPPlugins) MAPPlugins._eng('stop', ENG.pausedAt, engFrame(t)); // (1.0.20: the plugins' streams stop on the same sample)
   ENG.playing = false;
   ENG.rep = null;
   ENG.from = null;
@@ -4777,6 +4922,7 @@ function engJoin(a) { // a track that finished decoding while playing joins on t
    position (where it is on its own line, or — after a seek / Sync — to `pos` too) at its own speed.
    A track with a shift of its own goes that much before it: the nodes keep the same clock either way. */
 function freePost(cmd, pos, at, keep, xf) {
+  if (window.MAPPlugins) MAPPlugins._eng(cmd, pos, at, xf); // (1.0.20: the plugins' streams start / jump with them, on the same sample)
   const sr = actx.sampleRate;
   if (!FREE.on && !tracks.some(a => a._shift)) { engPost({ cmd, pos: pos * sr, r: 1, at, xf, seq: ENG.seq }); return; }
   if (FREE.on && !keep) freeReset(pos);
@@ -4797,10 +4943,13 @@ function restoreTrack(a, k) {
   applyGain(a);
   if (k.custom) { a._custom = true; setTrackColor(a, k.color); }
   else a._custom = false; // (recolorTracks gives it its automatic colour)
+  a._plugs = Array.isArray(k.plugins) && k.plugins.length ? k.plugins : null; // (its plugins as the project has them — pluginui.js puts them on it; where there are none, the phone, they stay as they are)
+  a._ptrack = k.plugTrack && typeof k.plugTrack === 'object' ? k.plugTrack : null; // (1.0.20: a plugin track — its instrument makes its sound, its file is the last recording of it; kept as it is where there are no plugins)
+  a._ou = k.ouTrack && typeof k.ouTrack === 'object' ? k.ouTrack : null; // (1.0.20: a track that came from OpenUtau — its mark, so a later link finds it again; kept as it is where there's no link: openutauui.js)
   updateAllCard();
 }
 function rebuildTracks(useEng) {
-  const keep = tracks.map(a => ({ file: a._file, vol: a._vol, loop: a.loop, muted: a._muted, show: a._show, color: a._color, custom: a._custom, spd: a._spd, shift: a._shift }));
+  const keep = tracks.map(a => ({ file: a._file, ouTrack: a._ou, vol: a._vol, loop: a.loop, muted: a._muted, show: a._show, color: a._color, custom: a._custom, spd: a._spd, shift: a._shift, plugins: a._plugs, plugTrack: a._ptrack }));
   const at = nowT;
   pauseAll();
   ENG.rebuilding = true;
@@ -5680,8 +5829,14 @@ function mediaList() {
 }
 /* What a medium's own time needs to be song time: a track's place on the timeline, or (with nothing but a video) the video's. */
 const mediaOff = m => (m === bg ? -videoOffset : audioOffset + m._shift);
+/* (1.0.20) How long a track lasts in the song: its file's length — but a plugin track (Add track: an instrument plugin makes
+   its sound, its file is the last recording of that) lasts as long as what its plugin holds while that plugin is running
+   (pluginui.js liveLen: its singer's last note + 2 s, the score's end when it plays the score's notes, 10 s at least): what
+   is heard then is the plugin itself, and the song must not end where an older or an empty recording ends. Where there are
+   no plugins (the phone, a browser) and when its plugin isn't running: the file's length, as ever. */
+const songLen = m => (m._ptrack && window.MAPPluginUI && MAPPluginUI.liveLen ? Math.max(m.duration, MAPPluginUI.liveLen(m) || 0) : m.duration);
 function total() { // (the end of the last thing: a track ends at its length + S + its own shift)
-  let T = Math.max(0, tracks.length ? audioOffset : 0, ...mediaList().map(m => isFinite(m.duration) ? m.duration + mediaOff(m) : 0));
+  let T = Math.max(0, tracks.length ? audioOffset : 0, ...mediaList().map(m => isFinite(m.duration) ? songLen(m) + mediaOff(m) : 0));
   if (FREE.on) for (const a of tracks) { // a slowed-down track takes longer: the song lasts until it's done
     if (a._spd >= 1 || a.loop || !isFinite(a.duration)) continue;
     const f = a._fa || { c: 0, p: 0 };
@@ -6073,6 +6228,7 @@ function pauseAll() {
   unmuteMaster();
   refreshTrackStates();
   if (!LIM.node && ENG.mod) setTimeout(limIn, 200); // (the limiter, had it waited for a pause: once the sound has faded)
+  if (window.MAPPlugins) MAPPlugins._kick(); // (1.0.20: the plugins' streams stop with it — the standard engine's at once)
 }
 function seekTo(frac) {
   wheelStop(); // (any seek takes over from a scroll over the roll that hasn't landed yet: it never lands after this)
@@ -6273,7 +6429,7 @@ function airPause(fn) {
 function allBeforeStart() {
   if (isLoading() || !tracks.every(a => isFinite(a.duration) && a.duration > 0)) return false;
   if (!total()) say("All the audio is before the song's start: move Audio later to hear it");
-  else if (tracks.every(a => trackFloor(a) >= a.duration)) say("All the audio is cut or before the song's start: there's nothing to hear");
+  else if (tracks.every(a => trackFloor(a) >= songLen(a))) say("All the audio is cut or before the song's start: there's nothing to hear"); // (1.0.20, songLen: a plugin track whose plugin is running has its sound past its recording's end)
   else return false;
   return true;
 }
@@ -7675,6 +7831,11 @@ function timeTicks(raw, tpq) {
 /* Ticks per beat: the setting, or (Auto) 960 — unless the score then clearly doesn't fit the
    longest audio track (or the video): ending well after it, or before a third of it. */
 function chooseTpq(raw, forceAuto) {
+  // (1.0.20, standin/byhand) A score read from a live singer's own state (a VoiSona Song on a track: the plugins' score finder) is
+  // KNOWN: 960 ticks a beat — not the setting's, not guessed. Auto judges by the tracks' lengths, and a plugin track's
+  // own sound is made FROM these notes: a new one is 1 s of silence (four notes drawn at 0.5 … 4.0 s were shown at
+  // 0.25 … 2.0 s), and a song being written covers only part of the music. A .tssln or .ccs file the user adds is as ever.
+  if (raw.fixed > 0) return raw.fixed;
   if (!forceAuto && scoreTpqSel.value !== 'auto') return +scoreTpqSel.value;
   let ref = 0, own = 0;
   tracks.forEach(a => {
@@ -8797,14 +8958,14 @@ async function parseScoreFile(list, bad) {
   if (kind === 'USTX') return scoreFromUSTX(parseYAML(decodeText(await f.arrayBuffer())));
   if (kind === 'MIDI') { const buf = await f.arrayBuffer(); return parseVSQ(buf) || parseMIDI(buf); } // (a VOCALOID1 .mid keeps its notes and words in text events: parseVSQ; any other MIDI file is read as ever)
   if (kind === 'VOCALOID') return parseVocaloid(f); // (.vsqx, .vsq, .vpr, .vprx: by what is in the file)
-  if (kind === 'VoiSona' || kind === 'CeVIO') { const raw = await parseVoiSona(await f.arrayBuffer()); return timeTicks(raw, chooseTpq(raw)); }
+  if (kind === 'VoiSona' || kind === 'CeVIO') { const raw = await parseVoiSona(await f.arrayBuffer()); if (f.mapTicks > 0) raw.fixed = +f.mapTicks; return timeTicks(raw, chooseTpq(raw)); } // (mapTicks: a singer plugin's own state — the plugins' score finder says its ticks a beat: chooseTpq)
   if (kind === 'MusicXML') return parseXMLScore(f);
   if (kind === 'S5P') return parseS5P(await f.text());
   if (kind === 'Piapro Studio') return parsePPSF(f);
   if (kind === 'UtaFormatix') return parseUfdata(await f.text());
   return parseSVP(await f.text());
 }
-async function loadScore(f) { // f: a score file, or a list of .ust files (one part each)
+async function loadScore(f, quiet) { // f: a score file, or a list of .ust files (one part each). quiet (1.0.20, follow — pluginui.js: a singer plugin's notes, followed as they change): loaded without a word
   const my = ++scoreGen;
   const list = Array.isArray(f) ? f : [f], bad = [];
   f = list[0];
@@ -8824,7 +8985,7 @@ async function loadScore(f) { // f: a score file, or a list of .ust files (one p
     fillMainSelect();
     applyRoll();
     retimeScore(false);
-    say(parsed.notes.length + ' notes loaded' + (ust && ust.length > 1 ? ' · ' + ust.length + ' parts' : '') +
+    if (!quiet) say(parsed.notes.length + ' notes loaded' + (ust && ust.length > 1 ? ' · ' + ust.length + ' parts' : '') +
         (bad.length ? " · couldn't read " + (bad.length === 1 ? bad[0] : bad.length + ' files') : ''));
   } catch (err) {
     // (why, where a reader can say it in plain words — a kind of file that isn't known, an older kind, no notes: scoreErr)
@@ -9730,7 +9891,7 @@ function smoothTime(raw, playing) {
   return t;
 }
 function synthStep(now, playing) {
-  const want = synthOn.checked && playing;
+  const want = synthOn.checked && playing && !(window.MAPPlugins && MAPPlugins._scoreLive()); // (1.0.20: an instrument plugin plays the score instead)
   for (const [n, v] of voices) {
     if (!want || now < n.s || now >= n.e) {
       v.g.gain.setTargetAtTime(0, actx.currentTime, 0.03);
@@ -12462,7 +12623,8 @@ function checkLengths() {
   // (len: where it ends on the song's time. name: what a warning you've closed goes by; label: what it says, a moved thing saying so)
   const moved = (name, by) => (by ? { name, label: name + ' (moved ' + syOff(by) + ')', moved: true } : { name, label: name });
   tracks.forEach(a => {
-    if (!isFinite(a.duration) || !(a.duration > 0)) return;
+    if (!isFinite(a.duration) || !(a.duration > 0) || a._ptrack) return; // (1.0.20: a plugin track's length follows the song by itself — its recording lasts the song and its sound's end)
+    if (a._ou) return; // (1.0.20: a track from OpenUtau ends where its last sung part does, by design: openutauui.js)
     const own = FREE.on && a._spd !== 1 ? 0 : a._shift; // (at a speed of its own a track's number doesn't say where it ends: it's taken as its file, as with none)
     items.push({ ...moved(a._name, syncRound(audioOffset + own)), len: Math.max(0.01, a.duration + audioOffset + own), track: a });
   });
@@ -13203,6 +13365,7 @@ function resetSettings(keepDevice) {
    else is touched. Reset everything, a project opening, background mode and Remove all files each do the rest of what
    they do themselves. */
 function dropFiles() {
+  if (window.MAPOpenUtau) MAPOpenUtau.dropped(); // (1.0.20: the link with OpenUtau stops — what comes next isn't its song; openutauui.js)
   pauseAll();
   tracks.slice().forEach(removeTrack);
   if (bgFile || bg.getAttribute('src')) bgClear.click(); // (also a video still waiting to be read in)
@@ -13217,6 +13380,7 @@ function resetAll(keepDevice) {
   if (!keepDevice && BGM.on) bgmStop(); // (Reset everything ends background mode; its songs loading reset the rest)
   if (!keepDevice && COVER.on) coverStop();
   if (!keepDevice && ND.want) ndSwitch(false); // (No-delay AirPlay is this device's too, like Speaker delay)
+  if (!keepDevice && window.MAPPluginUI) MAPPluginUI.reset(); // (the score's plugins go too; a track's go with the track)
   dropFiles();
   vsync.lead = 0.15; vsync.go = 0.05;
   glow.prev = null;
@@ -13314,7 +13478,7 @@ setInterval(filesUI, 300);
    ===================================================================== */
 const projName = $('projName'), projList = $('projList'), projStatus = $('projStatus');
 let currentProject = null;
-const DEVICE_SETTINGS = ['gfxQuality', 'preloadMem', 'audioEngine', 'syncMode', 'spkDelay', 'spkWas', 'syncStep'];
+const DEVICE_SETTINGS = ['gfxQuality', 'preloadMem', 'audioEngine', 'syncMode', 'spkDelay', 'spkWas', 'syncStep', 'plugFolders']; // (plugFolders: Settings → Plugins, the folders of this computer's plugins)
 const deviceSetting = id => id.startsWith('dbg') || DEVICE_SETTINGS.includes(id);
 function clearCurrentProject() {
   currentProject = null;
@@ -18007,6 +18171,7 @@ function packProjects(ps, recs) {
 async function exportProjects(ids) {
   dataBusy++;
   try {
+    if (window.MAPPluginUI) await MAPPluginUI.flush(); // (plugins, desktop app: read from the host first, as for every save; what goes out is the projects as saved)
     const all = await listProjects();
     const ps = ids ? all.filter(p => ids.includes(p.id)) : all;
     if (!ps.length) { say('No projects to export yet'); return; }
@@ -18027,6 +18192,7 @@ async function exportCurrent() {
   try {
     const first = tracks[0] ? tracks[0]._name : bgFile ? bgFile.name : svp.srcFiles && svp.srcFiles[0] ? svp.srcFiles[0].name : svp.fileName;
     const name = (projName.value.trim() || (currentProject && currentProject.name) || String(first || '').replace(/\.[^.]+$/, '') || 'Project').slice(0, 80);
+    if (window.MAPPluginUI) await MAPPluginUI.flush(); // (plugins, desktop app: each one's settings as they are now go into it)
     const now = Date.now(), { p, files } = projectOfNow({ id: currentProject ? currentProject.id : newId(), name, created: now, updated: now });
     say('Exporting…');
     if (currentProject) { const q = await getProject(currentProject.id).catch(() => null); if (q && q.dances) p.dances = q.dances; } // (the dances made for this song go with it, as its saved project has them)
@@ -18325,7 +18491,8 @@ function projectOfNow(head) {
   const p = {
     ...head,
     tracks: tracks.map(a => ({ key: keep(a._file), name: a._name, vol: a._vol, loop: a.loop, muted: !!a._muted,
-                               show: a._show, color: a._color, custom: !!a._custom, ...(a._spd !== 1 ? { spd: a._spd } : {}), ...(a._shift ? { shift: a._shift } : {}) })),
+                               show: a._show, color: a._color, custom: !!a._custom, ...(a._spd !== 1 ? { spd: a._spd } : {}), ...(a._shift ? { shift: a._shift } : {}),
+                               ...(a._plugs ? { plugins: a._plugs } : {}), ...(a._ptrack ? { plugTrack: a._ptrack } : {}) })), // (its plugins: pluginui.js's flush brings them up to date first. plugTrack: a plugin track's mark)
     video: bgFile ? keep(bgFile) : null,
     videoName: bgFile ? bgFile.name : null,
     score: svp && svp.srcFile ? keep(svp.srcFile) : null,
@@ -18333,10 +18500,13 @@ function projectOfNow(head) {
     scoreName: svp ? svp.fileName : null,
     scoreNames: svp && svp.srcFiles ? svp.srcFiles.map(f => f.name) : null,
     lyrics: svp && svp.txt ? { name: svp.txt.name, text: svp.txt.text } : null, // (the score's lyrics file — its text itself, not a stored file: lyricsOnto)
+    ...(svp && svp._plugs ? { scorePlugins: svp._plugs } : {}), // (the plugins that play the score, as the tracks' are)
+    ...(svp && svp.srcFile && svp.srcFile.mapFrom ? { scoreFrom: svp.srcFile.mapFrom } : {}), // (1.0.20: the score is a singer track's notes — pluginui.js; kept as it is where there are no plugins)
     settings: collectSettings(),
     state: { rate, masterVol, masterMuted, noVisuals: visToggle.on, barHidden: view.hidden,
              noTabs: document.body.classList.contains('no-tabs'), ...(svp && svp.raw && svp.raw.auto ? { tpqAuto: svp.raw.auto } : {}) },
   };
+  p.tracks.forEach((t, i) => { if (tracks[i]._ou) t.ouTrack = tracks[i]._ou; }); // (1.0.20: a track that came from OpenUtau keeps its mark — openutauui.js — for the next link)
   p.bytes = [...files.values()].reduce((s, f) => s + f.file.size, 0);
   return { p, files: [...files.values()] };
 }
@@ -18354,6 +18524,7 @@ async function saveProjectNow() {
       const base = name;
       for (let k = 2; named(name).length; k++) name = base + ' (' + k + ')';
     }
+    if (window.MAPPluginUI) await MAPPluginUI.flush(); // (plugins, desktop app: each one's settings as they are now go into it)
     const now = Date.now();
     const { p, files } = projectOfNow({
       id: existing ? existing.id : (window.crypto && crypto.randomUUID ? crypto.randomUUID() : now.toString(36) + Math.random().toString(36).slice(2)),
@@ -18403,10 +18574,17 @@ async function loadProject(id, pre) { // pre: { p, recs } already read (backgrou
       if (fs.length) await loadScore(fs);
     } else if (p.score) { const f = fileOf(p.score); if (f) await loadScore(f); else missing++; }
     if (my !== projGen) return; // another project (or Reset) took over meanwhile
+    if (svp && svp.srcFile && p.scoreFrom && typeof p.scoreFrom === 'object') svp.srcFile.mapFrom = p.scoreFrom; // (1.0.20: a singer track's notes: so it stays — pluginui.js)
+    if (svp && svp.raw && svp.srcFile && svp.srcFile.mapFrom) { // (standin/byhand: … and so does its timing — a live singer's own ticks a beat, kept with the mark; a project saved before that: a VoiSona state's is 960)
+      const tk = +svp.srcFile.mapFrom.ticks || (/\.tssln$/i.test(svp.fileName || '') ? 960 : 0);
+      if (tk > 0 && svp.raw.fixed !== tk) { svp.raw.fixed = tk; retimeScore(false); }
+    }
     if (svp && p.lyrics && typeof p.lyrics.text === 'string') setLyricsTxt({ name: String(p.lyrics.name || 'lyrics.txt'), text: p.lyrics.text }, true); // (its lyrics file, matched to the notes again)
     if (svp && svp.raw && p.state && p.state.tpqAuto) svp.raw.saved = p.state.tpqAuto; // (the Auto tempo decided before, so the moved numbers don't decide again. Before the settings: they re-time)
     applySettings(p.settings); // after the score, so the "Main lyrics" choice exists
     props.forEach((t, i) => restoreTrack(tracks[i], t));
+    if (svp && Array.isArray(p.scorePlugins) && p.scorePlugins.length) svp._plugs = p.scorePlugins; // (the plugins that play the score: kept on it, as the tracks' are)
+    if (window.MAPPluginUI) MAPPluginUI.opened(p); // (desktop app: each track's plugins and the score's put back, pluginui.js)
     if (!ENG.on && FREE.on) { // (Separate track speeds: every track at its place and on its line, as a seek back has them: going on from a pause keeps them where they are)
       const place = () => { if (my !== projGen || wantPlay) return; if (isLoading()) { setTimeout(place, 50); return; } placeSong(0); };
       place();
@@ -19260,6 +19438,8 @@ try {
 gqAuto = gfxSel.value === 'auto';
 updateMobileMode();
 applyGq(gqAuto ? (LOW_POWER ? 1 : 0) : GQ_VALUES.indexOf(gfxSel.value));
+if (window.MAPPluginUI) MAPPluginUI.init(); // (desktop app: Settings → Plugins and the score's Play with a plugin, before the settings are put back — pluginui.js)
+if (window.MAPOpenUtau) MAPOpenUtau.init(); // (desktop app: the link with OpenUtau in Settings → Plugins, after the plugin screens — openutauui.js)
 setUpTips();
 loadPrefs(); // the settings from last time
 if (SUBWIN) { if (PET) petPage(); coverPage(); } // (background mode's own window: no updates or opened files here; the pets' strip sets up its singers and bubbles first, then plays like the others)
