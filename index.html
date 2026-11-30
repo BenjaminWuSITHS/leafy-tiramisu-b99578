@@ -519,6 +519,15 @@ html:not(.overlay) body:not(.bgm-awake):not(.phone) #bgmBar .bgm-btns button{poi
 :is(body.phone,html.overlay body) #bgmBar button,:is(body.phone,html.overlay body) #bgmBar .bgm-btns .pp{position:static;width:34px;height:34px;opacity:1;pointer-events:auto;background:none;color:var(--fg)}
 :is(body.phone,html.overlay body) #bgmBar button:hover{background:color-mix(in srgb,var(--fg) 12%,transparent)}
 :is(body.phone,html.overlay body) #bgmBar svg,:is(body.phone,html.overlay body) #bgmBar .bgm-btns .pp svg{width:18px;height:18px}
+/* (1.0.21) On a phone the bar is not there while no playlist plays. `hidden` did nothing on phones since background mode
+   came (the phone's rule above, display:flex, is the stronger one): an empty pill with Previous / Play / Next / Leave
+   stood at the top always, and on a phone held upright it lay over the Piano roll & lyrics button. One class and one
+   attribute more than that rule has, so this one wins. The overlay (Cover the screen) is not a phone: as it was. */
+body.phone #bgmBar[hidden]{display:none}
+/* (1.0.21) A phone held upright while a playlist plays: the bar leaves room for the Piano roll & lyrics button (top right,
+   34 px, 10 px in), which it lay over. It keeps its 8 px at the left and ends 6 px before that button; on a wide screen it
+   is 560 px at the most, as ever, in the middle of that room. The turned menu's rule further down (two ids) decides there. */
+body.phone.m-portrait #bgmBar{left:calc(8px + var(--sal));right:calc(50px + var(--sar));width:auto;max-width:560px;margin:0 auto;transform:none}
 html.overlay #bgmBar .i-back{display:none}
 html.overlay #bgmBar .i-stop{display:block}
 /* Background mode: its text sits on the lyrics' dark caption box — not the words on the piano roll's notes (rgb(8,8,8); --cap-a is the song's
@@ -772,6 +781,14 @@ body.bgm.bgm-fill:not(.phone) #viz{--ui-bg:0;border-top-color:transparent;box-sh
 .pl-use{padding:5px 10px;font-size:.85rem}
 #plugSingRow[hidden]{display:none}
 .pl-singsel{max-width:170px}
+/* 1.0.21, Open in… at the score (Settings → Score, beside Remove score): its list in the plugins' dialog — each plugin's
+   line on how much of the score goes in, and why it couldn't the last time */
+.tipg:has(>#plugOpenIn){margin-right:8px}
+.pl-oin .pl-oinw{color:var(--fg);opacity:.8}
+.pl-oin .pl-why{max-width:100%;white-space:normal}
+.pl-list>.tipg{display:flex;gap:0}
+.pl-list>.tipg>.pl-pick{flex:1}
+.pl-list>.tipg>.tipi{margin:0 12px 0 4px}
 @media (prefers-color-scheme:dark){.pl-stop{border-color:#8a6a1a;background:#3a2f12;color:#ffe08a}}
 @media (max-width:480px){
   #plugDlg h3{padding:16px 16px 6px}
@@ -1724,15 +1741,23 @@ body.playing .pp .i-play{display:none}
 #stageRoll{top:calc(10px + var(--sat));right:calc(10px + var(--sar))}
 #stageMenu{top:calc(10px + var(--sat));left:calc(10px + var(--sal))}
 body.roll-off #stageRoll svg{transform:rotate(180deg)}
+.stageBtn .i-row{display:none} /* (the picture a button shows in the sideways phone's row of controls, below) */
 #stageMenu .i-back{display:none}
 body.m-escape #stageMenu .i-menu,body.m-locked #stageMenu .i-menu{display:none}
 body.m-escape #stageMenu .i-back,body.m-locked #stageMenu .i-back{display:block}
+/* The turned menu (☰ on a phone held sideways: the page turned, m-escape, or the screen locked upright, m-locked): its back
+   button (top left) and the piano roll's button (top right) are never under the playlist's bar (1.0.21). With no playlist
+   the bar is not there (as on every phone layout: body.phone #bgmBar[hidden], further up); while one plays it sits between
+   the two buttons, its song's name giving way. (On a phone simply held upright a playing playlist's bar leaves room
+   for the piano roll's button only: body.phone.m-portrait #bgmBar, further up.) */
+body.m-escape #stageRow #bgmBar[hidden],body.m-locked #stageRow #bgmBar[hidden]{display:none}
+body.m-escape #stageRow #bgmBar,body.m-locked #stageRow #bgmBar{left:calc(50px + var(--sal));right:calc(50px + var(--sar));width:auto;transform:none}
 body.phone #stageTap{display:block}
 body.phone #stageRoll,body.m-landscape #stageMenu,body.m-escape #stageMenu,body.m-locked #stageMenu,body.m-landscape #stageViz,body.m-landscape #stagePlay{display:grid}
 body.phone #dbgPanel{left:calc(8px + var(--sal));top:calc(48px + var(--sat))}
-/* the length warning must not cover the lyrics: under the stage (portrait) / above the visualizer (landscape) */
+/* the length warning must not cover the lyrics: under the stage (portrait) / above the visualizer and the row of controls (landscape) */
 body.m-portrait #lenWarn{top:calc(var(--stage-h) + 8px);right:8px;max-width:calc(100vw - 72px);max-width:calc(100cqw - 72px)}
-body.m-landscape #lenWarn{top:auto;bottom:calc(var(--viz-h) + var(--sab) + 10px);right:calc(70px + var(--sar));max-width:min(380px,calc(100vw - 150px));max-width:min(380px,calc(100cqw - 150px))}
+body.m-landscape #lenWarn{top:auto;bottom:calc(max(var(--viz-h),var(--srow)) + var(--sab) + 10px);right:calc(12px + var(--sar));max-width:min(380px,calc(100vw - 24px));max-width:min(380px,calc(100cqw - 24px - var(--sal) - var(--sar)))}
 
 /* Portrait: stage (video + piano roll + lyrics) → progress bar → strip + panel → tabs → visualizer.
    Nothing can be hidden here. --stage-h is 45% of #app's height (also when #app is turned). */
@@ -1758,17 +1783,63 @@ body.m-portrait #tabs{clip-path:none;padding-left:calc(60px + var(--sal));paddin
 body.m-portrait #tabsToggle,body.m-portrait #barToggle{display:none!important}
 
 /* Landscape: the stage fills the screen above the visualizer; strip, panel and tabs stay hidden.
-   ☰ (top-left) brings up the menu, arrows hide the roll/lyrics and the visualizer. */
-body.m-landscape{--viz-base:64px}
+   Everything to press is in ONE row right above the progress bar, like YouTube's player (1.0.21; before, four round
+   buttons sat in the screen's corners and the playlist's bar at the top): play / pause and the time at its left end;
+   while a playlist plays, its previous / next, the song and what comes next (#bgmBar's own parts: the bar has no box of
+   its own here, and shows nothing while it is hidden); at its right end piano roll & lyrics, visualizer, ☰ (the menu)
+   and the playlist's Leave. White on a soft dark shade that fades upward, so it reads over a video and over the
+   visualizer. Nothing in it hides by itself, and it stays where it is with the visualizer hidden (no-visuals) and with
+   the progress bar switched off (no-seek).
+   --srow: how far the row's top is from the screen's bottom edge (the home bar apart): the 20 px strip in which a finger
+   takes hold of the progress bar (#sbar: its line is the strip's bottom edge), then the row's 40 px. The row begins
+   exactly where that strip ends and they never share a pixel, so the bar can be dragged under every button, at its
+   full width. A tap in the row that is on no button is the row's own (see its click, in the script): it never plays or
+   pauses by accident. The picture's tap area (#stageTap) still reaches down behind the row where the visualizer does
+   not, as it always has: the row and the strip cover it completely, and with something that answers a tap behind the
+   whole of a finger, a phone's browser gives each touch to what is under the finger's middle, not to a neighbour. */
+body.m-landscape{--viz-base:64px;--srow:60px}
 body.m-landscape #rail,body.m-landscape #railBg,body.m-landscape main,body.m-landscape #panelBg,
 body.m-landscape #tabs,body.m-landscape #tabsToggle,body.m-landscape #barToggle{display:none!important}
 body.m-landscape #stageTap{bottom:calc(var(--viz-h) + var(--sab))}
 body.m-landscape.no-visuals #stageTap{bottom:0}
-body.m-landscape #stageViz,body.m-landscape #stagePlay{bottom:calc(var(--viz-h) + var(--sab) + 10px);transition:bottom .35s var(--ease)}
-body.m-landscape #stageViz{left:calc(10px + var(--sal))}
-body.m-landscape #stagePlay{right:calc(10px + var(--sar))}
-body.m-landscape.no-visuals #stageViz,body.m-landscape.no-visuals #stagePlay{bottom:calc(var(--sab) + 30px)}
-body.m-landscape.no-visuals #stageViz svg{transform:rotate(180deg)}
+body.m-landscape #sbar{height:20px}
+body.m-landscape #sbar::before{background:rgba(255,255,255,.3)} /* (the line's unplayed part: light, as it lies on the row's dark shade) */
+body.m-landscape #stageRow{position:fixed;z-index:5;left:0;right:0;bottom:calc(var(--sab) + 20px);height:calc(var(--srow) - 20px);
+  display:flex;flex-wrap:nowrap;align-items:center;padding:0 calc(6px + var(--sar)) 0 calc(6px + var(--sal));
+  color:#fff;font-size:.8rem;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.m-landscape #stageRow::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:-34px;bottom:calc(-20px - var(--sab));
+  background:linear-gradient(to top,rgba(0,0,0,.66),rgba(0,0,0,.44) 55%,transparent);pointer-events:none}
+html.overlay #stageRow{display:none!important}
+body.m-landscape #stageRow .stageBtn,body.m-landscape #stageRow #bgmBar button{position:static;flex:none;display:grid;place-items:center;width:40px;height:40px;margin:0;padding:0;
+  border:none;border-radius:0;background:none;color:#fff;pointer-events:auto;-webkit-backdrop-filter:none;backdrop-filter:none} /* (square: all 40 by 40 px take the finger) */
+body.m-landscape #stageRow #bgmBar button:hover{background:none} /* (a finger's "hover" stays after the tap) */
+body.m-landscape #stageRow .stageBtn:active,body.m-landscape #stageRow #bgmBar button:active{background:radial-gradient(circle closest-side,rgba(255,255,255,.22) 96%,transparent);transform:scale(.93)}
+body.m-landscape #stageRow .stageBtn svg,body.m-landscape #stageRow #bgmBar svg{width:22px;height:22px;stroke-width:2.2;transform:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.45))}
+body.m-landscape #stageRow #stagePlay svg{width:26px;height:26px}
+body.m-landscape #stageRow .i-arrow{display:none}
+body.m-landscape #stageRow .i-row{display:block}
+body.m-landscape.roll-off #stageRoll,body.m-landscape.no-visuals #stageViz{opacity:.45} /* (switched off: dimmed, as the strip's own hide buttons are) */
+body.m-landscape #stageRow #time{position:static;flex:none;display:flex;align-items:center;height:40px;margin:0;padding:0 8px 0 2px;border-radius:0;background:none;
+  color:#fff;font-size:.8rem;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+body.m-landscape #stageRow #bgmBar[hidden]{display:none}
+body.m-landscape #stageRow #bgmBar:not([hidden]){display:contents}
+body.m-landscape #stageRow #bgmBar .bgm-btns{order:1;flex:none;position:static;transform:none;display:flex;align-items:center;gap:0;opacity:1}
+body.m-landscape #stageRow #bgmBar #bgmBarPlay{display:none} /* (one play / pause in the row: the one at its left end) */
+body.m-landscape #stageRow #bgmBar .bgm-info{order:2;flex:1 1 0;min-width:0;position:static;display:flex;flex-direction:column;justify-content:center;height:40px;padding:0 6px 0 4px;
+  line-height:1.25;background:none;opacity:1;overflow:hidden;text-shadow:0 1px 2px rgba(0,0,0,.7);pointer-events:auto} /* (a tap on the song's name is nobody's) */
+body.m-landscape #stageRow #bgmBar .bgm-song{font-size:.8rem;color:#fff}
+body.m-landscape #stageRow #bgmBar .bgm-up{font-size:.72rem;color:rgba(255,255,255,.8);opacity:1}
+body.m-landscape #stageRow #stageRoll,body.m-landscape #stageRow #stageViz,body.m-landscape #stageRow #stageMenu{order:3}
+body.m-landscape #stageRow #stageRoll{margin-left:auto} /* (no playlist: the room between the time and the right end) */
+body.m-landscape #stageRow #bgmBar #bgmAir{order:4}
+body.m-landscape #stageRow #bgmBar #bgmAir.on{color:#7fb0ff}
+body.m-landscape #stageRow #bgmBar #bgmBarExit{order:5}
+/* (the visualizer's own handle is never behind the row: one dragged lower than the row is taken by its handle right above the row, where the handle is at the usual height too) */
+body.m-landscape #vizGrip{bottom:calc(max(var(--viz-h),var(--srow) + 4px) + var(--sab) - 9px)}
+/* what was put against the old buttons: the debug panel starts at the top now, and ends above the row; an AirPlay panel left open stands on the row */
+body.m-landscape #dbgPanel{top:calc(8px + var(--sat));max-height:calc(100vh - 84px);max-height:calc(100cqh - var(--srow) - var(--sab) - var(--sat) - 16px)}
+body.m-landscape #airHelp{bottom:calc(max(var(--viz-h),var(--srow)) + var(--sab) + 12px);max-height:calc(100vh - max(var(--viz-h),var(--srow)) - var(--sab) - var(--sat) - 24px)}
+body.m-landscape.bgm #airHelp{top:auto}
 </style>
 </head>
 <body>
@@ -2180,16 +2251,17 @@ body.m-landscape.no-visuals #stageViz svg{transform:rotate(180deg)}
 <canvas id="roll"></canvas>
 <canvas id="viz" title="Click to change the visualizer style"></canvas>
 
-<!-- Phone layouts: tap area over the video + its buttons -->
+<!-- Phone layouts: tap area over the video + its buttons (they are inside #stageRow, further down, around the playlist's bar) -->
 <div id="stageTap" aria-hidden="true"></div>
-<button id="stageRoll" class="stageBtn" aria-label="Hide / show piano roll and lyrics" title="Piano roll &amp; lyrics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-<button id="stageMenu" class="stageBtn" aria-label="Show / hide the menu" title="Menu"><svg class="i-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><svg class="i-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
-<button id="stageViz" class="stageBtn" aria-label="Hide / show visualizer" title="Visualizer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-<button id="stagePlay" class="stageBtn pp" aria-label="Play / pause" title="Play / pause"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
 
 <button id="tabsToggle" aria-label="Hide track tabs" title="Hide track tabs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
 <button id="barToggle" data-dir="down" aria-label="Hide lyrics bar" title="Hide lyrics bar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
 <div id="dbgPanel" hidden></div>
+<!-- Phone layouts: the buttons over the video. #stageRow is no box at all (its buttons place themselves, as does the
+     playlist's bar in it) except on a phone held sideways: there it is the one row of controls right above the progress
+     bar: play / pause, the time (moved in by updateMobileMode), the playlist's bar as part of the row, then these buttons -->
+<div id="stageRow">
+<button id="stagePlay" class="stageBtn pp" aria-label="Play / pause" title="Play / pause"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
 <div id="bgmBar" hidden>
   <div class="bgm-info"><span class="bgm-song"></span><span class="bgm-up"></span></div>
   <div class="bgm-btns">
@@ -2199,6 +2271,10 @@ body.m-landscape.no-visuals #stageViz svg{transform:rotate(180deg)}
   </div>
   <button id="bgmAir" aria-label="AirPlay" title="AirPlay" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17H4.5A2.5 2.5 0 0 1 2 14.5v-9A2.5 2.5 0 0 1 4.5 3h15A2.5 2.5 0 0 1 22 5.5v9a2.5 2.5 0 0 1-2.5 2.5H18"/><path class="fill" d="M12 14.5l5.5 6.5h-11z"/></svg></button>
   <button id="bgmBarExit" aria-label="Back to the full player" title="Back to the full player (Esc)"><svg class="i-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7.5 7.5"/><path d="M11 5H6.5A2.5 2.5 0 0 0 4 7.5v10A2.5 2.5 0 0 0 6.5 20h10a2.5 2.5 0 0 0 2.5-2.5V13"/></svg><svg class="i-stop" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+</div>
+<button id="stageRoll" class="stageBtn" aria-label="Hide / show piano roll and lyrics" title="Piano roll &amp; lyrics"><svg class="i-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg><svg class="i-row" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></button>
+<button id="stageViz" class="stageBtn" aria-label="Hide / show visualizer" title="Visualizer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V12M10 20V6M15 20V10M20 20V4"/></svg></button>
+<button id="stageMenu" class="stageBtn" aria-label="Show / hide the menu" title="Menu"><svg class="i-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><svg class="i-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
 </div>
 <div id="bgmDrag" aria-hidden="true" title="Drag to move"></div>
 <div id="airHelp" role="dialog" aria-label="AirPlay" hidden>
@@ -2385,6 +2461,48 @@ const ND = { want: false, can: false, el: null, els: [], sig: '', job: null, gen
 const CAN_AIR = !!(window.mapApp && mapApp.airScan && mapApp.onAir);
 const IS_TOUCH = MOBILE_BUILD || matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('touch', IS_TOUCH);
+/* ---- (macapp, 1.0.21) The desktop app on a Mac: its words ----
+   IS_MAC: this page runs in the desktop app on a Mac — only there. A browser on a Mac, an iPad that calls itself a Mac
+   and the phone page are not it, and neither is anything on Windows: for all of those nothing below runs, and every
+   word is what it was.
+   On a Mac the keys and a few things have other names: the Command key does what Ctrl does on Windows (the handlers
+   have always taken either), the keys that work from any app are Control+Option+…, Alt is Option, and what Windows
+   calls the taskbar is the Dock. The player's words are written the Windows way all through (here, in the pet editor,
+   in the dance and animation editors), so rather than a Mac copy of each sentence, the main window's own words are
+   put the Mac way as they show: text, tooltips and the "i" explanations, when the page is made and whenever one
+   changes. Only those exact key names and that one word are changed, never what is typed into a box; the windows that
+   show a song's own words (the pets' bubbles, the corner player) are left alone altogether. Sentences that mean
+   something else on a Mac (updates, the firewall, the microphone) have Mac wording of their own where they are made. */
+const IS_MAC = !!window.mapApp && !MOBILE_BUILD && !IS_IOS && /^Mac/.test(navigator.platform || '');
+const MAC_HAS = /\bCtrl\+|\bAlt\+(?:click|wheel)|\b[Tt]askbar\b/;
+const MAC_WORDS = [[/\bCtrl\+Alt\+/g, 'Control+Option+'], [/\bCtrl\+Shift\+/g, 'Shift+⌘'], [/\bCtrl\+(click|wheel)/g, '⌘-$1'],
+  [/\bCtrl\+(?=[A-Z0-9]\b)/g, '⌘'], [/\bAlt\+(?=click|wheel)/g, 'Option-'], [/\b[Tt]askbar\b/g, 'Dock']];
+function macWords(s) {
+  if (!IS_MAC || typeof s !== 'string' || !MAC_HAS.test(s)) return s;
+  for (const [re, to] of MAC_WORDS) s = s.replace(re, to);
+  return s;
+}
+if (IS_MAC && !SUBWIN) {
+  const MAC_SKIP = 'input, textarea, select, script, style, canvas, [contenteditable]', MAC_ATTRS = ['title', 'data-tip', 'aria-label'];
+  const macNode = n => {
+    if (n.nodeType === 3) {
+      const p = n.parentElement, t = p && !p.closest(MAC_SKIP) ? macWords(n.nodeValue) : n.nodeValue;
+      if (t !== n.nodeValue) n.nodeValue = t;
+    } else if (n.nodeType === 1) {
+      for (const a of MAC_ATTRS) { const v = n.getAttribute(a), t = v == null ? v : macWords(v); if (t !== v) n.setAttribute(a, t); }
+    }
+  };
+  const macTree = root => {
+    macNode(root);
+    if (root.nodeType !== 1) return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) macNode(n);
+  };
+  macTree(document.body);
+  new MutationObserver(list => { for (const m of list) { if (m.type === 'childList') m.addedNodes.forEach(macTree); else macNode(m.target); } })
+    .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: MAC_ATTRS });
+}
+/* ---- end of the Mac's words ---- */
 // Slower devices (phones, tablets, low-core laptops): gentler syncing, and Auto graphics starts at Light.
 const AUTO_LOW_POWER = IS_TOUCH || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
 let LOW_POWER = AUTO_LOW_POWER; // can be overridden in Settings → Debug
@@ -2549,7 +2667,8 @@ function markLayout(ms) {
    Phone layouts
    Portrait: video + piano roll/lyrics on top, progress bar under it, strip + panel in the
    middle, tabs + visualizer at the bottom. Landscape: video + piano roll/lyrics fill the
-   screen above the visualizer, with ☰ (menu), arrows and a play button on it.
+   screen above the visualizer; play / pause, the time, the playlist's controls, piano roll,
+   visualizer and ☰ (menu) are one row right above the progress bar (#stageRow, since 1.0.21).
    ☰ in landscape shows the real portrait layout: on Android by locking the screen to portrait
    (in fullscreen); elsewhere (iPhone can't lock) by turning #app 90° so it has portrait
    proportions — turn the phone upright to read it. Rotating the phone resets it.
@@ -2621,6 +2740,11 @@ function updateMobileMode() {
   b.toggle('m-escape', escaped);
   b.toggle('m-portrait', phone && portrait);
   b.toggle('m-landscape', phone && !portrait);
+  // (1.0.21) a phone held sideways: the time stands in the row of controls (#stageRow), after play / pause; everywhere else
+  // it is above the progress bar's left end, inside #seek, as ever. Everything else of the row is placed by the styles alone.
+  const timeNow = $('time'), inRow = phone && !portrait;
+  if ((timeNow.parentNode.id === 'stageRow') !== inRow) { if (inRow) $('stagePlay').after(timeNow); else $('seek').prepend(timeNow); }
+  $('sbar').onclick = inRow ? () => {} : null; // (there the bar's strip answers a tap itself — with the seek its press made — so a phone never hands that tap up to a button of the row)
   dbgChip.hidden = force === 'auto';
   dbgChip.textContent = 'DEBUG · ' + dbgLayoutSel.options[dbgLayoutSel.selectedIndex].text + '  ✕';
   markLayout(800);
@@ -8108,6 +8232,7 @@ function applyRoll() {
   rollEl.classList.toggle('on', !!svp && showRoll.checked);
   document.body.classList.toggle('roll-off', !showRoll.checked);
   $('svpClear').hidden = !svp;
+  if (window.MAPPluginUI && MAPPluginUI.score) MAPPluginUI.score(); // (1.0.21, desktop app: Open in… beside it follows the score — pluginui.js)
   lyricsUI();
   syncDeps(); // (P toggles the piano roll from the keyboard)
   savePrefs();
@@ -10208,7 +10333,7 @@ function layoutNow() {
   if (lay.v && !lay.dirty && performance.now() > lay.liveUntil) return lay.v;
   lay.dirty = false;
   return (lay.v = { W: appW(), H: appH(), mainRight: lrect(mainEl).right, tabsTop: lrect(tabsEl).top,
-                    vizTop: lrect(cv).top, stageBottom: lrect(stageTap).bottom });
+                    vizTop: lrect(cv).top, stageBottom: lrect(stageTap).bottom, rowTop: lrect($('stageRow')).top }); // (rowTop: the row of controls of a phone held sideways — it has no box anywhere else)
 }
 /* Where the panel goes (CSS px). Desktop: centred in the space the controls leave free and
    kept above the tabs; full screen reaches under the side menu (no gap while it slides).
@@ -10216,7 +10341,7 @@ function layoutNow() {
 function rollBox(dt) {
   const mob = mobileMode(), L = layoutNow();
   if (mob) {
-    const bottom = mob === 'portrait' ? L.stageBottom : Math.min(L.H, L.vizTop + 1);
+    const bottom = mob === 'portrait' ? L.stageBottom : Math.min(L.H, L.vizTop + 1, L.rowTop + 1); // (landscape: also above the row of controls, when the visualizer is hidden or lower than the row)
     const hh = Math.max(120, bottom);
     view.mix = 0;
     view.slide = 0;
@@ -12130,6 +12255,8 @@ const airModel = (m, d) => /^AudioAccessory/i.test(m) ? 'HomePod' : /^AppleTV/i.
    discovery() — the sockets, who answered, what left on each network, the addresses added by hand) and, on Windows, what
    the network and the firewall say (w: the diagnosis, see airplay-windows.js; null elsewhere). → { why, text, act } —
    act: what helps, 'net' (the network settings), 'fw' (letting the player through Windows Firewall), both ('net fw') or '' */
+const AIR_MAC = ' On a Mac, also look in System Settings → Privacy & Security → Local Network: Multi Audio Player must be switched on there.';
+const AIR_MAC_HINT = { cantsend: 1, deaf: 1, none: 1, host: 1 };
 function airWhy(d, w) {
   const v = (w && w.verdict) || {}, socks = (d && d.sockets) || [], mine = (d && d.interfaces) || [];
   const sum = k => socks.reduce((n, s) => n + (+s[k] || 0), 0), mdns = socks.find(s => s.id === 'mdns');
@@ -12142,7 +12269,9 @@ function airWhy(d, w) {
   // (packets from anyone but this computer — answers or other devices' questions: they do get in, so the firewall isn't
   // what keeps the TV away)
   const heard = socks.some(s => (s.from || []).some(f => !/^127\./.test(f.ip) && !mine.some(i => i.address === f.ip)));
-  const cause = (why, text, act) => ({ why, text, act: act || '' });
+  // (macapp, 1.0.21) On a Mac there is no Windows Firewall to ask (w is null), and what can keep devices away is macOS's
+  // own switch for the local network: the sentence that says where it is goes after whatever the cause seems to be.
+  const cause = (why, text, act) => ({ why, text: text + (IS_MAC && AIR_MAC_HINT[why] ? AIR_MAC : ''), act: act || '' });
   if (d && !nets.length) return cause('offline', 'This computer isn’t on a network. Connect it to the same Wi-Fi as the TV.');
   if (d && socks.length && !socks.some(s => s.bound)) return cause('cantlisten', 'The player couldn’t start looking for devices on this computer. Restarting the player may help.');
   // (nothing left on any network, nor for an address added by hand)
@@ -12196,7 +12325,7 @@ function airUI() {
   const why = !AIR.devices.length && st.status === 'off' && !st.message && AIR.disc !== undefined && AIR.diag !== undefined ? airWhy(AIR.disc, AIR.diag) : null;
   stat.textContent = (AIR.tvFor || AIR.mirrorFor) && st.status === 'connecting' && /^Waiting for /.test(st.message || '') ? st.message // (the TV may be asking on its screen whether to let the player in)
     : AIR.tvFor && st.status !== 'pin' ? 'Getting the picture ready for the TV…' + ((AIR.devices.find(d => d.id === AIR.tvFor) || {}).apple === false ? ' (about 15 seconds: TVs other than Apple TV want a longer stream)' : '')
-    : st.status === 'playing' && st.device && st.device.way === 'tv' ? st.device.name + ': ' + (st.tv === 'loading' && !st.tvReached && performance.now() - (AIR.tvAt || 0) > 15000 ? 'it hasn’t started yet — if Windows asked about its firewall, allow the player on private networks' : tvMsg[st.tv] || st.message)
+    : st.status === 'playing' && st.device && st.device.way === 'tv' ? st.device.name + ': ' + (st.tv === 'loading' && !st.tvReached && performance.now() - (AIR.tvAt || 0) > 15000 ? (IS_MAC ? 'it hasn’t started yet — if macOS asked whether the player may accept incoming connections or find devices on your network, allow it' : 'it hasn’t started yet — if Windows asked about its firewall, allow the player on private networks') : tvMsg[st.tv] || st.message)
     : st.status === 'playing' && st.device && st.device.way === 'mirror' ? st.device.name + ': mirroring — the TV shows the player about ' + ((st.mirror && st.mirror.leadMs) || 100) / 1000 + ' s behind' + ({ on: ', with the sound', starting: ', with the sound', none: '; this TV set up no sound stream, so the sound stays here' }[st.mirror && st.mirror.sound] || '; the sound stays on this computer')
     : st.status === 'playing' || st.status === 'connecting' || st.status === 'pin' || st.status === 'error' ? st.message
     : st.status === 'off' && st.message ? st.message // (the TV ended screen mirroring itself)
@@ -12387,7 +12516,7 @@ async function airMeasure() {
     // second: closer than 0.06 s counts as on time — what it's for is a device that adds a delay of its own)
     await mapApp.airCalib(st.device.id, Math.abs(ms) < 60 ? 0 : ms, AIR.calInfo);
   } catch (e) {
-    AIR.calErr = e && e.name === 'NotAllowedError' ? 'The microphone is off for the player (Windows: Settings → Privacy → Microphone).' : e && e.name === 'NotFoundError' ? 'This computer has no microphone.' : (e && e.message) || 'Couldn’t measure';
+    AIR.calErr = e && e.name === 'NotAllowedError' ? (IS_MAC ? 'The microphone is off for the player (System Settings → Privacy & Security → Microphone).' : 'The microphone is off for the player (Windows: Settings → Privacy → Microphone).') : e && e.name === 'NotFoundError' ? 'This computer has no microphone.' : (e && e.message) || 'Couldn’t measure';
   } finally {
     try { if (mic) mic.disconnect(); if (rec) rec.disconnect(); } catch (e) {}
     if (stream) for (const t of stream.getTracks()) t.stop();
@@ -12690,6 +12819,14 @@ function mapUpdateSafe() {
 const UPD_RELEASES = '';
 const UPD_OLD = "This copy of the app can't install updates by itself, so this one is by hand, just once.";
 const UPD_OLD_STEPS = "Click Get the installer. If GitHub says the page can't be found, click Sign in at the top right; if it still can't be found, that GitHub account hasn't been given access to the app. Under Assets, click Multi-Audio-Player-Setup-….exe. If your browser says the file isn't commonly downloaded, choose Keep (in Edge: the … menu, Keep, Show more, Keep anyway). Open the downloaded file. If Windows warns you, click More info, then Run anyway. It replaces this copy; your projects and settings stay.";
+/* (macapp, 1.0.21) A Mac has no installer: the update is the new app itself, which takes the old one's place. Its words
+   for a copy that sits where it can't be changed, and for what can go wrong at the swap. */
+const UPD_MAC_PLACE = "This copy can't update itself: it runs from the disk image it came in, or from a place macOS moved it to. Drag Multi Audio Player to the Applications folder, open it from there, and it can.";
+const UPD_ERR_MAC = {
+  blocked: "macOS wouldn't let the app put the new version in its place.",
+  stopped: 'The update stopped before changing anything. Try again.',
+  place: "The app is where it can't be changed. Drag Multi Audio Player to the Applications folder, open it from there, and update again.",
+};
 const UPD_ERR = {
   space: "There isn't enough free space on this computer: the update needs about 1 GB.",
   network: 'The download stopped. Check your internet connection and try again.',
@@ -12711,7 +12848,7 @@ function updLine(s) {
   const you = 'You have version ' + s.version + '. ', v = s.offer ? s.offer.version : '', untick = " Don't want updates? Untick the box below.";
   const there = v ? 'Version ' + v + ' is available (you have ' + s.version + '). Click Check for updates to get it.' : '';
   switch (s.status) {
-    case 'off': return s.kind === 'manual' ? "This copy can't update itself." : "You're running the app from its source code, so updates don't apply here.";
+    case 'off': return s.kind === 'manual' ? (IS_MAC ? UPD_MAC_PLACE : "This copy can't update itself.") : "You're running the app from its source code, so updates don't apply here.";
     case 'idle': return you + 'Click Check for updates to look for a newer one.';
     case 'checking': return 'Looking for updates…';
     case 'current': return 'You have the newest version (' + s.version + ').';
@@ -12754,7 +12891,7 @@ function updShow(screen, failLine = '') {
     down: ['Updating to version ' + v, '', 'Cancel', ''],
     sure: ['Ready to install', "Installing closes the player, and what's open or playing in it stops. Anything you haven't saved as a project is lost.", 'Not now', 'Close and install'],
     inst: ['Installing version ' + v, 'The player closes now and opens again by itself in about a minute.', '', ''],
-    err: ["The update didn't finish", (UPD_ERR[s.why] || UPD_ERR.network) + (blocked && s.hasInstaller ? ' You can start it yourself: click Show the installer, then double-click the file.' : ''), 'Close', 'Try again'],
+    err: ["The update didn't finish", ((IS_MAC && UPD_ERR_MAC[s.why]) || UPD_ERR[s.why] || UPD_ERR.network) + (blocked && s.hasInstaller ? (IS_MAC ? ' You can do it yourself: click Show the download, double-click the file, and drag the Multi Audio Player that comes out of it into the Applications folder, over the old one.' : ' You can start it yourself: click Show the installer, then double-click the file.') : ''), 'Close', 'Try again'],
     old: ['An update is available', UPD_OLD + ' ' + UPD_OLD_STEPS, 'Ignore', 'Get the installer'],
   }[screen];
   if (UPD.screen !== screen) UPD.at = performance.now();
@@ -12765,7 +12902,7 @@ function updShow(screen, failLine = '') {
   $('updDlgFail').hidden = !failLine;
   $('updDlgBar').hidden = screen !== 'down';
   $('updDlgOn').hidden = screen !== 'ask' && screen !== 'old';
-  more.textContent = blocked ? 'Show the installer' : 'Get the installer';
+  more.textContent = IS_MAC ? (blocked ? 'Show the download' : 'Get the download') : blocked ? 'Show the installer' : 'Get the installer';
   more.hidden = !getIt && !(blocked && s.hasInstaller);
   $('updDlgHint').hidden = !getIt;
   no.textContent = left;
@@ -12891,7 +13028,7 @@ function updRight() {
 function updMore() { // Get the installer; Show the installer when it wouldn't start
   if (!UPD.s || UPD.s.why !== 'blocked') { window.open(UPD_RELEASES); return; }
   window.mapApp.showInstaller().then(shown => {
-    if (!shown && UPD.screen === 'err') { $('updDlgMore').hidden = true; $('updDlgP').textContent = UPD_ERR.blocked; } // (the file has gone: nothing to show, and the words stop pointing at it)
+    if (!shown && UPD.screen === 'err') { $('updDlgMore').hidden = true; $('updDlgP').textContent = IS_MAC ? UPD_ERR_MAC.blocked : UPD_ERR.blocked; } // (the file has gone: nothing to show, and the words stop pointing at it)
   });
 }
 // (an answer to a call can overtake what the app says it did, and may be all there is: so after one it's asked how things stand)
@@ -12995,6 +13132,7 @@ function setUpUpdates() {
   d.oncancel = e => { e.preventDefault(); updLeft(); }; // (Esc: the left button; none while installing)
   d.onclose = () => { if (UPD.screen && !d.open) d.showModal(); }; // (the browser won't let Esc be refused twice in a row: only updClose really closes it)
   $('updGet').onclick = () => window.open(UPD_RELEASES);
+  if (IS_MAC) $('updGet').textContent = 'Get the download'; // (macapp, 1.0.21: a Mac has no installer — the download is the app itself)
   if (!app.install) { updOldBridge(app); return; }
   app.onState(updState);
   const first = app.state().then(updState).catch(e => console.error(e));
@@ -13523,7 +13661,7 @@ async function idb(stores, mode, fn, retry = true) {
     t.onerror = t.onabort = () => rej(t.error || new Error('Storage error'));
   });
 }
-const projKeys = p => [...p.tracks.map(t => t.key), p.video, p.score, ...(p.scores || [])].filter(Boolean);
+const projKeys = p => [...p.tracks.map(t => t.key), ...p.tracks.flatMap(t => (t.plugTrack && t.plugTrack.from && Array.isArray(t.plugTrack.from.keys) ? t.plugTrack.from.keys : [])), p.video, p.score, ...(p.scores || [])].filter(Boolean); // (1.0.21: … and, of a plugin track made by Open in…, the score file(s) it was opened from — they stay in the project: pluginui.js)
 function gcFiles(t) {
   const ps = t.objectStore('projects'), fs = t.objectStore('files');
   ps.getAll().onsuccess = e => {
@@ -18252,7 +18390,7 @@ async function importProjectsNow(list, openOne) {
       p.name = name;
       // its files under the keys this device uses (the same as the exporting one's, normally)
       const remap = k => (k && pack.files.get(k) ? pack.files.get(k).key : k);
-      p.tracks = src.tracks.map(t => ({ ...t, key: remap(t.key) }));
+      p.tracks = src.tracks.map(t => { const w = t.plugTrack && t.plugTrack.from; return { ...t, key: remap(t.key), ...(w && Array.isArray(w.keys) ? { plugTrack: { ...t.plugTrack, from: { ...w, keys: w.keys.map(remap) } } } : {}) }; }); // (1.0.21: … and the score file(s) a plugin track was opened from)
       p.video = remap(src.video);
       p.score = remap(src.score);
       if (Array.isArray(src.scores)) p.scores = src.scores.map(remap);
@@ -18507,6 +18645,7 @@ function projectOfNow(head) {
              noTabs: document.body.classList.contains('no-tabs'), ...(svp && svp.raw && svp.raw.auto ? { tpqAuto: svp.raw.auto } : {}) },
   };
   p.tracks.forEach((t, i) => { if (tracks[i]._ou) t.ouTrack = tracks[i]._ou; }); // (1.0.20: a track that came from OpenUtau keeps its mark — openutauui.js — for the next link)
+  tracks.forEach(a => { const pt = a._ptrack; if (pt && pt.from && Array.isArray(pt.files)) pt.files.forEach(f => { if (f) keep(f); }); }); // (1.0.21: a plugin track made by Open in… — the score file(s) it was opened from stay in the project, under the keys its mark has: removing the track brings that score back, pluginui.js)
   p.bytes = [...files.values()].reduce((s, f) => s + f.file.size, 0);
   return { p, files: [...files.values()] };
 }
@@ -18583,6 +18722,7 @@ async function loadProject(id, pre) { // pre: { p, recs } already read (backgrou
     if (svp && svp.raw && p.state && p.state.tpqAuto) svp.raw.saved = p.state.tpqAuto; // (the Auto tempo decided before, so the moved numbers don't decide again. Before the settings: they re-time)
     applySettings(p.settings); // after the score, so the "Main lyrics" choice exists
     props.forEach((t, i) => restoreTrack(tracks[i], t));
+    tracks.forEach(a => { const w = a._ptrack && a._ptrack.from; if (w && Array.isArray(w.keys)) { const fs = w.keys.map(fileOf); Object.defineProperty(a._ptrack, 'files', { value: fs.every(Boolean) ? fs : [], writable: true, configurable: true }); } }); // (1.0.21: a plugin track made by Open in… gets the score file(s) it was opened from back — beside its mark, out of what is written: projectOfNow keeps them by their keys)
     if (svp && Array.isArray(p.scorePlugins) && p.scorePlugins.length) svp._plugs = p.scorePlugins; // (the plugins that play the score: kept on it, as the tracks' are)
     if (window.MAPPluginUI) MAPPluginUI.opened(p); // (desktop app: each track's plugins and the score's put back, pluginui.js)
     if (!ENG.on && FREE.on) { // (Separate track speeds: every track at its place and on its line, as a seek back has them: going on from a pause keeps them where they are)
@@ -18763,7 +18903,8 @@ document.addEventListener('transitionrun', e => { if (LAYOUT_ELS.has(e.target)) 
 document.addEventListener('transitionend', e => { if (LAYOUT_ELS.has(e.target)) markLayout(100); }, true);
 
 /* =====================================================================
-   Phone stage buttons
+   Phone stage buttons (held sideways they are one row above the progress bar, #stageRow: the
+   styles place them, and the playlist's own buttons beside them — see Phone layouts)
    ===================================================================== */
 stageTap.addEventListener('click', () => { if (tracks.length) togglePlay(); });
 $('stagePlay').onclick = () => { if (tracks.length) togglePlay(); else say('Add some audio first'); };
@@ -18783,6 +18924,21 @@ $('stageMenu').onclick = async () => {
   updateMobileMode();
   if (rot.deg) say('Turn your phone upright to read the menu');
 };
+/* (1.0.21) A phone held sideways: the row of controls (#stageRow). A tap in it that is on none of its buttons — on the
+   time, beside a button, in the room between the two ends — is the row's own: a phone's browser gives a tap that lands
+   on nothing to the nearest thing that can be pressed, which here would be the picture above (play / pause) or a
+   button. So such a tap is what it was before the row lay on the visualizer's strip, the visualizer's own tap (its
+   next style), and nothing at all while the visualizer is hidden. (The progress bar's strip answers a tap too while
+   the row is there, with nothing more than the seek its press already made: updateMobileMode.) */
+$('stageRow').addEventListener('click', e => { if (e.target === e.currentTarget && !visToggle.on) cycleViz(); });
+/* (1.0.21) …and a finger that leaves the progress bar while it is still moving (a flick). The bar scrolls nothing
+   (touch-action: none), yet Chrome starts a "fling" of its own after such a lift — one that moves nothing — and for as
+   long as it thinks that fling is running (over a second after a fast flick) it takes the next touch on the page as
+   "stop the fling": that tap presses nothing, Play right above the bar least of all. The bar taking its touch moves for
+   itself says there is no scroll in that touch at all, so no fling follows it. The bar's own dragging goes by pointer
+   events and is not touched by this. In every layout (the user's word, 2026-11-30): a phone held upright and a computer's
+   touch screen lost that tap just the same, in every version published before. */
+sbar.addEventListener('touchmove', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 
 /* =====================================================================
    Graphics quality (Settings → Appearance). Auto steps down one level after about 4 seconds of
