@@ -15,6 +15,12 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.0.22
+<!-- date: 2026-11-30T20:23 -->
+- Your score now has its own card at the top of the tracks: its name, what it is, how long, and Open in… right there. No more trips to Settings.
+- When the score is open in a plugin, the card says which track has it and shows its window with one click.
+- Open in… with VOCALOID7 now finds every VOCALOID voice on your computer, also VOCALOID6 and VOCALOID4 voices, without using the registry. A VOCALOID file that names one of your voices keeps it.
+
 ## 1.0.21
 <!-- date: 2026-11-30T02:23 -->
 added cool

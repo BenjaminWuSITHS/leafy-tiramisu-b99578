@@ -298,7 +298,7 @@ main,#tabs,#rail{text-shadow:0 0 3px var(--halo,transparent),0 0 8px var(--halo,
 .transport{display:flex;gap:6px;margin:0 0 12px}
 .transport button{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;padding:7px 6px;font-size:.85rem;border-radius:8px;white-space:nowrap}
 .transport svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#list>li,#projList>li,#allCard{background:color-mix(in srgb,var(--surface) calc(var(--ui-bg) * 65%),transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:8px;padding:10px 12px 12px;margin-bottom:8px}
+#list>li,#projList>li,#allCard,#scoreCard{background:color-mix(in srgb,var(--surface) calc(var(--ui-bg) * 65%),transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:8px;padding:10px 12px 12px;margin-bottom:8px}
 #list>li.empty{color:var(--muted);padding:12px}
 /* Track card: name + remove · play/pause + mute + volume · loop switch */
 .trow1{display:flex;align-items:center;gap:8px;margin-bottom:10px}
@@ -339,6 +339,22 @@ body.free-speed .tspeed{display:flex}
 #allCard{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 #allCard .name{font-weight:600}
 .allN{flex:none;min-width:22px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--fg) 10%,transparent);color:var(--muted);font-size:.78rem;text-align:center}
+/* 1.0.22: the Score section, above "All tracks" while a score is loaded — a card like the tracks' (not a track): its name,
+   what it is, its lyrics file, Open in… (desktop app) and Remove score, whose × asks first (red "Remove?") */
+#scoreCard[hidden],#scoreCard [hidden]{display:none}
+#scoreCard .trow1{margin-bottom:4px}
+.scIco{flex:none;width:16px;height:16px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#scoreCard .name{font-weight:600}
+.scMeta,.scLyr{padding-left:24px;color:var(--muted);font-size:.85rem;line-height:1.45}
+.scMeta{overflow-wrap:anywhere}
+.scLyr{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scFoot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:10px}
+.scHeld{flex:1 1 100%;min-width:0;font-size:.85rem}
+.scHeld b{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;font-weight:inherit} /* (the track's name never breaks at its "-") */
+.scFoot button{flex:none;white-space:nowrap;padding:5px 10px;font-size:.85rem;border-radius:8px}
+#scoreCard .x .lbl{display:none}
+#scoreCard .x.armed{display:inline-flex;align-items:center;gap:6px;width:auto;padding:0 10px;background:#c0392b;border-color:#c0392b;color:#fff}
+#scoreCard .x.armed .lbl{display:inline;font-size:.85rem}
 /* Settings bits */
 .crow{display:flex;align-items:center;gap:10px;margin-bottom:8px;cursor:pointer}
 .crow input[type=color],.op input[type=color]{width:36px;height:28px;padding:0;border:1px solid var(--line);border-radius:4px;background:none;cursor:pointer;flex:none}
@@ -1704,7 +1720,7 @@ html.corner #airPanel .air-head .tipi{display:none} /* (the small player shows n
 
 /* iOS 16.0/16.1 have no color-mix(): plain colours instead of see-through ones */
 @supports not (color:color-mix(in srgb,red 50%,transparent)){
-  #railBg,#tabsToggle,#barToggle,.tab,#viz,#list>li,#projList>li,#allCard{background-color:var(--surface)}
+  #railBg,#tabsToggle,#barToggle,.tab,#viz,#list>li,#projList>li,#allCard,#scoreCard{background-color:var(--surface)}
   .allN{background:rgba(128,128,128,.2)}
   #panelBg{background-color:var(--bg)}
   input[type=checkbox]{background:rgba(128,128,128,.45)}
@@ -1852,6 +1868,14 @@ body.m-landscape.bgm #airHelp{top:auto}
       <button id="playAll" title="Play all from the start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>From start</span></button>
       <button id="stopAll" title="Stop all"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span>Stop</span></button>
       <button id="syncAll" title="Sync all tracks" data-key="S"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"/></svg><span>Sync</span></button>
+    </div>
+    <!-- 1.0.22: the loaded score, a section of its own above All tracks (scoreCardPaint). Not a track: in no list of them -->
+    <div id="scoreCard" hidden>
+      <div class="trow1"><svg class="scIco" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span class="name" id="scoreName"></span><button type="button" class="x" id="scoreX" aria-label="Remove score" title="Remove score"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span class="lbl">Remove?</span></button></div>
+      <div class="scMeta"><span class="scLab">Score</span><span id="scoreWhat"></span></div>
+      <p class="hint" id="scoreHint">The song's notes and words, from the score file you added<span class="desk-say"> or from a singer plugin on a track</span>. They show in the piano roll and the lyrics. More settings for it are in Settings → Score.</p>
+      <div class="scLyr" id="scoreLyr" hidden></div>
+      <div class="scFoot" id="scoreFoot" hidden><span class="scHeld" id="scoreHeld" hidden></span><button type="button" id="scoreShow" hidden>Show window</button><span class="scOpen" id="scoreOpen"></span></div>
     </div>
     <div id="allCard" hidden></div>
     <ul id="list"></ul>
@@ -2965,6 +2989,85 @@ function updateAllCard() {
   const n = tracks.length, cols = Array.from({ length: Math.min(n, 8) }, (_, k) => tracks[Math.round(k * (n - 1) / Math.max(1, Math.min(n, 8) - 1))]._color);
   allCard.querySelector('.dot').style.background = 'linear-gradient(135deg,' + cols.join(',') + ')';
 }
+/* The Score section (1.0.22): at the top of the tracks area, above All tracks, while a score is loaded, in every layout
+   that shows the tracks area. Its name (its file's, or "Notes of “track”" for a singer track's notes), what it is, its
+   lyrics file; Open in… right there (desktop app: pluginui.js puts the same button as Settings → Score's into
+   #scoreOpen, shown on the same conditions); while a plugin track holds the score, which one, and that plugin's window
+   (pluginui.js scoreHolder / showHolder); Remove score as Settings' does it, its × pressed twice (the first press turns
+   it into a red "Remove?" for 3 s). Not a track: it is in none of the lists of tracks, so nothing counts it as one (the
+   tabs, All tracks, Sync, projects, the playlist, the pets). Painted when the score comes, goes or is another
+   (applyRoll, retimeScore), its lyrics file changes (lyricsUI), a track goes (removeTrack), a project has opened
+   (loadProject), Open in… changes (pluginui.js: P.scoreCard) — and once more right after, for the mark pluginui.js puts
+   on a singer track's notes once they are loaded (useScore). */
+const scoreCard = $('scoreCard'), scoreX = $('scoreX');
+let scoreCardT = 0, scoreXT = 0;
+function scoreCardSoon() {
+  scoreCardPaint();
+  if (!scoreCardT) scoreCardT = setTimeout(() => { scoreCardT = 0; scoreCardPaint(); }, 0);
+}
+function scoreCardPaint() {
+  const put = (e, t) => { if (e.textContent !== t) e.textContent = t; }, on = !!svp;
+  if (scoreCard.hidden === on) { scoreCard.hidden = !on; if (on) slideIn(scoreCard, !$('viewTracks').hidden); }
+  if (!on) { disarmScoreX(); return; }
+  const w = scoreCardWords(svp, scoreLabel(svp.srcFiles && svp.srcFiles[0] ? svp.srcFiles[0].name : svp.fileName));
+  put($('scoreName'), w.name);
+  if ($('scoreName').title !== w.name) $('scoreName').title = w.name; // (a long name ends in "…": whole where the mouse rests on it)
+  put($('scoreWhat'), ' · ' + w.what.map(s => s.replace(/ /g, '\u00a0')).join(' · ')); // (a line breaks between its bits only: never "1" | "singer")
+  put($('scoreLyr'), w.lyrics ? 'Lyrics from ' + w.lyrics : '');
+  $('scoreLyr').hidden = !w.lyrics;
+  let hd = null;
+  try { hd = window.MAPPluginUI && typeof MAPPluginUI.scoreHolder === 'function' ? MAPPluginUI.scoreHolder() : null; } catch (e) {}
+  const held = $('scoreHeld'), hs = hd ? scoreHeldWords(hd) : '';
+  held.hidden = $('scoreShow').hidden = !hd;
+  if (hd && held.textContent !== hs) { // (the track's name in one piece — never broken at its "-" —, "…" if it is too long, whole where the mouse rests)
+    const q = hs.lastIndexOf(' “') + 1, b = document.createElement('b');
+    b.textContent = hs.slice(q);
+    b.title = String(hd.name || '');
+    held.replaceChildren(hs.slice(0, q), b);
+  }
+  const oin = $('scoreOpenIn'); // (pluginui.js's button: the desktop app only)
+  $('scoreFoot').hidden = !hd && !(oin && !oin.hidden);
+}
+function disarmScoreX() {
+  clearTimeout(scoreXT);
+  scoreXT = 0;
+  if (!scoreX.classList.contains('armed')) return;
+  scoreX.classList.remove('armed');
+  scoreX.setAttribute('aria-label', 'Remove score');
+}
+scoreX.onclick = () => { // (the first press asks — "Remove?" —, a second within 3 s takes the score away)
+  if (!svp) return;
+  if (!scoreX.classList.contains('armed')) {
+    scoreX.classList.add('armed');
+    scoreX.setAttribute('aria-label', 'Remove score — click again to confirm');
+    scoreXT = setTimeout(disarmScoreX, 3000);
+    return;
+  }
+  disarmScoreX();
+  removeScore();
+};
+scoreX.addEventListener('blur', disarmScoreX);
+$('scoreShow').onclick = () => { if (window.MAPPluginUI && typeof MAPPluginUI.showHolder === 'function') MAPPluginUI.showHolder(); };
+/* @pure:scorecard begin */
+/* The Score section's words. sv: the loaded score as the page has it (fileName; srcFile, whose mapFrom marks a singer
+   track's notes — pluginui.js; notes; names: its parts; singers; end: its length, s; txt: its lyrics file); kind: the
+   player's name for its file's kind (scoreLabel: 'score' when it doesn't know it) → { name, what (the bits of its line:
+   kind, notes, length, and its parts and singers when there are two or more), lyrics (the lyrics file's name, or '') } */
+function scoreCardWords(sv, kind) {
+  const mk = sv && sv.srcFile && sv.srcFile.mapFrom && typeof sv.srcFile.mapFrom === 'object' ? sv.srcFile.mapFrom : null;
+  const tn = mk && mk.track ? String(mk.track).replace(/\.[^.]+$/, '') : ''; // (the track's name as its tab shows it)
+  const n = sv && Array.isArray(sv.notes) ? sv.notes.length : 0, parts = sv && Array.isArray(sv.names) ? sv.names.length : 0;
+  const singers = new Set((sv && Array.isArray(sv.singers) ? sv.singers : []).filter(s => s && s.key).map(s => s.key)).size; // (those the file names: a MIDI file names none)
+  const len = Math.max(0, Math.floor(+(sv && sv.end) || 0)), many = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');
+  return {
+    name: tn ? 'Notes of “' + tn + '”' : String((sv && sv.fileName) || 'Score'),
+    what: [kind && kind !== 'score' ? String(kind) : '', many(n, 'note'), Math.floor(len / 60) + ':' + String(len % 60).padStart(2, '0'), parts > 1 ? many(parts, 'part') : '', singers > 1 ? many(singers, 'singer') : ''].filter(Boolean),
+    lyrics: sv && sv.txt && sv.txt.name ? String(sv.txt.name) : '',
+  };
+}
+/* where it is open: hd, the plugin track that holds it (pluginui.js scoreHolder: { name: the track's, plugin }) */
+const scoreHeldWords = hd => 'Open' + (hd && hd.plugin ? ' in ' + hd.plugin : '') + ' on the track “' + ((hd && hd.name) || '') + '”';
+/* @pure:scorecard end */
 
 function addTrack(file) {
   if (!tracks.length) { // the first track decides the engine, and the song starts at its beginning
@@ -3151,6 +3254,7 @@ function removeTrack(audio) {
   showEmpty();
   syncVideo();
   syncNotify();
+  scoreCardSoon(); // (1.0.22: the Score section — the track that held the score may be the one that went)
 }
 /* A tab's ×: the first click arms it (turns red, for 3 s), a second click removes the track. */
 function disarmTab(tab) { clearTimeout(tab._armT); tab.classList.remove('arm'); }
@@ -3950,6 +4054,7 @@ const TIP_ON = [
   ['#airPanel .air-note', '#airPanel .air-head b'],
   ['#airLateHint', '#airHelp .air-late span'], // (1.0.17: why it's there, on the switch's own words)
   ['#airNoneHint', '#airHelp .air-none'], // (1.0.17: what they need, on the short line that says none is found)
+  ['#scoreHint', '#scoreCard .scLab'], // (1.0.22: the Score section's, on its word "Score")
 ];
 /* An explanation is out of play while it, or what it sits in up to what it explains, is hidden (code hides some
    with what they explain, or until they apply) */
@@ -7995,6 +8100,7 @@ function retimeScore(announce) {
   parts.length = 0;
   glow.prev = null;
   setMain(mainV === 'auto' ? svp.auto : +mainV);
+  scoreCardSoon(); // (1.0.22: the Score section — its length as it is timed now)
   if (announce) say('Score timing: ' + tpq + ' ticks per beat');
 }
 scoreTpqSel.onchange = () => retimeScore(true);
@@ -8233,6 +8339,7 @@ function applyRoll() {
   document.body.classList.toggle('roll-off', !showRoll.checked);
   $('svpClear').hidden = !svp;
   if (window.MAPPluginUI && MAPPluginUI.score) MAPPluginUI.score(); // (1.0.21, desktop app: Open in… beside it follows the score — pluginui.js)
+  scoreCardSoon(); // (1.0.22: the Score section at the top of the tracks area)
   lyricsUI();
   syncDeps(); // (P toggles the piano roll from the keyboard)
   savePrefs();
@@ -8245,7 +8352,10 @@ function stopVoices() {
   }
   voices.clear();
 }
-$('svpClear').onclick = () => { svp = null; stopVoices(); applyRoll(); fillMainSelect(); retimeScore(); say('Score removed'); };
+function removeScore() { // (Settings → Score's Remove score, and the Score section's × — 1.0.22)
+  svp = null; stopVoices(); applyRoll(); fillMainSelect(); retimeScore(); say('Score removed');
+}
+$('svpClear').onclick = removeScore;
 /* =====================================================================
    UST (UTAU). One .ust is one part, so a song usually comes as several: load any number at once
    and they become ONE score with a part per file (named after the file); more .ust files added
@@ -9160,6 +9270,7 @@ function lyricsUI() { // Settings → Score: which file, how it went, which of i
       (R.own ? ' Some notes have no line in the file.' : '') + (R.big ? ' One part is too long to match.' : ''); // (1.0.17: what that means — they keep the score's own words — is behind the row's "i")
   }
   if (stat.textContent !== says) stat.textContent = says;
+  scoreCardSoon(); // (1.0.22: the Score section names its lyrics file too)
 }
 async function lyricsFile(f) { // a .txt file → { name, text }, or null: can't be read, empty, or far too big to be lyrics
   try { if (f.size > 2e6) return null; const text = lyrTxtDecode(await f.arrayBuffer()); return text.trim() ? { name: f.name, text } : null; } catch (e) { return null; }
@@ -18725,6 +18836,7 @@ async function loadProject(id, pre) { // pre: { p, recs } already read (backgrou
     tracks.forEach(a => { const w = a._ptrack && a._ptrack.from; if (w && Array.isArray(w.keys)) { const fs = w.keys.map(fileOf); Object.defineProperty(a._ptrack, 'files', { value: fs.every(Boolean) ? fs : [], writable: true, configurable: true }); } }); // (1.0.21: a plugin track made by Open in… gets the score file(s) it was opened from back — beside its mark, out of what is written: projectOfNow keeps them by their keys)
     if (svp && Array.isArray(p.scorePlugins) && p.scorePlugins.length) svp._plugs = p.scorePlugins; // (the plugins that play the score: kept on it, as the tracks' are)
     if (window.MAPPluginUI) MAPPluginUI.opened(p); // (desktop app: each track's plugins and the score's put back, pluginui.js)
+    scoreCardSoon(); // (1.0.22: the Score section, with the project's mark on its score and its tracks in place)
     if (!ENG.on && FREE.on) { // (Separate track speeds: every track at its place and on its line, as a seek back has them: going on from a pause keeps them where they are)
       const place = () => { if (my !== projGen || wantPlay) return; if (isLoading()) { setTimeout(place, 50); return; } placeSong(0); };
       place();
