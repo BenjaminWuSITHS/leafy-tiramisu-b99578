@@ -15,6 +15,14 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.0.23
+<!-- date: 2026-12-01T05:58 -->
+- New in Settings → Playback: When playback stops. Stay where it stopped, go back to the start, or go back to where you pressed Play. It works for the play button, Space, a plugin's own Stop and the end of the song. The Stop button still goes back to the start.
+- Plugin playheads now glide smoothly while the song plays and stay closer to the sound (about 0.1 s ahead, where it could be 0.4 s). When the song moves while it's paused (also by When playback stops, a drag, or a scroll over the piano roll), Synthesizer V's own playhead follows at once, as VoiSona's and VOCALOID7's already did.
+- Plugin sound no longer waits on the app's window: dragging, scrolling or a busy moment no longer leaves holes in it or pushes the plugins' playheads further ahead.
+- A click on the progress bar while the song plays now jumps once, not twice, and a click in Synthesizer V's own ruler right after a move in the app is no longer lost.
+- Synthesizer V Studio Plugin (Studio 1 Pro, 1.11.2 or later) is now linked like Synthesizer V Studio 2 Plugin: its own Play, Stop, ruler and playhead move the song, and it gets a Tempo box.
+
 ## 1.0.22
 <!-- date: 2026-11-30T20:23 -->
 - Your score now has its own card at the top of the tracks: its name, what it is, how long, and Open in… right there. No more trips to Settings.

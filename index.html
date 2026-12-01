@@ -293,6 +293,7 @@ main,#tabs,#rail{text-shadow:0 0 3px var(--halo,transparent),0 0 8px var(--halo,
    Panel content
    ===================================================================== */
 .op{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:36px;margin-bottom:10px;font-size:.9rem}
+.op-wide{flex-wrap:wrap;row-gap:6px}.op-wide select{max-width:100%} /* (1.0.23: a list whose choices are long — When playback stops — goes under its name, as wide as it needs, so the choice shows whole) */
 .hint{color:var(--muted);font-size:.85rem;margin:0 0 12px}
 .hint:empty{display:none}
 .transport{display:flex;gap:6px;margin:0 0 12px}
@@ -1992,6 +1993,12 @@ body.m-landscape.bgm #airHelp{top:auto}
 
     <div class="sgroup">
       <h2>Playback</h2>
+      <label class="op op-wide">When playback stops <select autocomplete="off" id="stopTo">
+        <option value="stay" selected>Stay where it stopped</option>
+        <option value="start">Go back to the start</option>
+        <option value="played">Go back to where it started playing</option>
+      </select></label>
+      <p class="hint">When you pause<span class="desk-say"> (the play / pause button, Space, a plugin's own Stop)</span>, or the song reaches its end. “Where it started playing” is where you last pressed Play. The Stop button always goes back to the start.</p>
       <label class="op">Audio engine <select autocomplete="off" id="audioEngine">
         <option value="auto" selected>Auto</option>
         <option value="precise">Precise</option>
@@ -3120,13 +3127,13 @@ function addTrack(file) {
     if (isLoading() && !(audio._eng ? wantPlay : !audio.paused)) { loadBlocked(); return; } // pausing is always fine
     if (!wantPlay && allBeforeStart()) return;
     if (audio._eng) { // precise engine: one shared clock, so a track's own button switches it on / off
-      if (!wantPlay) { audio._on = true; applyGain(audio); startAll(); }
+      if (!wantPlay) { audio._on = true; applyGain(audio); startAll(null, true); }
       else { audio._on = !audio._on; applyGain(audio); }
       refreshTrackStates();
       return;
     }
     if (audio.paused) {
-      if (ND.el && !wantPlay) { startAll(); return; } // (No-delay AirPlay: the ready mix is the sound — the whole song plays, as with the precise engine; see ndNow)
+      if (ND.el && !wantPlay) { startAll(null, true); return; } // (No-delay AirPlay: the ready mix is the sound — the whole song plays, as with the precise engine; see ndNow)
       if (trackFloor(audio) >= audio.duration) { say(audio._name + " is all before the song's start"); return; } // (nothing of it is ever heard: played, it would only go round to what's cut)
       if (audio._held) { say(audio._name + (trackIn(audio) > songTime() ? ' comes in at ' + timeWords(trackIn(audio)) : ' has finished')); return; } // (its own shift: it isn't its turn yet. In a gap, one that's done)
       if (stdPos != null && stdPos < trackIn(audio) - 0.05) { say(audio._name + ' comes in at ' + timeWords(trackIn(audio))); return; } // (stopped before its turn: the song's clock has nothing to go by if it plays now)
@@ -3134,6 +3141,8 @@ function addTrack(file) {
       Object.assign(stdClk, { at: songTime(), t0: performance.now() }); // (looping tracks paused by hand: the clock they turn back on goes from here, not from when it last ran)
       if (stdPos != null && stdPos >= trackIn(audio)) stdPos = null; // (on its own, while others still wait to come in: this one is the clock now)
       OUT.owe = null; // (played by hand: the song no longer starts by itself when a sound device comes back, see outNone)
+      stopCancel(); // (1.0.23: a move after a stop still on its way is off)
+      if (!wantPlay) STOPS.from = songTime(); // (the song starts here: When playback stops)
       wantPlay = true;
       unmuteMaster();
       playEl(audio);
@@ -3142,9 +3151,11 @@ function addTrack(file) {
       const at = tracks.some(x => x._held) || stdClk.on ? songTime() : null; // (tracks still to come in, or only looping ones, can't say where the song is, once it's paused)
       audio.pause();
       if (tracks.every(x => x.paused)) {
+        const was = wantPlay;
         wantPlay = false;
         stdClk.on = false;
         if (at != null) { stdPos = at; tracks.forEach(x => { x._held = false; }); }
+        if (was) stopBack('pause'); // (1.0.23: the last one playing paused with its own button: the song has stopped — When playback stops)
       }
     }
   };
@@ -3174,7 +3185,7 @@ function addTrack(file) {
     audio.addEventListener('ended', () => {
       if (launching) return;
       stdTick();
-      if (tracks.every(t => t.paused || t.ended) && !tracks.some(t => t._held)) wantPlay = false;
+      if (tracks.every(t => t.paused || t.ended) && !tracks.some(t => t._held)) { const was = wantPlay; wantPlay = false; if (was) stopBack('end'); } // (1.0.23: When playback stops)
     });
   }
 
@@ -3247,7 +3258,7 @@ function removeTrack(audio) {
   audio._tab.remove();
   audio._crow.remove();
   audio._li.remove();
-  if (!tracks.length) { wantPlay = false; OUT.owe = null; ndDrop(); engReset(); lenDismissed.clear(); stdPos = null; stdClk.on = false; } // (a new song: its warnings are new; No-delay AirPlay's mix was the old song's)
+  if (!tracks.length) { wantPlay = false; OUT.owe = null; ndDrop(); engReset(); lenDismissed.clear(); stdPos = null; stdClk.on = false; stopCancel(); if (!ENG.rebuilding) STOPS.from = null; } // (a new song: its warnings are new; No-delay AirPlay's mix was the old song's. 1.0.23: nor is the place it started at — but another engine for the same song keeps it)
   checkLengths(); // (the length warning is about the tracks that are left, at once)
   recolorTracks(); // (also updates the All tracks card)
   updateMediaSession(); // the lock screen / Now Playing title
@@ -5015,6 +5026,14 @@ function sinkWake(on) {
   else if (now - WAKE.offAt > 25000) { hcReset(); WAKE.liveAt = now + 300; }
 }
 const hcLive = now => WAKE.on && actx.state === 'running' && now >= WAKE.liveAt;
+/* (1.0.23, sound worker) The context's clock stands still now: it isn't running, it has never run (its time is still 0),
+   or what the system says of its output is a quarter of a second old or more (the output isn't running: hcRead). A
+   browser that doesn't say (no getOutputTimestamp, HC.dumb) is taken at the context's word. */
+function ctxStill() {
+  if (actx.state !== 'running' || actx.currentTime === 0) return true;
+  const ts = !HC.dumb && actx.getOutputTimestamp ? actx.getOutputTimestamp() : null;
+  return !!ts && !(ts.performanceTime > 0 && performance.now() - ts.performanceTime < 250);
+}
 /* A start that is timed against the sound (a video that starts with it) goes by the heard clock: this resolves once it can.
    At once in the usual case, the device awake and its clock known. After a long silence (sinkWake) it waits for the real
    device to be back; with nothing known yet — the first start, a context that a tap has only just started, another device
@@ -5326,6 +5345,19 @@ async function engLaunch(start, keep) {
     }
   } else if (late) videoAt(start);
   else if (vid) { videoAt(start); playEl(bg); } // past a shorter video's end: it loops on
+  // (1.0.23, sound worker) A Play while the sound device isn't running: in the first moment after the page loaded (the
+  // device starts up to about a second after that: the context's time is still 0), or a context that is only being
+  // started again (unlockAudio). While plugins play (desktop app), the start waits until the context's clock runs, a
+  // second at most. The start is put on the context's time, but the plugin host's clock runs on this computer's clock
+  // from the moment it is told, so it ran on while the context's time stood still. Once that time moved, the page told the
+  // host the real place (pluginaudio.js transportBeat, the "stood" rule), every stream started again, and 0.05–0.2 s of
+  // the plugins' sound was missing at Play.
+  if (window.MAPPlugins && MAPPlugins.state === 'ready') {
+    for (const w0 = performance.now(); ctxStill() && performance.now() - w0 < 1000;) {
+      await sleep(10);
+      if (tok !== playToken) return done();
+    }
+  }
   // The sound is heard a moment after it's started (scheduling, the limiter, the speakers: a quarter of a second over
   // Bluetooth; AirPlay or a Speaker delay on top), and the video moves a moment after play() (vsync.go, learned from clean
   // starts). Neither is put somewhere else for that: whichever takes longer is started first, so both are at `start`
@@ -5999,7 +6031,7 @@ function checkAudioSync() {
   // playing (the play button showing pause, the clock standing still). (No-delay AirPlay: its <audio> says when.)
   if (!ENG.on && !ND.el && !launching && !pre.on && tracks.length && tracks.every(a => (a.paused || a.ended) && !a._held)) {
     if (!sync.stoppedAt) sync.stoppedAt = tNow;
-    else if (tNow - sync.stoppedAt > 600) { sync.stoppedAt = 0; wantPlay = false; refreshTrackStates(); return; }
+    else if (tNow - sync.stoppedAt > 600) { sync.stoppedAt = 0; wantPlay = false; refreshTrackStates(); if (tracks.some(a => a.ended)) stopBack('end'); return; } // (1.0.23: the end, When playback stops — not when every track was only paused)
   } else sync.stoppedAt = 0;
   stdTick();
   if (FREE.on) { // Separate track speeds: no syncing — every track just plays at its own speed
@@ -6044,7 +6076,7 @@ function checkAudioSync() {
    One play state (wantPlay) decides everything: the buttons, what plays, and what gets paused.
    ===================================================================== */
 const sbar = $('sbar'), fillEl = $('fill'), thumbPos = $('thumbPos'), timeEl = $('time');
-let dragging = false, dragFrac = 0, nowT = 0;
+let dragging = false, dragFrac = 0, nowT = 0, dragJumpF = -1; // (1.0.23, playhead review — dragJumpF: where the precise engine's sound itself went during this drag, playing; -1: nowhere)
 let masterVol = 1, masterMuted = false, rate = 1;
 let wantPlay = false, launching = 0, playToken = 0, lastUserPause = 0;
 /* Playing, as far as anyone can tell: also in the moment the sound device is opened afresh (outRestart), when the song is
@@ -6409,7 +6441,7 @@ async function launch(start, first, fromPre, keep) {
   done();
   stdTick();
 }
-function startAll(from) {
+function startAll(from, mine) {
   if (!tracks.length) return false;
   if (isLoading()) { loadBlocked(); return false; } // nothing plays until every file has loaded
   if (COVER.on) coverStop(); // (something else plays here: the cover window stops, never two at once)
@@ -6418,6 +6450,8 @@ function startAll(from) {
   // (Separate track speeds: going on from a pause keeps every track where it is)
   let keep = FREE.on && from == null;
   if (from == null && (ENG.on ? (T && start >= T - 0.1) : (FREE.on ? T && start >= T - 0.1 : !r || r.ended || (T && start >= T - 0.1)))) { start = 0; keep = false; }
+  stopCancel(); // (1.0.23: a move after a stop that is still on its way is off: this start wins)
+  if (mine) STOPS.from = start; // (a start of yours — not the page's own going on after files loaded or the sound device came back: where it began, for When playback stops)
   unlockAudio();
   if (ndPlay(start)) return true; // (No-delay AirPlay, its mix not ready yet: playing starts once it is)
   if (ENG.on) {
@@ -6461,13 +6495,14 @@ function pauseAll() {
 }
 function seekTo(frac) {
   wheelStop(); // (any seek takes over from a scroll over the roll that hasn't landed yet: it never lands after this)
+  stopCancel(); // (1.0.23: and from a move after a stop that is still on its way: When playback stops)
   const t = frac * total();
   nowT = t;
   if (ndSeek(t)) return; // (No-delay AirPlay: its <audio> goes there too, and what follows it follows — or, play waiting for its mix, it starts there)
   if (ENG.on) {
-    if (!wantPlay) { ENG.pausedAt = t - audioOffset; if (FREE.on) freeReset(ENG.pausedAt); videoAt(t); return; }
+    if (!wantPlay) { ENG.pausedAt = t - audioOffset; if (FREE.on) freeReset(ENG.pausedAt); videoAt(t); placeTell(); return; }
     if (launching && !dragging) { engLaunch(t); return; } // still getting ready: start there instead
-    if (dragging) { engJump(t - audioOffset, 0.015); if (vsync.hold) videoFree(); videoAt(t); return; } // scrubbing (a start or a seek of the video's that was on its way is off: it shows where you drag, and lands when you let go)
+    if (dragging) { dragJumpF = ENG.playing && !launching && !(hasVideo && bg.getAttribute('src') && audioFollowsVideo()) ? frac : -1; engJump(t - audioOffset, 0.015); if (vsync.hold) videoFree(); videoAt(t); return; } // scrubbing (1.0.23, playhead review: dragJumpF only when the jump moved sound that plays — one during a start still getting ready is the start's to overwrite) (a start or a seek of the video's that was on its way is off: it shows where you drag, and lands when you let go)
     if (hasVideo && bg.getAttribute('src') && audioFollowsVideo()) { engLaunch(t); return; }
     engJump(t - audioOffset, 0.015);
     // (the sound's jump is heard a moment from now — until then the song's clock waits at the new place — and the video's
@@ -6479,7 +6514,11 @@ function seekTo(frac) {
   }
   if (wantPlay && !dragging) { launch(t); return; } // playing: everything restarts together from t
   placeSong(t);
+  if (!wantPlay) placeTell();
 }
+/* (1.0.23, instant) A move while paused reaches the plugins' host at once (desktop app), not at its next beat 50 ms on:
+   a singer's own playhead (Synthesizer V) follows it at once. */
+function placeTell() { if (window.MAPPlugins && typeof MAPPlugins._place === 'function') MAPPlugins._place(); }
 function fracFrom(e) {
   const r = lrect(sbar);
   return clamp01((lpoint(e).x - r.left) / r.width);
@@ -6490,6 +6529,7 @@ sbar.addEventListener('pointerdown', e => {
   sbar.classList.add('drag');
   sbar.setPointerCapture(e.pointerId);
   dragFrac = fracFrom(e);
+  dragJumpF = -1;
   seekTo(dragFrac);
 });
 sbar.addEventListener('pointermove', e => {
@@ -6501,7 +6541,18 @@ const endDrag = () => {
   if (!dragging) return;
   dragging = false;
   sbar.classList.remove('drag');
-  if (wantPlay) seekTo(dragFrac);
+  if (!wantPlay) return;
+  // (1.0.23, playhead review) A click while it plays jumps once, as in FL Studio: the sound and the plugins already went
+  // there at the press (or the last move) and play on from there — a second jump at the release went back by as long as
+  // the button was held (that much sound heard twice, every plugin's stream started again twice). Only the video lands
+  // where the song is now.
+  const vid = hasVideo && bg.getAttribute('src');
+  if (ENG.on && ENG.playing && !launching && !ND.el && dragJumpF === dragFrac && !(vid && audioFollowsVideo())) {
+    const t = songTime();
+    if (vid) { if (VW.on || videoWaits(t + vsync.go * rate)) videoAt(t); else videoLand(); }
+    return;
+  }
+  seekTo(dragFrac);
 };
 sbar.addEventListener('pointerup', endDrag);
 sbar.addEventListener('pointercancel', endDrag);
@@ -6545,7 +6596,11 @@ function wheelOurs(g) {
    the Sync playhead) and smoothTime holds while it does, as for a drag of the progress bar, so the roll and the lyrics
    move with every notch and every trackpad step; while it plays, it carries on from there at the song's speed. The sound
    follows once the wheel has been still for WHEEL_LAND ms: one seekTo for the whole flick (a seek restarts the standard
-   engine's tracks and moves the video: never 60 a second). Any other seek takes over from it (seekTo: wheelStop). */
+   engine's tracks and moves the video: never 60 a second). Any other seek takes over from it (seekTo: wheelStop).
+   (1.0.23, playhead review) That wait is only for what plays. Paused, nothing is heard: the song's place, the video and
+   every plugin's playhead follow each step at once, as along a drag of the progress bar (as in FL Studio); the landing
+   still comes once, at the same place. Not for a scroll that began while it played (WHL.play: where the song ran out
+   meanwhile it may play on from the scroll's place, wheelLand). */
 const WHL = { on: false, t: 0, at: 0, timer: 0, svp: null, told: false, play: false }; // (play: the song played as the scroll began)
 function wheelNow() { // (the song time the scroll is at: it goes on at the song's speed while it plays)
   const p = performance.now();
@@ -6592,6 +6647,11 @@ function rollWheel(e) {
   if (!s) return;
   if (!WHL.on) Object.assign(WHL, { on: true, t: songNow(), at: performance.now(), svp, play: wantPlay });
   WHL.t = Math.max(0, Math.min(total(), wheelNow() + s));
+  if (!wantPlay && !launching && !WHL.play && !ND.el) { // (1.0.23, playhead review: paused — the song, the video and the plugins' playheads go there at once)
+    if (ENG.on) { ENG.pausedAt = WHL.t - audioOffset; if (FREE.on) freeReset(ENG.pausedAt); videoAt(WHL.t); }
+    else placeSong(WHL.t);
+    placeTell();
+  }
   clearTimeout(WHL.timer);
   WHL.timer = setTimeout(wheelLand, WHEEL_LAND);
   wheelTell();
@@ -6605,7 +6665,7 @@ function tickSeek() {
   requestAnimationFrame(tickSeek);
   const T = total();
   let cur = 0;
-  if (dragging) cur = dragFrac * T;
+  if (dragging && !(ENG.on && ENG.playing && wantPlay && !launching && !ND.el && dragJumpF === dragFrac)) cur = dragFrac * T; // (1.0.23, playhead review: the sound already went to the drag's place: the bar follows it, as heard)
   else if (WHL.on) { const h = wheelNow(); cur = T ? Math.min(T, h) : h; } // (a scroll over the roll: where it is, until it lands)
   else if (ND.el) { const h = ndTime(); cur = T ? Math.min(T, h) : h; } // (No-delay AirPlay: its <audio>, as heard)
   else if (ENG.on) { const h = engHeard() + audioOffset; cur = T ? Math.min(T, h) : h; }
@@ -6617,6 +6677,7 @@ function tickSeek() {
   if (ENG.on && ENG.playing && wantPlay && !launching && !ND.el && T && engNow() + audioOffset >= T + 0.05 && !tracks.some(a => a.loop)) {
     pauseAll();
     ENG.pausedAt = T - audioOffset;
+    stopBack('end'); placeTell(); // (1.0.23: When playback stops; playhead review: the host hears the end's place at once, with the stop, not 80 ms past it first)
   }
   document.body.classList.toggle('playing', playOn() || COVER.playing);
   const ui = playOn() + '|' + ENG.playing;
@@ -6652,6 +6713,7 @@ function airPause(fn) {
   mapApp.airFlush().catch(() => {});
   if (ENG.on) { ENG.pausedAt = Math.max(-audioOffset, heard - audioOffset); if (FREE.on) freeReset(ENG.pausedAt); videoAt(heard); }
   else placeSong(heard);
+  placeTell(); // (1.0.23, playhead review: the host hears the place you heard with the pause itself — not where the sound was made, about 2 s on, first)
 }
 /* All the audio moved to before the song's start, or cut: there's nothing to play (a track whose length isn't known yet might still have some).
    Play says so, with a video or a score loaded too: they'd only run on in silence. */
@@ -6662,13 +6724,47 @@ function allBeforeStart() {
   else return false;
   return true;
 }
+/* @pure:stopto begin */
+/* (1.0.23) Settings → Playback → When playback stops: where the song goes once a stop of yours is over. mode: the setting
+   — 'stay' (the default: where it stopped, as ever), 'start' (the song's start, as the Stop button), 'played' (where the
+   last start of yours was); from: that start, in song seconds (null: none known — it stays). → the song second to go to,
+   or null: it stays. */
+function stopGoal(mode, from) {
+  if (mode === 'start') return 0;
+  if (mode === 'played' && typeof from === 'number' && isFinite(from)) return Math.max(0, from);
+  return null;
+}
+/* @pure:stopto end */
+/* When playback stops (1.0.23). STOPS.from: where the last start of yours began (song s): play / pause, Space, From start,
+   a track's own play, a plugin's own Play, a playlist's next song (startAll(…, true)); null: none yet for this song. A
+   jump while it plays leaves it as it is, as a DAW keeps the place where Play was pressed. STOPS.timer: a move on its way
+   (1.0.23, playhead review: none any more — stopBack moves at once —; kept so stopCancel stays a harmless no-op). */
+const STOPS = { from: null, timer: 0 };
+function stopCancel() { if (STOPS.timer) { clearTimeout(STOPS.timer); STOPS.timer = 0; } }
+/* A stop of yours: why 'pause' — the play / pause buttons, Space and the other pause keys, the media keys, the phone's
+   buttons, a plugin's own Stop or Pause, a track's own button that leaves nothing playing; 'end' — the song reached its
+   end, nothing looping (not in background mode: its playlist goes on to the next song). At once, in the same call as the
+   stop, as the Stop button (1.0.23, playhead review: it waited 20 ms, and every playhead went to the stop's place first,
+   then to the goal), the song goes where the setting says, as any move while paused goes (seekTo: the plugins, the video, the piano roll, the
+   lyrics, the pets and the TV follow). A drag, a scroll over the roll that has not landed, or files loading at that
+   moment win: it stays. Not a stop: a pause the page makes itself (files loading,
+   the sound device opened afresh or gone, a call or headphones unplugged, another engine, a pet singing, background mode
+   ending), a seek, a track removed. */
+function stopBack(why) {
+  stopCancel();
+  if (why === 'end' && BGM.on) return;
+  const sel = $('stopTo'), t = stopGoal(sel ? sel.value : 'stay', STOPS.from);
+  if (t == null || playOn() || launching || dragging || WHL.on || isLoading()) return;
+  const T = total();
+  if (T > 0 && Math.abs(songNow() - t) > 0.0005) seekTo(clamp01(t / T)); // (a move while paused: no sound, and the pause and the move reach the host as one place)
+}
 function togglePlay() {
   if (COVER.on) { coverCmd('play'); return; } // (covering the screen: play / pause is the cover window's)
   if (!tracks.length) return;
-  if (playOn()) { WHL.play = false; airPause(pauseAll); say('Paused'); } // (also in the moment the sound device is opened afresh: the song then stays paused. WHL.play: a scroll over the roll still to land lands paused)
+  if (playOn()) { WHL.play = false; airPause(pauseAll); say('Paused'); stopBack('pause'); } // (also in the moment the sound device is opened afresh: the song then stays paused. WHL.play: a scroll over the roll still to land lands paused. 1.0.23: then where Settings → Playback → When playback stops says)
   else {
     if (WHL.on) { WHL.play = false; wheelLand(); } // (a scroll over the roll still to land: it lands first, and play starts where it shows)
-    if (!allBeforeStart() && startAll() && wantPlay) say('Playing');
+    if (!allBeforeStart() && startAll(null, true) && wantPlay) say('Playing');
   }
 }
 function syncAll() {
@@ -6711,9 +6807,9 @@ function setRate(r) {
   say('Speed ' + r + 'x');
 }
 $('playPause').onclick = () => { if (!tracks.length) { say('Add some audio first'); return; } togglePlay(); };
-$('playAll').onclick = () => { wheelStop(); if (tracks.length && !allBeforeStart()) startAll(0); }; // (wheelStop: a scroll over the roll still to land never lands after this)
+$('playAll').onclick = () => { wheelStop(); if (tracks.length && !allBeforeStart()) startAll(0, true); }; // (wheelStop: a scroll over the roll still to land never lands after this)
 $('syncAll').onclick = () => { if (tracks.length) syncAll(); };
-$('stopAll').onclick = () => { wheelStop(); airPause(pauseAll); ndSeek(0); if (ENG.on) { ENG.pausedAt = -audioOffset; if (FREE.on) freeReset(-audioOffset); videoAt(0); } else placeSong(0); };
+$('stopAll').onclick = () => { wheelStop(); stopCancel(); airPause(pauseAll); ndSeek(0); if (ENG.on) { ENG.pausedAt = -audioOffset; if (FREE.on) freeReset(-audioOffset); videoAt(0); } else placeSong(0); placeTell(); };
 
 /* Interruptions (calls, Siri, lock screen…). When the sound comes back, the precise engine lines
    everything up with the video again (the video may have kept going meanwhile). */
@@ -11785,7 +11881,7 @@ function ndWatch() {
   const now = performance.now();
   if (m.sig !== ND.seen) { ND.seen = m.sig; ND.since = now; }
   if (ND.sig === m.sig) {
-    if (ND.job) { ND.gen++; ND.job = null; ndUI(); if (ND.el.ended && wantPlay) pauseAll(); } // (the mix that plays ran out meanwhile: the song is over — see ndSpare)
+    if (ND.job) { ND.gen++; ND.job = null; ndUI(); if (ND.el.ended && wantPlay) { pauseAll(); stopBack('end'); } } // (the mix that plays ran out meanwhile: the song is over — see ndSpare. 1.0.23: When playback stops)
     return;
   }
   if (ND.job && ND.job.sig === m.sig) return;
@@ -11867,7 +11963,7 @@ async function ndSwap(B, m, gen) {
     if (stale()) return;
     ND.pend = null;
     ndUse(B, m);
-    if (t == null) { if (wantPlay) pauseAll(); } // (the song is over there)
+    if (t == null) { if (wantPlay) { pauseAll(); stopBack('end'); } } // (the song is over there. 1.0.23: When playback stops)
     else if (e && e.name === 'NotAllowedError') ndTap();
     else if (p) { launching = 0; startAll(t); }
     return;
@@ -11910,7 +12006,7 @@ async function ndSwap(B, m, gen) {
   else ND.seam = B.currentTime - at; // (where the sound went on: + a skip, − a bit again; Debug shows it)
   ndUse(B, m);
   ndFree(A);
-  if (go) { if (at < end) ndGo(B); else pauseAll(); }
+  if (go) { if (at < end) ndGo(B); else { pauseAll(); stopBack('end'); } } // (1.0.23: the song is over — When playback stops)
 }
 /* Every track looping, the song goes round from lp (ndNow): from its very start, by the <audio>'s own loop; from where
    Sync puts the audio in, once it has ended (see ndSpare). */
@@ -12026,7 +12122,7 @@ function ndSpare() {
     el.addEventListener('ended', () => { // the song is over — or, every track looping, round again from where the audio comes in (lp: ndNow)
       if (el !== ND.el || !wantPlay) return;
       if (el._lp != null) { ndSeek(el._lp); playEl(el); }
-      else if (!ND.job) pauseAll(); // (a newer mix on its way plays on from there, or ends it: ndSwap)
+      else if (!ND.job) { pauseAll(); stopBack('end'); } // (a newer mix on its way plays on from there, or ends it: ndSwap. 1.0.23: When playback stops)
     });
     el.addEventListener('pause', () => { // paused by the system (a call, Siri, the TV's remote…): everything pauses with it
       if (el === ND.el && el.paused && !el.ended && wantPlay && !launching && performance.now() - lastUserPause > 400) { pauseAll(); say('Paused'); }
@@ -13602,6 +13698,7 @@ function disarmReset() {
 function resetSettings(keepDevice) {
   document.querySelectorAll('#viewSettings input[id], #viewSettings select[id]').forEach(el => {
     if (keepDevice && deviceSetting(el.id)) return; // opening a project keeps this device's own settings
+    if (keepDevice && el.id === 'stopTo') return; // (1.0.23: and When playback stops as you chose it — a project saved with it brings its own, applySettings; one saved before has none, and leaves yours alone)
     if (el.type === 'checkbox') el.checked = el.defaultChecked;
     else if (el.tagName === 'SELECT') el.value = ([...el.options].find(o => o.defaultSelected) || el.options[0]).value;
     else el.value = el.defaultValue;
@@ -14244,7 +14341,7 @@ async function bgmPlay(i) {
     }
     BGM.fails = 0;
     if (PET) { await petSong(gen); if (gen !== BGM.gen || !BGM.on) return; } // (its singers, and their pictures — a moment at most)
-    startAll(0);
+    startAll(0, true); // (1.0.23: a new song starts at its start — When playback stops' "where it started playing")
   } finally { if (gen === BGM.gen) BGM.busy = false; }
   bgmUI();
   bgmPreloadNext();
