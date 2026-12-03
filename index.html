@@ -2490,7 +2490,14 @@ const PIC = { on: false, gen: 0, o: null, track: null, enc: null, w: 0, h: 0, sr
 const ND = { want: false, can: false, el: null, els: [], sig: '', job: null, gen: 0, pend: null, bad: '', failSig: '',
   seen: '', since: 0, stems: new Map(), work: new Map(), ids: new WeakMap(), n: 0, raw: null, at: 0, go: false, t: 0, fixAt: 0, lead: 0.03, seam: null };
 const CAN_AIR = !!(window.mapApp && mapApp.airScan && mapApp.onAir);
-const IS_TOUCH = MOBILE_BUILD || matchMedia('(pointer: coarse)').matches;
+/* @pure:touch begin */
+/* (1.0.24, mac) A touch screen only: the phone's page always; anywhere else (the desktop app, a browser) a screen whose
+   main pointer is a finger AND no mouse or trackpad at all (mq: a media query → whether it matches). A computer with a
+   touch screen and a trackpad too — the new MacBook Pro, a Windows laptop with a touch screen — is a computer: it never
+   gets the phone layout, the phone's smaller memory or its timing; a tablet with nothing else is still a touch screen. */
+function touchOnly(mobile, mq) { return !!mobile || (!!mq('(pointer: coarse)') && !mq('(any-pointer: fine)')); }
+/* @pure:touch end */
+const IS_TOUCH = touchOnly(MOBILE_BUILD, q => matchMedia(q).matches);
 document.body.classList.toggle('touch', IS_TOUCH);
 /* ---- (macapp, 1.0.21) The desktop app on a Mac: its words ----
    IS_MAC: this page runs in the desktop app on a Mac — only there. A browser on a Mac, an iPad that calls itself a Mac
@@ -7003,8 +7010,67 @@ function updateMediaSession() {
   const title = (currentProject && currentProject.name) ||
     (tracks[0] ? tracks[0]._name.replace(/\.[^.]+$/, '') : 'Multi Audio Player');
   // (artwork: what an AirPlay TV, the lock screen and Control Center show while the sound plays — the app's icon where there is one)
-  const art = MOBILE_BUILD ? [{ src: new URL('icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' }] : [];
-  try { navigator.mediaSession.metadata = new MediaMetadata({ title, artist: 'Multi Audio Player', artwork: art }); } catch (e) {}
+  try { navigator.mediaSession.metadata = new MediaMetadata({ title, artist: 'Multi Audio Player', artwork: mediaArt() }); } catch (e) {}
+}
+/* (1.0.24, mac) The picture for Now Playing: the app's icon on the desktop too — Windows' media controls, a Mac's Control
+   Center and its notch or Dynamic Island show it beside the song's name. The phone's page has icon-512.png beside it. The
+   desktop app's page is a file on the computer, and Chromium takes no file: picture for this (only http(s), data: or blob:
+   — it drops one with a warning), so the desktop uses the icon this page already carries as data (its home-screen icon,
+   180 × 180: the app's icon, as icon.ico and the Mac's icon.icns are), which is there in the Mac app and on Windows alike. */
+function mediaArt() {
+  if (MOBILE_BUILD) return [{ src: new URL('icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' }];
+  const l = document.querySelector('link[rel="apple-touch-icon"]'), src = l ? l.getAttribute('href') || '' : '';
+  return /^data:image\/png;base64,/.test(src) ? [{ src, sizes: '180x180', type: 'image/png' }] : [];
+}
+/* @pure:msstate begin */
+/* (1.0.24, mac) What the system's Now Playing is told besides the song's name, so its play / pause button and its progress
+   bar are right: playing or paused (playbackState) and where the song is, how long it is and how fast it goes
+   (setPositionState — the system moves its bar on by itself from those). told: what it was told last
+   ({ st, T, rate, pos, at }); now: { has (a song is there), on (it plays), t (where it is, s), T (its length, s), rate,
+   ms (a monotonic clock, ms) } → { st?: the playbackState to tell, pos?: the position to tell (null: forget it, no song),
+   told: what it is then told }. A position is told again with a new state (a start, a pause, the song's end), a new
+   length (background mode's next song, say), another speed, or when the song is more than a second away from where the
+   system thinks it is (a seek, a jump back); else nothing, so it can be asked often.
+   (1.0.24, mac) told.seen: where the song was at the last ask (null: no song). A song that "plays" but stands still — a
+   start, a seek while it plays, the next song or the sound's device starting again, waiting for its tracks to load (up to
+   20 s, or longer while a song is read in) — is told once where it stands, not again and again as the system's bar runs
+   on; the first ask after it moves tells it once more where it really is. A seek is told at the first ask, wherever it
+   goes (it is not where the song was a moment ago). */
+function msPlan(told, now) {
+  const T = isFinite(now.T) && now.T > 0 ? now.T : 0, has = !!now.has;
+  const st = has && now.on ? 'playing' : has ? 'paused' : 'none';
+  const out = { told: { ...told } };
+  if (st !== told.st) { out.st = st; out.told.st = st; }
+  if (!has || !T) {
+    out.told.seen = null;
+    if (told.T !== 0) { out.pos = null; out.told = { ...out.told, T: 0, rate: 0, pos: 0, at: now.ms }; }
+    return out;
+  }
+  const rate = now.rate > 0 && isFinite(now.rate) ? now.rate : 1, pos = Math.min(T, Math.max(0, +now.t || 0));
+  const guess = Math.min(told.T || 0, told.st === 'playing' ? told.pos + (now.ms - told.at) / 1000 * told.rate : told.pos);
+  const still = st === 'playing' && told.st === 'playing' && told.seen != null && Math.abs(pos - told.seen) < 0.01;
+  out.told.seen = pos;
+  if ('st' in out || !(Math.abs(T - told.T) <= 0.5) || rate !== told.rate || (!still && !(Math.abs(pos - guess) <= 1))) {
+    out.pos = { duration: T, position: pos, playbackRate: rate };
+    out.told = { st, T, rate, pos, at: now.ms, seen: pos };
+  }
+  return out;
+}
+/* @pure:msstate end */
+const MS_TOLD = { st: 'none', T: 0, rate: 0, pos: 0, at: 0, seen: null };
+/* Told from here four times a second, whatever moved the song (a key, the system's own buttons, the song's end, background
+   mode's playlist, a seek) — a timer, not the progress bar's frames: those stop while the window is hidden or minimized,
+   and the song plays on then. While Cover the screen or the corner player plays the song, its own window tells (this one
+   has no song then: 'none'). Where the browser has none of this, nothing happens; each call in a try, so a value it
+   refuses never stops the page. */
+function mediaStateTick() {
+  const ms = navigator.mediaSession;
+  if (!ms) return;
+  const has = tracks.length > 0 && !COVER.on;
+  const p = msPlan(MS_TOLD, { has, on: has && playOn(), t: has ? songTime() : 0, T: has ? total() : 0, rate, ms: performance.now() });
+  if ('st' in p) try { ms.playbackState = p.st; } catch (e) {}
+  if ('pos' in p && typeof ms.setPositionState === 'function') try { if (p.pos) ms.setPositionState(p.pos); else ms.setPositionState(); } catch (e) {}
+  Object.assign(MS_TOLD, p.told);
 }
 if ('mediaSession' in navigator) {
   const set = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) {} };
@@ -7013,6 +7079,7 @@ if ('mediaSession' in navigator) {
   set('seekto', d => { const T = total(); if (T && d && d.seekTime != null) seekTo(clamp01(d.seekTime / T)); });
   set('nexttrack', () => { if (BGM.on && once('next', 'ms')) bgmNext(1); });
   set('previoustrack', () => { if (BGM.on && once('prev', 'ms')) bgmNext(-1); });
+  setInterval(mediaStateTick, 250); // (1.0.24, mac: playing / paused and the progress, see mediaStateTick)
 }
 
 // How each control got focus: from a click / tap (pointer) or from the keyboard (see the shortcuts)

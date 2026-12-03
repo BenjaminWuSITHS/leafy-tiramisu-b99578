@@ -15,6 +15,10 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.0.24
+<!-- date: 2026-12-02T23:06 -->
+better
+
 ## 1.0.23
 <!-- date: 2026-12-01T05:58 -->
 - New in Settings → Playback: When playback stops. Stay where it stopped, go back to the start, or go back to where you pressed Play. It works for the play button, Space, a plugin's own Stop and the end of the song. The Stop button still goes back to the start.
