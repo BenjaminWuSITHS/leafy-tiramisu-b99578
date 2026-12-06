@@ -79,7 +79,7 @@ select{font:inherit;font-size:.85rem;color:var(--fg);background:var(--surface);b
 select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @keyframes slideIn{from{transform:translateX(-48px);opacity:0}to{transform:none;opacity:1}}
 .enter{animation:slideIn .4s cubic-bezier(.2,.8,.2,1)}
-@media (prefers-reduced-motion:reduce){.enter{animation:none}#bg{transition:none}}
+@media (prefers-reduced-motion:reduce){.enter{animation:none}#bg,#art{transition:none}}
 
 /* Switches (every checkbox) */
 input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;flex:none;width:40px;height:24px;margin:0;border-radius:999px;background:color-mix(in srgb,var(--fg) 22%,transparent);cursor:pointer;vertical-align:middle;transition:background .2s}
@@ -246,6 +246,15 @@ body.vid-amb #bg{background:transparent}
    blur and extra colour — on phones and in Light / Minimal graphics there's no filter to apply at all) */
 body.vid-amb:not(.touch):not(.gq-light):not(.gq-minimal) #vidGlow{transform:scale(1.06);filter:blur(14px) saturate(1.35)}
 #bg.on{opacity:1}
+/* (1.0.25) The song's cover picture, where the video goes while there's no video (artShow): the whole picture in the video's
+   box (Video fit: the screen — Fill the screen doesn't cut it —, or Beside the controls' free part, set by JS as the
+   video's is), with a soft glow of itself around it: the picture made tiny and stretched, as the video's ambient bars are
+   (Video bars → Black: plain black). */
+#art{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;background:#000;overflow:hidden;opacity:0;visibility:hidden;transition:opacity .9s ease,visibility 0s .9s}
+#art.on{opacity:1;visibility:visible;transition:opacity .9s ease}
+#artGlow{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:auto}
+body:not(.touch):not(.gq-light):not(.gq-minimal) #artGlow{transform:scale(1.06);filter:blur(14px) saturate(1.35)}
+#artImg{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain}
 #amb{position:fixed;left:-15%;top:-15%;width:130%;height:130%;z-index:0;pointer-events:none;opacity:.75;transition:opacity .4s,visibility 0s}
 body.no-visuals #amb{opacity:0 !important;visibility:hidden;transition:opacity .4s,visibility 0s .4s}
 #roll{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .6s,visibility 0s .6s}
@@ -327,6 +336,22 @@ body.free-speed .tspeed{display:flex}
 :is(#list li,#allCard).playing .tplay{color:var(--accent);border-color:var(--accent)}
 :is(#list li,#allCard).muted .tmute{color:#e53935}
 :is(#list li,#allCard).muted .trow2 input[type=range]{opacity:.45}
+/* (1.0.25) M and S on each track, as a DAW has them: M mutes it, S solos it (while any track is soloed, only the soloed
+   ones are heard). A track left out by another's solo is dimmed. */
+.tms{flex:none;width:28px;height:28px;padding:0;display:grid;place-items:center;border-radius:6px;font:700 12px/1 system-ui,sans-serif;background:color-mix(in srgb,var(--fg) 8%,transparent);border:1px solid color-mix(in srgb,var(--fg) 16%,transparent);color:var(--fg)}
+.tms:hover{background:color-mix(in srgb,var(--fg) 16%,transparent)}
+#list li.muted .tms[data-a=mute]{background:#e53935;border-color:#e53935;color:#fff}
+#list li.solo .tms[data-a=solo]{background:#f6c343;border-color:#f6c343;color:#1a1a18}
+#list li.solo-out .trow2 input[type=range],#list li.solo-out .name{opacity:.45}
+/* (1.0.25) Pan: a small knob beside M and S. Its line points where the track sits (straight up: the middle), in the
+   accent colour when it's off the middle. Drag up / right for right, down / left for left. */
+.tpan{flex:none;width:28px;height:28px;box-sizing:border-box;border-radius:50%;position:relative;cursor:ns-resize;touch-action:none;background:color-mix(in srgb,var(--fg) 8%,transparent);border:1px solid color-mix(in srgb,var(--fg) 16%,transparent)}
+.tpan::after{content:'';position:absolute;left:50%;top:3px;width:2px;height:9px;margin-left:-1px;border-radius:1px;background:var(--fg);transform-origin:50% 10px;transform:rotate(var(--pan-a,0deg))}
+.tpan.off-c::after{background:var(--accent)}
+.tpan:hover{background:color-mix(in srgb,var(--fg) 16%,transparent)}
+.tpan:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+/* (1.0.25) Save the mix… on the All tracks card, at the right of its name */
+#allCard .allMix{flex:none;height:28px;padding:0 10px;border-radius:7px;font-size:.8rem}
 /* Plugins (desktop app, pluginui.js): the card's last row — Loop on the left, the Plugins button on the right, with how
    many are on the track (yellow while one of them is missing or can't play) */
 .tfoot{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -504,6 +529,15 @@ body.pl-drag,body.pl-drag *{cursor:grabbing!important}
 @media (pointer:coarse){.pl-grip{width:36px;height:44px;margin:-5px 0 -5px -4px}#plList li button{padding:7px 12px}} /* (a finger's worth: the grip takes the row's whole height) */
 @media (prefers-reduced-motion:reduce){#plList.sorting li{transition:none}}
 #plAdd{flex:1;min-width:0;font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 8px}
+/* (1.0.25) Several playlists: over the list, the one chosen (the one background mode plays) with New playlist beside it,
+   and Rename / Delete playlist under them. Rename puts a name box where the picker was; Delete arms as Reset everything
+   does, and takes the room its question needs. While background mode plays they're greyed, with a line saying why. */
+#plCur{flex:1;min-width:0;max-width:none;font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 8px}
+#plPick.renaming #plCur{display:none}
+#plCur:disabled,#plNew:disabled,#plDel:disabled{opacity:.45;cursor:default}
+#plDel.armed,#plDel.armed:hover{flex:2;border-color:#c0392b;color:#fff;background:#c0392b}
+#plPickNo{margin-top:-6px}
+#plPickNo[hidden]{display:none}
 .bgm-big{display:block;width:100%;margin:16px 0 8px;padding:12px 16px;font-weight:600;border-radius:8px}
 /* The compact player's controls (the corner window's too): over the picture while the mouse moves on
    it, no bar — the song at the top (at the bottom, above the time, when the lyrics are at the top),
@@ -569,7 +603,7 @@ body.bgm:not(.phone) #toast{display:none} /* (the small player: its controls sho
 html.overlay body.bgm:not(.phone){--viz-base:112px} /* (Cover the screen: a little taller) */
 body.bgm:not(.phone) #tabs{padding-left:12px}
 /* Visuals only: the visualizer and the piano roll, no video, no backgrounds */
-body.bgm-visual :is(#bg,#vidGlow,#amb){display:none!important}
+body.bgm-visual :is(#bg,#vidGlow,#art,#amb){display:none!important}
 body.bgm-visual #viz{--ui-bg:0;border-top-color:transparent;box-shadow:none}
 /* (compact player, a song with no video and no piano roll on screen: the visualizer fills the window
    instead of leaving it empty, with the glow behind it) */
@@ -1590,7 +1624,7 @@ html.corner #airPanel .air-fix,html.corner #airPanel .air-ip,html.corner #airPan
 /* Cover the screen (desktop app): this page in the see-through window over the whole screen — just the
    visualizer and the piano roll with its lyrics; the control bar appears once the pointer rests on it. */
 html.overlay,html.overlay body{background:transparent!important}
-html.overlay :is(#bg,#vidGlow,#amb,#seek,#toast,#loadBox,#barToggle,#lenWarn,.grip,#dbgChip,#dbgPanel,.stageBtn,#stageTap,#rail,#railBg){display:none!important}
+html.overlay :is(#bg,#vidGlow,#art,#amb,#seek,#toast,#loadBox,#barToggle,#lenWarn,.grip,#dbgChip,#dbgPanel,.stageBtn,#stageTap,#rail,#railBg){display:none!important}
 html.overlay :is(main,#panelBg,#tabs,#tabsToggle){visibility:hidden!important} /* (still measured for the layout) */
 html.overlay #viz{cursor:default;pointer-events:none}
 html.overlay #bgmBar{display:none!important} /* (its controls are a little window of their own, in the corner of the screen) */
@@ -1671,7 +1705,7 @@ body.loading :is(#list,#tabs,.transport,#seek){cursor:progress}
 #lenWarn li{margin:2px 0}
 #lenWarn button{position:absolute;top:4px;right:4px;padding:0 8px;border:none;background:transparent;color:inherit;font-size:1.2rem;line-height:1.6}
 @keyframes slideDown{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}
-body.dropping::after{content:'Drop audio, video or score files (SVP, MIDI, VOCALOID, VoiSona, UST, MusicXML…)';position:fixed;inset:12px;z-index:10;display:grid;place-items:center;border:3px dashed var(--accent);border-radius:16px;background:color-mix(in srgb,var(--accent) 12%,transparent);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);color:var(--fg);font-size:1.3rem;font-weight:600;pointer-events:none}
+body.dropping::after{content:'Drop audio, video or score files (SVP, MIDI, VOCALOID, VoiSona, UST, MusicXML…), or a picture for the cover';position:fixed;inset:12px;z-index:10;display:grid;place-items:center;border:3px dashed var(--accent);border-radius:16px;background:color-mix(in srgb,var(--accent) 12%,transparent);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);color:var(--fg);font-size:1.3rem;font-weight:600;pointer-events:none}
 #dbgPanel{position:fixed;left:calc(56px + var(--sal));top:calc(8px + var(--sat));z-index:20;max-width:calc(100vw - 70px);max-width:calc(100cqw - 70px);overflow:hidden;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.8);color:#9f9;font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre;pointer-events:none}
 #dbgChip{position:fixed;top:calc(8px + var(--sat));left:50%;transform:translateX(-50%);z-index:21;padding:4px 12px;border-radius:999px;background:#ff9800;border-color:#ff9800;color:#000;font-size:.8rem;font-weight:600;white-space:nowrap}
 #dbgPanel[hidden],#dbgChip[hidden]{display:none}
@@ -1781,7 +1815,7 @@ body.m-landscape #lenWarn{top:auto;bottom:calc(max(var(--viz-h),var(--srow)) + v
 body.m-portrait{--viz-base:110px;--stage-h:45vh}
 @supports (height:1dvh){body.m-portrait{--stage-h:45dvh}}
 @supports (height:1cqh){body.m-portrait{--stage-h:45cqh}}
-body.m-portrait #bg,body.m-portrait #vidGlow{height:var(--stage-h)}
+body.m-portrait #bg,body.m-portrait #vidGlow,body.m-portrait #art{height:var(--stage-h)}
 body.m-portrait #stageTap{height:var(--stage-h)}
 body.m-portrait #seek{top:calc(var(--stage-h) - 28px);bottom:auto}
 body.m-portrait.no-seek #seek{transform:none;opacity:0}
@@ -1989,6 +2023,13 @@ body.m-landscape.bgm #airHelp{top:auto}
       <label class="op">Video bars <select autocomplete="off" id="vidBars"><option value="ambient" selected>Ambient glow</option><option value="black">Black</option></select></label>
       <p class="hint">Ambient glow: the bars around the video glow softly with its colours (like YouTube's ambient mode) — also black bars that are part of the video itself, which are found by watching the edges that never show anything. Black: plain black bars.</p>
       <button id="bgClear" hidden>Remove video</button>
+      <label class="op">Show the song's cover picture <input autocomplete="off" type="checkbox" id="artOn" checked></label>
+      <p class="hint">While there's no video, the song's cover picture shows where the video goes: the whole picture, with a soft glow of itself around it (with Video bars on Black: plain black). It's the picture saved inside the tracks' audio files (MP3, M4A or FLAC) — of the first track in the list that has one —, or one of your own, below. A video always takes its place, and in background mode Visuals only shows no picture. It's also the picture beside the song's name in your system's media controls (the lock screen, Now Playing) and, on a Mac, in the Dynamic Island.</p>
+      <div class="dep" data-needs="artOn">
+        <div class="op"><span>Cover picture <span class="rv" id="artName">none</span></span><button type="button" id="artPick">Choose…</button></div>
+        <p class="hint">Choose… puts a picture of your own (JPEG, PNG, WebP…) in place of the song's own — so does dropping a picture on the player. It's saved with the project, and goes with it when you export it. Taking yours off again (the button under this) goes back to the picture in the audio files, or to none if they have none.</p>
+        <button type="button" id="artOff" hidden>Remove my picture</button>
+      </div>
     </div>
 
     <div class="sgroup">
@@ -2037,6 +2078,12 @@ body.m-landscape.bgm #airHelp{top:auto}
         <p class="hint">The repository is private, so the app needs a GitHub token to see new versions. On github.com: your picture → Settings → Developer settings → Personal access tokens → <b>Tokens (classic)</b> → Generate new token (classic), tick <b>repo</b>, generate, and paste it here. It is stored encrypted on this computer and only ever sent to GitHub. Your GitHub account needs access to the repository. Under Expiration pick the longest you're comfortable with: when it runs out the app stops finding updates until you paste a new one.</p>
         <div class="psave"><input type="password" class="tok" placeholder="Paste the GitHub token" autocomplete="off" spellcheck="false" aria-label="GitHub token"><button id="updTokSave" class="primary">Save</button><button id="updTokDel" hidden>Remove</button></div>
       </div>
+    </div>
+
+    <div class="sgroup" id="islBox" hidden>
+      <h2>Dynamic Island</h2>
+      <label class="op">Show what's playing in the Dynamic Island <input type="checkbox" class="isl-on" autocomplete="off"></label>
+      <p class="hint" id="islHint">While something plays, the song, the line under it and a time bar show in the Dynamic Island, drawn by macOS (on a Mac without one, in the menu bar). Click it to open the player. macOS 27.3 or later.</p>
     </div>
 
     <div class="sgroup" id="dcBox" hidden>
@@ -2091,7 +2138,7 @@ body.m-landscape.bgm #airHelp{top:auto}
       <label class="op">Show debug overlay <input autocomplete="off" type="checkbox" id="dbgOverlay"></label>
       <div class="dbg-row no-touch"><button id="dbgPhoneP" title="Open a phone-sized window (portrait)">Phone window ▯</button><button id="dbgPhoneL" title="Open a phone-sized window (landscape)">Phone window ▭</button></div>
       <button id="filesClear" title="Nothing is loaded" disabled>Remove all files</button>
-      <p class="hint" id="filesHint">Remove all files takes away what you added — every audio track, the video and the score — and nothing else: your settings, saved projects and playlist stay as they are.</p>
+      <p class="hint" id="filesHint">Remove all files takes away what you added — every audio track, the video, the score and a cover picture of your own — and nothing else: your settings, saved projects and playlist stay as they are.</p>
       <button id="resetAll">Reset everything</button>
     </div>
 
@@ -2161,8 +2208,8 @@ body.m-landscape.bgm #airHelp{top:auto}
     <div class="psave"><input type="text" id="projName" placeholder="Project name" maxlength="80" aria-label="Project name"><button id="projSave" class="primary">Save</button></div>
     <p id="projStatus" class="hint"></p>
     <ul id="projList"></ul>
-    <div class="dbg-row proj-io"><button id="projImport" title="Add the projects from a .mapproj file (made with Export)">Import…</button><button id="projExportAll" title="All your projects and their files in one .mapproj file — a backup, or to move them to another computer">Export all</button><button id="projExportNow" title="Nothing is loaded yet: add files or open a project first" disabled>Export current…</button><input type="file" id="projImportFile" accept=".mapproj" multiple hidden></div>
-    <p class="hint" id="projIoHint">Export makes one <b>.mapproj</b> file with the project and all its files (audio, video, score) — keep it as a backup, or open it on another computer or phone with Import (or by dropping it on the player). Importing never replaces a project: one with the same name comes in as “… (2)”. Export current… makes one of what's loaded right now, as it is at this moment, whether or not it's saved as a project: nothing is saved and no project changes.</p>
+    <div class="dbg-row proj-io"><button id="projImport" title="Add the projects from a .mapproj file (made with Export)">Import…</button><button id="projExportAll" title="All your projects and their files in one .mapproj file — a backup, or to move them to another computer">Export all</button><button id="projExportNow" title="Nothing is loaded yet: add files or open a project first" disabled>Export current…</button><button id="mixSave" title="Add a track first" disabled>Save the mix…</button><input type="file" id="projImportFile" accept=".mapproj" multiple hidden></div>
+    <p class="hint" id="projIoHint">Export makes one <b>.mapproj</b> file with the project and all its files (audio, video, score, cover picture) — keep it as a backup, or open it on another computer or phone with Import (or by dropping it on the player). Importing never replaces a project: one with the same name comes in as “… (2)”. Export current… makes one of what's loaded right now, as it is at this moment, whether or not it's saved as a project: nothing is saved and no project changes. Save the mix… makes one <b>.wav</b> of what the tracks sound like together.</p>
     <div id="projEdit" hidden></div>
   </section>
 
@@ -2173,6 +2220,10 @@ body.m-landscape.bgm #airHelp{top:auto}
       <div class="dbg-row"><button id="bgmPrev" title="Previous song"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M18 18.5 9 12l9-6.5z"/><path d="M6.5 6v12"/></svg><span>Previous</span></button><button id="bgmNextBtn" title="Next song"><span>Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M6 5.5 15 12l-9 6.5z"/><path d="M17.5 6v12"/></svg></button></div>
     </div>
     <h2>Playlist</h2>
+    <div class="psave" id="plPick"><select id="plCur" autocomplete="off" aria-label="Playlist"></select><button id="plNew">New playlist</button></div>
+    <p class="hint" id="plPickHint">Keep as many playlists as you like on this device. Background mode plays the one chosen here, and the songs below — with Add, Add all projects and Clear the list — are that one's. New playlist starts an empty one and lets you name it straight away; Rename gives the chosen one another name; Delete playlist takes it away (the projects in it stay in Projects). While background mode plays, it keeps to its playlist: another one can be chosen, started or deleted once you leave background mode.</p>
+    <div class="dbg-row" id="plPickBtns"><button id="plRename" title="Give the chosen playlist another name">Rename</button><button id="plDel">Delete playlist</button></div>
+    <div class="hint" id="plPickNo" hidden>Background mode is playing this playlist</div>
     <ol id="plList"></ol>
     <p class="hint" id="plOrderHint" hidden>To change the order, drag a song up or down: with a mouse anywhere on its row, on a touch screen by the dots at its left.<span class="no-touch"> With the keyboard: Alt+↑ or Alt+↓ on a song.</span></p>
     <div class="psave"><select id="plAdd" aria-label="Project to add"></select><button id="plAddBtn">Add</button></div>
@@ -2270,6 +2321,7 @@ body.m-landscape.bgm #airHelp{top:auto}
 <dialog id="newsPicDlg" aria-label="Picture"><img id="newsPicImg" alt=""><p id="newsPicCap" hidden></p></dialog>
 <canvas id="vidGlow" width="24" height="14" aria-hidden="true"></canvas>
 <video id="bg" muted loop playsinline preload="auto" x-webkit-wirelessvideoplaybackdisabled></video>
+<div id="art" aria-hidden="true"><canvas id="artGlow" width="10" height="10"></canvas><img id="artImg" alt=""></div>
 <div id="tabs"><button class="tab" id="allTab" style="--c:var(--fg)">All</button></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="loadBox" hidden>
@@ -2913,7 +2965,75 @@ function showEmpty() {
 }
 function applyGain(a) {
   if (a._fixing) return; // a sync fade is running; it restores the right volume when done
-  a._gain.gain.setTargetAtTime(a._show && !a._muted && a._on !== false ? a._vol : 0, actx.currentTime, 0.01);
+  a._gain.gain.setTargetAtTime(heard(a) && a._on !== false ? a._vol : 0, actx.currentTime, 0.01);
+}
+/* (1.0.25) M and S. A track is heard when it is shown, not muted, and — while any track is soloed — soloed itself.
+   soloRefresh: after a solo changed, every track's level and every card's look (a solo changes the others). */
+function heard(a) { return a._show && !a._muted && (!a._solo ? !tracks.some(t => t._solo) : true); }
+function soloPaint() {
+  const any = tracks.some(t => t._solo);
+  tracks.forEach(t => {
+    if (!t._li) return;
+    t._li.classList.toggle('solo', !!t._solo);
+    t._li.classList.toggle('solo-out', any && !t._solo);
+    const m = t._li.querySelector('[data-a=mute]'), so = t._li.querySelector('[data-a=solo]');
+    if (m) m.setAttribute('aria-pressed', String(!!t._muted));
+    if (so) so.setAttribute('aria-pressed', String(!!t._solo));
+  });
+}
+function soloRefresh() { tracks.forEach(t => { if (t._gain) applyGain(t); }); soloPaint(); updateAllCard(); }
+/* (1.0.25) Pan: where a track sits, −1 (all left) … 0 (the middle) … 1 (all right), in steps of 1%. Its knob, its sound
+   (a StereoPanner after its volume: the meters and the visualizer see the track as it was) and the mix made ahead
+   (No-delay AirPlay, Save the mix: ndAdd). tell: a hand moved it — say where it is now. */
+const PAN_TIP = '. Drag up or down, scroll, or use the arrow keys; double-click for the middle';
+function panWords(p) { return !p ? 'Centre' : Math.round(Math.abs(p) * 100) + '% ' + (p < 0 ? 'left' : 'right'); }
+function setTrackPan(a, p, tell) {
+  p = Math.max(-1, Math.min(1, Math.round((+p || 0) * 100) / 100)) || 0; // (|| 0: never −0)
+  const was = a._pan;
+  a._pan = p;
+  if (a._panN) a._panN.pan.setTargetAtTime(p, actx.currentTime, 0.01);
+  const k = a._li && a._li.querySelector('.tpan');
+  if (k) {
+    k.style.setProperty('--pan-a', p * 135 + 'deg');
+    k.classList.toggle('off-c', !!p);
+    k.setAttribute('aria-valuenow', String(Math.round(p * 100)));
+    k.setAttribute('aria-valuetext', panWords(p));
+    k.title = 'Pan: ' + panWords(p) + PAN_TIP;
+  }
+  if (tell && p !== was) say(a._name + ': ' + panWords(p), 900);
+}
+/* The knob's hands: a drag (up or right = right, 100 px from all left to the middle; it rests in the middle on the way
+   past), the wheel (5% a notch), the arrow keys (5%; Home / End: all left / right), a double-click: the middle. */
+function panKnob(a, k) {
+  k.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    k.focus({ preventScroll: true });
+    try { k.setPointerCapture(e.pointerId); } catch (err) {}
+    const x0 = e.clientX, y0 = e.clientY, p0 = a._pan;
+    const mv = ev => {
+      let p = p0 + ((ev.clientX - x0) - (ev.clientY - y0)) / 100;
+      if (p0 && Math.abs(p) < 0.04) p = 0; // (on its way across: a moment's rest in the middle)
+      setTrackPan(a, p, true);
+    };
+    const up = () => { k.removeEventListener('pointermove', mv); k.removeEventListener('pointerup', up); k.removeEventListener('pointercancel', up); };
+    k.addEventListener('pointermove', mv);
+    k.addEventListener('pointerup', up);
+    k.addEventListener('pointercancel', up);
+  });
+  k.addEventListener('dblclick', () => setTrackPan(a, 0, true));
+  k.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); setTrackPan(a, a._pan + (e.deltaY < 0 || e.deltaX > 0 ? 0.05 : -0.05), true); }, { passive: false });
+  k.addEventListener('keydown', e => {
+    const d = { ArrowRight: 0.05, ArrowUp: 0.05, ArrowLeft: -0.05, ArrowDown: -0.05 }[e.key];
+    let p = null;
+    if (d) p = a._pan + d;
+    else if (e.key === 'Home') p = -1;
+    else if (e.key === 'End') p = 1;
+    if (p === null) return;
+    e.preventDefault();
+    e.stopPropagation(); // (not the player's own arrow keys: seeking, the volume)
+    setTrackPan(a, p, true);
+  });
 }
 /* A track in the precise engine. It behaves enough like an <audio> element for the rest of the
    app (length, position, play state, loop); its sound comes from its AudioWorkletNode. */
@@ -2961,13 +3081,15 @@ const ICON_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M
    half-ticked when only some loop). */
 const allCard = $('allCard');
 allCard.innerHTML =
-  '<div class="trow1"><span class="dot"></span><span class="name">All tracks</span><span class="allN"></span></div>' +
+  '<div class="trow1"><span class="dot"></span><span class="name">All tracks</span><span class="allN"></span>' +
+  '<button class="allMix" data-a="mix" title="Add a track first" disabled>Save the mix…</button></div>' + // (1.0.25)
   '<div class="trow2"><button class="ibtn tplay" data-a="play" aria-label="Play / pause all" title="Play / pause all">' + ICON_PLAY + ICON_PAUSE + '</button>' +
   '<button class="ibtn tmute" data-a="mute" aria-label="Mute / unmute all tracks" title="Mute / unmute all tracks">' + ICON_VOL + ICON_MUTED + '</button>' +
   '<input type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume of all tracks"></div>' +
   '<label class="tloop"><input type="checkbox" data-a="loop"> Loop all</label>';
 const allVol = allCard.querySelector('input[type=range]'), allLoop = allCard.querySelector('[data-a=loop]');
 allCard.querySelector('[data-a=play]').onclick = () => togglePlay();
+allCard.querySelector('[data-a=mix]').onclick = () => saveMix(); // (1.0.25: Save the mix… — and in Projects)
 allCard.querySelector('[data-a=mute]').onclick = () => {
   const mute = !tracks.every(a => a._muted);
   tracks.forEach(a => { a._muted = mute; a._li.classList.toggle('muted', mute); applyGain(a); });
@@ -2988,6 +3110,7 @@ allLoop.onchange = () => {
   allLoop.indeterminate = false;
 };
 function updateAllCard() {
+  soloPaint(); // (1.0.25: M and S's look, also for a track just added while others are soloed — it is left out of the sound by applyGain)
   allCard.hidden = tracks.length < 2;
   if (allCard.hidden) return;
   allCard.querySelector('.allN').textContent = tracks.length;
@@ -3098,7 +3221,11 @@ function addTrack(file) {
   an.maxDecibels = AN_MAX_DB;
   const gain = actx.createGain();
   an.connect(gain);
-  gain.connect(master);
+  // (1.0.25) Pan, after the volume. Always two channels in: a mono track is spread to both sides first, so in the middle
+  // every track sounds exactly as before (a StereoPanner's own mono law would put it 3 dB down)
+  const panN = actx.createStereoPanner ? actx.createStereoPanner() : null;
+  if (panN) { panN.channelCountMode = 'explicit'; panN.channelCount = 2; gain.connect(panN); panN.connect(master); }
+  else gain.connect(master);
   let audio;
   if (ENG.on) audio = new EngTrack();
   else {
@@ -3114,7 +3241,7 @@ function addTrack(file) {
     // a loop starts again where its cut start ends
     audio.addEventListener('seeked', () => { const fl = trackFloor(audio); if (audio.loop && fl > 0 && audio.currentTime < fl - 0.02 && audio.duration > fl) audio.currentTime = fl; });
   }
-  Object.assign(audio, { _an: an, _gain: gain, _vol: 1, _show: true, _muted: false, _custom: false, _spd: 1, _fa: null, _shift: 0, _held: false,
+  Object.assign(audio, { _an: an, _gain: gain, _panN: panN, _pan: 0, _vol: 1, _show: true, _muted: false, _custom: false, _spd: 1, _fa: null, _shift: 0, _held: false,
                          _name: file.name, _color: spreadColor(0, 1), _file: file });
   tracks.push(audio);
 
@@ -3125,7 +3252,9 @@ function addTrack(file) {
     '<div class="trow1"><span class="dot"></span><span class="name"></span><span class="warnIco" hidden>⚠</span>' +
     '<button class="x" data-a="remove" aria-label="Remove track" title="Remove track">' + ICON_X + '</button></div>' +
     '<div class="trow2"><button class="ibtn tplay" data-a="play" aria-label="Play / pause this track" title="Play / pause this track">' + ICON_PLAY + ICON_PAUSE + '</button>' +
-    '<button class="ibtn tmute" data-a="mute" aria-label="Mute this track" title="Mute this track">' + ICON_VOL + ICON_MUTED + '</button>' +
+    '<button class="tms" data-a="mute" aria-label="Mute this track" title="Mute (M)" aria-pressed="false">M</button>' + // (1.0.25: M and S, as a DAW has them)
+    '<button class="tms" data-a="solo" aria-label="Solo this track" title="Solo (S): only the soloed tracks are heard" aria-pressed="false">S</button>' +
+    '<div class="tpan" role="slider" tabindex="0" aria-label="Pan" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Centre"></div>' + // (1.0.25: Pan)
     '<input type="range" class="tvol" min="0" max="1" step="0.01" value="1" aria-label="Volume"></div>' +
     '<div class="tspeed"><span>Speed</span><input type="range" class="tspd" min="0.25" max="3" step="0.05" value="1" aria-label="Speed of this track" title="Double-click: back to 1×"><span class="tspdv">1.00×</span></div>' +
     '<label class="tloop"><input type="checkbox" data-a="loop"> Loop</label>';
@@ -3170,8 +3299,11 @@ function addTrack(file) {
     audio._muted = !audio._muted;
     li.classList.toggle('muted', audio._muted);
     applyGain(audio);
+    soloPaint(); // (1.0.25: M's own look)
     updateAllCard();
   };
+  li.querySelector('[data-a=solo]').onclick = () => { audio._solo = !audio._solo; soloRefresh(); }; // (1.0.25)
+  panKnob(audio, li.querySelector('.tpan'));
   li.querySelector('[data-a=loop]').onchange = e => { audio.loop = e.target.checked; updateAllCard(); };
   li.querySelector('input.tvol').oninput = e => { audio._vol = +e.target.value; applyGain(audio); updateAllCard(); };
   const spd = li.querySelector('input.tspd');
@@ -3227,6 +3359,7 @@ function addTrack(file) {
   $('colorList').appendChild(crow);
 
   Object.assign(audio, { _li: li, _tab: tab, _crow: crow, _cin: cin, _warn: li.querySelector('.warnIco') });
+  setTrackPan(audio, 0); // (1.0.25: the knob's look and words, now that the track has its card)
   list.appendChild(li);
   if (window.MAPPluginUI) MAPPluginUI.card(audio); // (desktop app: the card's Plugins button, pluginui.js)
   // Slide in once — only where it can be seen (a hidden panel would replay it every time it's opened)
@@ -3237,6 +3370,7 @@ function addTrack(file) {
   paintRange(spd);
   recolorTracks();
   updateMediaSession();
+  artSoon(); // (1.0.25: the song's cover may be in this file)
   if (audio._eng) engAttach(audio, file);
   else attachMedia(audio, file);
   syncNotify();
@@ -3261,14 +3395,17 @@ function removeTrack(audio) {
   }
   audio._an.disconnect();
   audio._gain.disconnect();
+  if (audio._panN) audio._panN.disconnect();
   tracks.splice(tracks.indexOf(audio), 1);
   audio._tab.remove();
   audio._crow.remove();
   audio._li.remove();
   if (!tracks.length) { wantPlay = false; OUT.owe = null; ndDrop(); engReset(); lenDismissed.clear(); stdPos = null; stdClk.on = false; stopCancel(); if (!ENG.rebuilding) STOPS.from = null; } // (a new song: its warnings are new; No-delay AirPlay's mix was the old song's. 1.0.23: nor is the place it started at — but another engine for the same song keeps it)
   checkLengths(); // (the length warning is about the tracks that are left, at once)
+  if (audio._solo) soloRefresh(); // (1.0.25: the soloed track went — the others are heard as the solos left say)
   recolorTracks(); // (also updates the All tracks card)
   updateMediaSession(); // the lock screen / Now Playing title
+  artSoon(); // (1.0.25: the song's cover may have been in its file)
   showEmpty();
   syncVideo();
   syncNotify();
@@ -3333,6 +3470,10 @@ const cv = $('viz'), c = cv.getContext('2d');
 const am = $('amb'), ac = am.getContext('2d');
 const ambBox = $('ambient');
 let hasVideo = false;
+// (1.0.25) The song's cover picture, shown where the video goes while there's none: see artShow
+const ART = { own: null, emb: null, embName: '', cur: null, url: '', ok: false, island: '', media: null, cache: new WeakMap(), bad: new WeakSet(), gen: 0, timer: 0, input: null };
+const artEl = $('art'), artImg = $('artImg'), artGlow = $('artGlow');
+const artShown = () => artEl.classList.contains('on');
 if (!c.roundRect) c.roundRect = function (x, y, w, h) { this.rect(x, y, w, h); };
 /* Size the canvas to its box. Only when that changed: setting a canvas's size wipes it, even to the
    same size — and the resize watcher runs after the frame is drawn, so the wiped canvas was what got
@@ -3348,7 +3489,7 @@ function fit() {
 }
 function applyAmbient() {
   // No video: glow from the visualizer. With a video: the UI picks up the video's colours instead.
-  const show = ambBox.checked && !hasVideo && gq < 2;
+  const show = ambBox.checked && !hasVideo && !artShown() && gq < 2; // (1.0.25: … and the song's cover's, in the video's place)
   if (show && am.style.display === 'none') { // shown again: start from nothing, not from minutes ago
     ambNow.fill(0);
     ambA.fill(0);
@@ -5193,9 +5334,11 @@ function restoreTrack(a, k) {
   a._li.querySelector('[data-a=loop]').checked = !!k.loop;
   a._muted = !!k.muted;
   a._li.classList.toggle('muted', a._muted);
+  a._solo = !!k.solo; // (1.0.25: S)
+  setTrackPan(a, +k.pan || 0); // (1.0.25: Pan)
   a._show = k.show !== false;
   a._tab.setAttribute('aria-pressed', a._show);
-  applyGain(a);
+  soloRefresh(); // (1.0.25: one track's solo changes what the others are heard at)
   if (k.custom) { a._custom = true; setTrackColor(a, k.color); }
   else a._custom = false; // (recolorTracks gives it its automatic colour)
   a._plugs = Array.isArray(k.plugins) && k.plugins.length ? k.plugins : null; // (its plugins as the project has them — pluginui.js puts them on it; where there are none, the phone, they stay as they are)
@@ -5204,7 +5347,7 @@ function restoreTrack(a, k) {
   updateAllCard();
 }
 function rebuildTracks(useEng) {
-  const keep = tracks.map(a => ({ file: a._file, ouTrack: a._ou, vol: a._vol, loop: a.loop, muted: a._muted, show: a._show, color: a._color, custom: a._custom, spd: a._spd, shift: a._shift, plugins: a._plugs, plugTrack: a._ptrack }));
+  const keep = tracks.map(a => ({ file: a._file, ouTrack: a._ou, vol: a._vol, loop: a.loop, muted: a._muted, solo: !!a._solo, pan: a._pan, show: a._show, color: a._color, custom: a._custom, spd: a._spd, shift: a._shift, plugins: a._plugs, plugTrack: a._ptrack }));
   const at = nowT;
   pauseAll();
   ENG.rebuilding = true;
@@ -5592,6 +5735,7 @@ function loadVideo(f) {
   bg.addEventListener('loadeddata', () => bg.classList.add('on'), { once: true });
   bg.addEventListener('loadedmetadata', () => { videoAt(nowT); syncNotify(); }, { once: true });
   hasVideo = true;
+  artVis(); // (1.0.25: the song's cover steps aside: a video always wins)
   applyAmbient();
   bgClear.hidden = false;
   attachMedia(bg, f, IS_TOUCH ? 100e6 : 200e6).then(() => syncVideo()); // (a bigger video plays straight from its file: no copy in memory)
@@ -5607,6 +5751,7 @@ bgClear.onclick = () => {
   clearTimeout(VW.timer);
   videoFree();
   syncNotify();
+  artVis(); // (1.0.25: the song's cover comes back in its place)
   applyAmbient();
   bgClear.hidden = true;
   const old = bg.src;
@@ -5618,6 +5763,366 @@ bgClear.onclick = () => {
     bg.load();
   }, 900);
 };
+
+/* =====================================================================
+   (1.0.25) The song's cover picture (Settings → Video → Show the song's cover picture). While there's no video it shows
+   where the video goes: the picture of your own you chose (Cover picture → Choose…, or a picture dropped on the player;
+   saved with the project as its `cover`), else the one saved inside the tracks' audio files — of the first track in the
+   list that has one. A video always takes its place; Visuals only (background mode) shows none, as it shows no video.
+   It's also the song's picture in Now Playing (updateMediaSession) and, made tiny, in the Dynamic Island (presenceNow's
+   art). ART (with hasVideo): own — your picture (a File); emb — the audio files' (a Blob) and embName — whose; cur — the
+   one in use, url — its address for #artImg, ok — it was read as a picture; island, media — it made small (artThumbs);
+   cache — each audio file's picture, looked for once; bad — pictures that couldn't be shown.
+   ===================================================================== */
+/* @pure:art begin */
+/* (1.0.25) The cover picture saved inside an audio file: MP3's ID3v2 tag (v2.2 PIC, v2.3 / v2.4 APIC), M4A / AAC's covr,
+   FLAC's PICTURE block. Never the whole file: artRead reads the file's first bytes, then only the part that holds the
+   picture (the tag, the block, the box) — read(from, to) gives those bytes. What's found: { mime, type, data } — data: the
+   picture's own bytes, type: what kind of picture its file says it is (3, the front cover, is chosen over any other; one
+   that doesn't say counts as a front cover) — or null. */
+const ART_MAX = 48e6; // (a tag, block or box bigger than this isn't read: no cover is that big)
+const artAsc = (b, a, z) => String.fromCharCode(...b.subarray(a, z));
+const artU32 = (b, i) => ((b[i] << 24) >>> 0) + (b[i + 1] << 16) + (b[i + 2] << 8) + b[i + 3];
+const artSafe = (b, i) => (b[i] << 21) | (b[i + 1] << 14) | (b[i + 2] << 7) | b[i + 3]; // (ID3's sizes: 7 bits a byte)
+/* What the picture is: its own first bytes say (JPEG, PNG, GIF, WebP), else the name its file gave it; '' — not a picture. */
+function artMime(said, d) {
+  if (d.length > 3 && d[0] === 0xff && d[1] === 0xd8 && d[2] === 0xff) return 'image/jpeg';
+  if (d.length > 3 && d[0] === 0x89 && d[1] === 0x50 && d[2] === 0x4e && d[3] === 0x47) return 'image/png';
+  if (d.length > 3 && artAsc(d, 0, 4) === 'GIF8') return 'image/gif';
+  if (d.length > 11 && artAsc(d, 0, 4) === 'RIFF' && artAsc(d, 8, 12) === 'WEBP') return 'image/webp';
+  const m = String(said || '').trim().toLowerCase();
+  if (m === 'jpg' || m === 'jpeg' || m === 'image/jpg' || m === 'image/jpeg') return 'image/jpeg';
+  if (m === 'png' || m === 'image/png') return 'image/png';
+  if (m === 'bmp' || m === 'image/bmp') return 'image/bmp';
+  return /^image\/[a-z0-9.+-]+$/.test(m) ? m : '';
+}
+// (the front cover first, then a picture of no kind, then any other kind; the two little file icons last)
+const artRank = t => (t === 3 ? 0 : t === 0 ? 1 : t === 1 || t === 2 ? 3 : 2);
+const artBetter = (a, b) => !!a && (!b || artRank(a.type) < artRank(b.type));
+/* An ID3v2 tag at the start of b: its whole size (header, frames, and the footer a v2.4 tag may have), or 0. */
+function id3Size(b) {
+  if (b.length < 10 || b[0] !== 0x49 || b[1] !== 0x44 || b[2] !== 0x33 || b[3] < 2 || b[3] > 4 || b[4] === 0xff) return 0;
+  if ((b[6] | b[7] | b[8] | b[9]) & 0x80) return 0;
+  return 10 + artSafe(b, 6) + (b[3] === 4 && b[5] & 0x10 ? 10 : 0);
+}
+/* Unsynchronisation taken off: every 0xFF 0x00 is 0xFF again. */
+function id3Unsync(b) {
+  let n = 0;
+  for (let i = 0; i + 1 < b.length; i++) if (b[i] === 0xff && b[i + 1] === 0) n++;
+  if (!n) return b;
+  const out = new Uint8Array(b.length - n);
+  for (let i = 0, j = 0; i < b.length; i++) { out[j++] = b[i]; if (b[i] === 0xff && b[i + 1] === 0) i++; }
+  return out;
+}
+/* One APIC frame (v2.3, v2.4) or PIC frame (v2.2), its data → { mime, type, data } or null. Its description is skipped:
+   it ends with 0 in Latin-1 and UTF-8, with 0 0 on a two-byte step in UTF-16. */
+function id3Pic(d, v) {
+  if (d.length < 6) return null;
+  const enc = d[0];
+  let p, said;
+  if (v === 2) { said = artAsc(d, 1, 4); p = 4; }
+  else { const z = d.indexOf(0, 1); if (z < 0 || z > 100) return null; said = artAsc(d, 1, z); p = z + 1; } // (a MIME type is short: a longer one is a broken frame)
+  if (said === '-->') return null; // (only a link to a picture somewhere else)
+  const type = d[p++];
+  if (enc === 1 || enc === 2) { while (p + 1 < d.length && (d[p] || d[p + 1])) p += 2; p += 2; }
+  else { while (p < d.length && d[p]) p++; p++; }
+  if (p >= d.length) return null;
+  // (a writer that put a byte too many or too few after the description: the picture's own first bytes say where it starts)
+  for (const k of [0, 1, -1, 2, -2, 3]) {
+    const q = p + k;
+    if (q <= 0 || q >= d.length) continue;
+    const data = d.subarray(q), mime = artMime('', data);
+    if (mime) return { mime, type, data };
+  }
+  const mime = artMime(said, d.subarray(p));
+  return mime ? { mime, type, data: d.subarray(p) } : null;
+}
+/* The picture in a whole ID3v2 tag (b: the tag, from its first byte). */
+function id3Art(b) {
+  const size = id3Size(b);
+  if (!size) return null;
+  const v = b[3], flags = b[5];
+  if (v === 2 && flags & 0x40) return null; // (v2.2's compressed tag: no way to read it)
+  let body = b.subarray(10, Math.min(b.length, size - (v === 4 && flags & 0x10 ? 10 : 0)));
+  if (v < 4 && flags & 0x80) body = id3Unsync(body); // (v2.2, v2.3: the whole tag. v2.4: frame by frame, below)
+  let p = 0;
+  if (v > 2 && flags & 0x40) p = v === 3 ? 4 + artU32(body, 0) : artSafe(body, 0); // (an extended header: skipped)
+  const idLen = v === 2 ? 3 : 4, hLen = v === 2 ? 6 : 10, idOk = q => /^[A-Z0-9]+$/.test(artAsc(body, q, q + idLen));
+  // (a frame's header: its name, and flags with none of the bits its version leaves unused)
+  const hdOk = q => q + hLen <= body.length && idOk(q) && (v === 2 || (v === 3 ? !((body[q + 8] | body[q + 9]) & 0x1f) : !(body[q + 8] & 0x8f) && !(body[q + 9] & 0xb0)));
+  // (a frame that ends where the tag ends, or where another frame or the padding starts)
+  const endsOk = q => q === body.length || (q < body.length && (body[q] === 0 || hdOk(q)));
+  let best = null;
+  while (p + hLen <= body.length && idOk(p)) {
+    const id = artAsc(body, p, p + idLen);
+    let n = v === 2 ? (body[p + 3] << 16) | (body[p + 4] << 8) | body[p + 5] : v === 3 ? artU32(body, p + 4) : artSafe(body, p + 4);
+    if (v === 4) { // (some writers put plain sizes in a v2.4 tag: the size that lands on the next frame is the one)
+      const plain = artU32(body, p + 4);
+      if (plain !== n && ((body[p + 4] | body[p + 5] | body[p + 6] | body[p + 7]) & 0x80 || (!endsOk(p + hLen + n) && endsOk(p + hLen + plain)))) n = plain;
+    }
+    const f0 = v === 2 ? 0 : body[p + 9], start = p + hLen, stop = start + n;
+    if (stop > body.length) break;
+    if (id === 'APIC' || id === 'PIC') {
+      let d = body.subarray(start, stop), ok = true;
+      if (v === 3) { if (f0 & 0xc0) ok = false; else if (f0 & 0x20) d = d.subarray(1); } // (compressed or encrypted: skipped. A group's byte: passed)
+      if (v === 4) {
+        if (f0 & 0x0c) ok = false; // (compressed or encrypted)
+        else {
+          d = d.subarray((f0 & 0x40 ? 1 : 0) + (f0 & 0x01 ? 4 : 0)); // (a group's byte, the data length)
+          if (f0 & 0x02 || flags & 0x80) d = id3Unsync(d);
+        }
+      }
+      const r = ok ? id3Pic(d, v) : null;
+      if (artBetter(r, best)) best = r;
+      if (best && best.type === 3) return best;
+    }
+    p = stop;
+  }
+  return best;
+}
+/* A FLAC PICTURE block's data → { mime, type, data } or null. */
+function flacPic(d) {
+  if (d.length < 32) return null;
+  const type = artU32(d, 0), ml = artU32(d, 4);
+  if (ml > 100 || 8 + ml + 4 > d.length) return null;
+  const said = artAsc(d, 8, 8 + ml), dl = artU32(d, 8 + ml), at = 8 + ml + 4 + dl + 16;
+  if (at + 4 > d.length) return null;
+  const n = artU32(d, at), data = d.subarray(at + 4, at + 4 + n);
+  if (said === '-->' || data.length < n || !n) return null;
+  const mime = artMime(said, data);
+  return mime ? { mime, type, data } : null;
+}
+/* The boxes in b from a to z (an MP4 file's own, or a box's content): [{ type, s: where its content starts, e: its end }]. */
+function mp4Kids(b, a, z) {
+  const out = [];
+  for (let p = a; p + 8 <= z;) {
+    let len = artU32(b, p), hl = 8;
+    if (len === 1) { if (p + 16 > z) break; len = artU32(b, p + 8) * 4294967296 + artU32(b, p + 12); hl = 16; }
+    else if (len === 0) len = z - p;
+    if (len < hl || p + len > z) break;
+    out.push({ type: artAsc(b, p + 4, p + 8), s: p + hl, e: p + len });
+    p += len;
+  }
+  return out;
+}
+/* The picture in an MP4 file's moov box (b: the whole box): moov › udta › meta › ilst › covr › data (or moov › meta ›…). */
+function mp4Art(b) {
+  const kids = x => mp4Kids(b, x.s + (x.type === 'meta' && x.s + 4 <= x.e && artU32(b, x.s) === 0 ? 4 : 0), x.e); // (meta is a "full box" — 4 bytes of version and flags first — except in some QuickTime files)
+  const kid = (x, t) => (x ? kids(x).find(k => k.type === t) || null : null);
+  const moov = mp4Kids(b, 0, b.length).find(k => k.type === 'moov');
+  if (!moov) return null;
+  for (const meta of [kid(kid(moov, 'udta'), 'meta'), kid(moov, 'meta')]) {
+    const covr = kid(kid(meta, 'ilst'), 'covr');
+    if (!covr) continue;
+    for (const d of kids(covr)) {
+      if (d.type !== 'data' || d.e - d.s <= 8) continue;
+      const t = artU32(b, d.s) & 0xffffff, data = b.subarray(d.s + 8, d.e); // (its kind: 13 JPEG, 14 PNG, 27 BMP; then 4 bytes of locale)
+      const mime = artMime(t === 13 ? 'image/jpeg' : t === 14 ? 'image/png' : t === 27 ? 'image/bmp' : '', data);
+      if (mime) return { mime, type: 3, data };
+    }
+  }
+  return null;
+}
+/* The cover in a file of `size` bytes; read(from, to) → a promise of those bytes (a Uint8Array). An MP3's tag is read
+   whole (it's at the start); a FLAC's blocks one header at a time, and a picture's block whole; an MP4's top boxes one
+   header at a time up to its moov, wherever that is, which is read whole. Never the sound itself. */
+async function artRead(read, size) {
+  let at = 0, h = await read(0, Math.min(size, 16));
+  const tag = id3Size(h);
+  if (tag) {
+    const r = id3Art(await read(0, Math.min(size, tag, ART_MAX)));
+    if (r) return r;
+    at = tag; // (a FLAC with an ID3 tag before it)
+    h = await read(at, Math.min(size, at + 16));
+  }
+  if (h.length >= 4 && artAsc(h, 0, 4) === 'fLaC') {
+    let best = null;
+    for (let p = at + 4, n = 0; n < 200 && p + 4 <= size; n++) {
+      const hd = await read(p, p + 4);
+      if (hd.length < 4) break;
+      const type = hd[0] & 0x7f, len = (hd[1] << 16) | (hd[2] << 8) | hd[3];
+      if (type === 6) {
+        const r = flacPic(await read(p + 4, Math.min(size, p + 4 + len)));
+        if (artBetter(r, best)) best = r;
+        if (best && best.type === 3) break;
+      }
+      if (hd[0] & 0x80 || type === 127) break; // (the last block: the sound comes next)
+      p += 4 + len;
+    }
+    return best;
+  }
+  if (h.length >= 8 && artAsc(h, 4, 8) === 'ftyp') {
+    for (let p = at, n = 0; n < 500 && p + 8 <= size; n++) {
+      const hd = await read(p, Math.min(size, p + 16));
+      if (hd.length < 8) break;
+      let len = artU32(hd, 0);
+      if (len === 1) { if (hd.length < 16) break; len = artU32(hd, 8) * 4294967296 + artU32(hd, 12); }
+      else if (len === 0) len = size - p;
+      if (len < 8) break;
+      if (artAsc(hd, 4, 8) === 'moov') return len <= ART_MAX ? mp4Art(await read(p, Math.min(size, p + len))) : null;
+      p += len;
+    }
+  }
+  return null;
+}
+/* @pure:art end */
+const artOnBox = $('artOn');
+/* The picture in one audio file (a Blob), or null: looked for once a file, reading only the part that holds it. */
+function artOfFile(f) {
+  if (!f || typeof f.slice !== 'function' || !(f.size > 0)) return Promise.resolve(null);
+  let p = ART.cache.get(f);
+  if (!p) {
+    p = artRead((a, z) => f.slice(a, z).arrayBuffer().then(x => new Uint8Array(x)), f.size)
+      .then(r => (r ? new Blob([r.data], { type: r.mime }) : null), () => null); // (a file that can't be read any more: none)
+    ART.cache.set(f, p);
+  }
+  return p;
+}
+/* The tracks changed: their picture is looked for again a moment later — a project opening, or the audio engine adding
+   the tracks again, adds them one by one, and the picture doesn't flicker meanwhile. */
+function artSoon() {
+  clearTimeout(ART.timer);
+  ART.timer = setTimeout(artFind, 80);
+}
+async function artFind() {
+  const my = ++ART.gen;
+  let emb = null, name = '';
+  for (const a of tracks.slice()) {
+    const b = await artOfFile(a._file);
+    if (my !== ART.gen) return; // (the tracks changed again meanwhile: the newer look decides)
+    if (b && !ART.bad.has(b)) { emb = b; name = a._name; break; }
+  }
+  ART.emb = emb;
+  ART.embName = name;
+  artShow();
+}
+/* The picture in use: yours, else the audio files' — none while Show the song's cover picture is off. */
+const artNow = () => (artOnBox.checked ? ART.own || ART.emb : null);
+/* What's chosen, found or switched changed: the picture in use is put up (read first: #artImg), or taken down. */
+function artShow() {
+  artUI();
+  const b = artNow();
+  if (b === ART.cur) { artVis(); return; }
+  ART.cur = b;
+  ART.ok = false;
+  ART.island = '';
+  ART.media = null;
+  const old = ART.url;
+  ART.url = b ? URL.createObjectURL(b) : '';
+  if (b) { artImg.src = ART.url; if (old) URL.revokeObjectURL(old); } // (the last picture stays up until this one has been read: no fade between two songs' covers)
+  else {
+    artVis();
+    if (old) setTimeout(() => { if (!ART.cur) artImg.removeAttribute('src'); URL.revokeObjectURL(old); }, 900); // (it fades out first)
+  }
+  updateMediaSession(); // (the app's icon until the new one has been read)
+}
+/* Shown: a picture, read, and no video. */
+function artVis() {
+  const on = !!ART.cur && ART.ok && !hasVideo;
+  if (on === artShown()) return;
+  artEl.classList.toggle('on', on);
+  applyAmbient(); // (the visualizer's glow steps aside for it, as it does for a video)
+}
+artImg.addEventListener('load', () => {
+  if (!ART.cur || artImg.getAttribute('src') !== ART.url) return; // (one that was replaced meanwhile)
+  ART.ok = true;
+  artGlowPaint();
+  artThumbs();
+  artVis();
+  updateMediaSession();
+});
+artImg.addEventListener('error', () => {
+  if (!ART.cur || artImg.getAttribute('src') !== ART.url) return;
+  ART.bad.add(ART.cur);
+  if (ART.cur === ART.own) { say("Can't show " + ART.own.name + ' as a picture', 3000); ART.own = null; }
+  else ART.emb = null; // (a picture in an audio file that can't be shown: as if it had none)
+  artShow();
+});
+/* The soft glow around the cover: the picture made tiny (stretched over the whole space — object-fit: cover — it's a
+   blur), darkened by Ambient glow strength as the video's ambient bars are. Video bars → Black: plain black. Drawn once
+   a picture (it stands still), and again when those two settings change. */
+function artGlowPaint() {
+  const ambient = $('vidBars').value === 'ambient', w = artImg.naturalWidth, h = artImg.naturalHeight;
+  artGlow.style.visibility = ambient ? '' : 'hidden';
+  if (!ART.ok || !ambient || !w || !h) return;
+  try {
+    // (made small in two steps, 32 then 10 px wide, as the video's glow is: stretched over the screen, that's smooth)
+    const W = 10, H = Math.max(4, Math.min(24, Math.round(W * h / w))), mid = document.createElement('canvas'), mc = mid.getContext('2d');
+    mid.width = 32;
+    mid.height = Math.max(8, Math.round(32 * H / W));
+    mc.imageSmoothingQuality = 'high';
+    mc.drawImage(artImg, 0, 0, mid.width, mid.height);
+    artGlow.width = W;
+    artGlow.height = H;
+    const g = artGlow.getContext('2d', { alpha: false });
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(mid, 0, 0, W, H);
+    const k = +$('ambStrength').value || 0.75, dim = 1 - (0.3 + 0.6 * k);
+    if (dim > 0.005) { g.globalAlpha = dim; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+  } catch (e) {}
+}
+$('vidBars').addEventListener('change', artGlowPaint);
+$('ambStrength').addEventListener('input', artGlowPaint);
+/* The cover made small, once a picture: for the Dynamic Island, ART.island — square (cut from its middle), a JPEG as
+   base64 without the "data:…," in front, as big as fits in 2000 characters (96 px, else 80, 64, 48, 32, each at a lower
+   quality before a smaller size): a Live Activity's whole data must stay under 4 KB. For Now Playing, ART.media — the
+   whole picture, at most 512 px: the desktop takes no file: picture there (see mediaArt), a data: one it does. */
+function artThumbs() {
+  const w = artImg.naturalWidth, h = artImg.naturalHeight;
+  if (!w || !h) return;
+  const cv2 = document.createElement('canvas'), g = cv2.getContext('2d');
+  const paint = (cw, ch, sx, sy, sw, sh) => {
+    cv2.width = cw;
+    cv2.height = ch;
+    g.fillStyle = '#000'; // (a see-through picture: on black, as the island is)
+    g.fillRect(0, 0, cw, ch);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(artImg, sx, sy, sw, sh, 0, 0, cw, ch);
+  };
+  ART.island = '';
+  try {
+    const sq = Math.min(w, h);
+    sizes: for (const n of [96, 80, 64, 48, 32]) {
+      paint(n, n, (w - sq) / 2, (h - sq) / 2, sq, sq);
+      for (const q of [0.8, 0.7, 0.6, 0.5, 0.4, 0.3]) {
+        const s = cv2.toDataURL('image/jpeg', q).replace(/^data:[^,]*,/, '');
+        if (s.length <= 2000) { ART.island = s; break sizes; }
+      }
+    }
+    const k = Math.min(1, 512 / Math.max(w, h)), mw = Math.max(1, Math.round(w * k)), mh = Math.max(1, Math.round(h * k));
+    paint(mw, mh, 0, 0, w, h);
+    ART.media = { src: cv2.toDataURL('image/jpeg', 0.85), sizes: mw + 'x' + mh, type: 'image/jpeg' };
+  } catch (e) {}
+}
+/* Settings → Video → Cover picture: whose it is, and the buttons that go with that. */
+function artUI() {
+  const own = ART.own, emb = ART.emb, off = $('artOff');
+  $('artName').textContent = own ? own.name : emb ? 'from ' + ART.embName : 'none';
+  $('artPick').textContent = own ? 'Change…' : 'Choose…';
+  off.hidden = !own;
+  off.textContent = emb ? "Use the song's own picture" : 'Remove my picture';
+}
+/* Your own picture (a File) in place of the audio files' — null: theirs again. quiet: a project opening, files added. */
+function artOwn(f, quiet) {
+  ART.own = f || null;
+  artShow();
+  if (quiet) return;
+  if (!f) say(ART.emb ? "Back to the song's own picture" : 'Cover picture removed');
+  else say('Cover picture: ' + f.name + (artOnBox.checked ? '' : ' — switched off in Settings → Video'), 3000);
+}
+$('artPick').onclick = () => {
+  if (!ART.input) {
+    const i = ART.input = document.createElement('input');
+    i.type = 'file';
+    i.hidden = true;
+    i.accept = 'image/*';
+    i.onchange = () => { const f = i.files[0]; i.value = ''; if (f) artOwn(f); };
+    document.body.appendChild(i);
+  }
+  ART.input.click();
+};
+$('artOff').onclick = () => artOwn(null);
+artOnBox.addEventListener('change', artShow);
 
 /* The video's clock: the frame actually on screen (requestVideoFrameCallback) — currentTime can
    run ahead of the shown frame on slow devices. vh.hist keeps the last few seconds of frames to
@@ -5977,7 +6482,7 @@ const leadOf = a => a._lead != null ? a._lead : sync.lead != null ? sync.lead : 
 /* One track: (fade out) → jump to the clock (+ its learned lead) → (fade back in). */
 function fixTrack(a, down, up) {
   a._fixing = true;
-  const g = a._gain.gain, vol = () => (a._show && !a._muted ? a._vol : 0);
+  const g = a._gain.gain, vol = () => (heard(a) ? a._vol : 0); // (1.0.25: heard: M and S)
   if (down > 0) {
     const t0 = actx.currentTime;
     g.cancelScheduledValues(t0);
@@ -6232,7 +6737,7 @@ function stdMove(a) {
     const t = actx.currentTime;
     g.cancelScheduledValues(t);
     g.setValueAtTime(0, t);
-    g.linearRampToValueAtTime(a._show && !a._muted ? a._vol : 0, t + 0.03);
+    g.linearRampToValueAtTime(heard(a) ? a._vol : 0, t + 0.03); // (1.0.25: heard: M and S)
   };
   go();
 }
@@ -7009,7 +7514,8 @@ function updateMediaSession() {
   if (!('mediaSession' in navigator) || !window.MediaMetadata) return;
   const title = (currentProject && currentProject.name) ||
     (tracks[0] ? tracks[0]._name.replace(/\.[^.]+$/, '') : 'Multi Audio Player');
-  // (artwork: what an AirPlay TV, the lock screen and Control Center show while the sound plays — the app's icon where there is one)
+  // (artwork: what an AirPlay TV, the lock screen and Control Center show while the sound plays — the song's cover where it
+  // has one, 1.0.25; else the app's icon where there is one)
   try { navigator.mediaSession.metadata = new MediaMetadata({ title, artist: 'Multi Audio Player', artwork: mediaArt() }); } catch (e) {}
 }
 /* (1.0.24, mac) The picture for Now Playing: the app's icon on the desktop too — Windows' media controls, a Mac's Control
@@ -7018,6 +7524,7 @@ function updateMediaSession() {
    — it drops one with a warning), so the desktop uses the icon this page already carries as data (its home-screen icon,
    180 × 180: the app's icon, as icon.ico and the Mac's icon.icns are), which is there in the Mac app and on Windows alike. */
 function mediaArt() {
+  if (typeof ART !== 'undefined' && ART.media) return [ART.media]; // (1.0.25: the song's cover — made a data: picture, at most 512 px, by artThumbs: one the desktop takes too)
   if (MOBILE_BUILD) return [{ src: new URL('icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' }];
   const l = document.querySelector('link[rel="apple-touch-icon"]'), src = l ? l.getAttribute('href') || '' : '';
   return /^data:image\/png;base64,/.test(src) ? [{ src, sizes: '180x180', type: 'image/png' }] : [];
@@ -10911,7 +11418,10 @@ function ambientColor(d, r) {
   return hslToRgb(hh, Math.min(1, s * 1.8 + 0.1), Math.min(0.62, Math.max(0.4, l)));
 }
 function updateAdaptive() {
-  if (!hasVideo || bg.readyState < 2 || !bg.videoWidth || document.hidden) {
+  // (1.0.25: no video, the song's cover in its place — read as the video is: the picture, where it is on the screen. Not
+  // where it isn't shown: Visuals only, the see-through window)
+  const art = !hasVideo && artShown() && artImg.naturalWidth > 0 && !OVERLAY && !document.body.classList.contains('bgm-visual');
+  if (!art && (!hasVideo || bg.readyState < 2 || !bg.videoWidth || document.hidden)) {
     if (!hasVideo || !bg.videoWidth) {
       adapt.rollOnly = null;
       adapt.ambOn = false;
@@ -10922,14 +11432,15 @@ function updateAdaptive() {
   }
   // Placed as on screen (Video fit: whole video = object-fit contain — the bars have no video and don't
   // count; fill = cover, cropped). The sample grid covers all of #app; the video box may be smaller (phone portrait).
-  const vb = lrect(bg), W = appW(), H = appH();
-  const vW = bg.videoWidth, vH = bg.videoHeight;
-  const s = (document.body.classList.contains('vid-fill') ? Math.max : Math.min)(vb.width / vW, vb.height / vH);
+  if (document.hidden) return;
+  const pic = art ? artImg : bg, vb = lrect(pic), W = appW(), H = appH();
+  const vW = art ? artImg.naturalWidth : bg.videoWidth, vH = art ? artImg.naturalHeight : bg.videoHeight;
+  const s = (!art && document.body.classList.contains('vid-fill') ? Math.max : Math.min)(vb.width / vW, vb.height / vH); // (the cover: always whole)
   const sx = (vW - vb.width / s) / 2 - vb.left / s, sy = (vH - vb.height / s) / 2 - vb.top / s;
   let d;
   try {
     sampleCtx.clearRect(0, 0, SW, SH);
-    sampleCtx.drawImage(bg, sx, sy, W / s, H / s, 0, 0, SW, SH);
+    sampleCtx.drawImage(pic, sx, sy, W / s, H / s, 0, 0, SW, SH);
     d = sampleCtx.getImageData(0, 0, SW, SH).data;
   } catch (e) { return; }
   adapt.ambOn = ambBox.checked; // Ambient mode also controls the video tint
@@ -10971,7 +11482,7 @@ function updateAdaptive() {
 /* (while the picture stands still — paused — the UI's video colours are looked at a quarter as often) */
 const adaptT = { t: -1, n: 0 };
 function adaptLoop() {
-  const still = hasVideo && bg.paused && bg.currentTime === adaptT.t;
+  const still = (hasVideo && bg.paused && bg.currentTime === adaptT.t) || (!hasVideo && artShown()); // (1.0.25: the song's cover always stands still)
   adaptT.t = bg.currentTime;
   if (!still || ++adaptT.n % 4 === 0) updateAdaptive();
   setTimeout(adaptLoop, [250, 400, 800][gq]);
@@ -11018,7 +11529,7 @@ function freeVideoBox() {
 function placeVidBox(b) {
   vidBox = b;
   for (const [k, v] of [['left', b ? b.x : ''], ['top', b ? b.y : ''], ['width', b ? b.w : ''], ['height', b ? b.h : '']])
-    setStyle(bg, k, v === '' ? '' : Math.round(v) + 'px');
+    for (const el of [bg, artImg]) setStyle(el, k, v === '' ? '' : Math.round(v) + 'px'); // (1.0.25: the song's cover takes the video's place there too)
 }
 function vidBoxLoop() {
   if (!document.body.classList.contains('vid-inset')) { placeVidBox(null); return; }
@@ -11611,6 +12122,7 @@ function paintRoll() {
 const SCORE_RE = /\.(svp|mid|midi|kar|rmi|tssln|tssprj|tsmsln|ccs|ust|ustx|vsqx|vsq|vpr|vprx|s5p|musicxml|mxl|xml|ppsf|ufdata)$/i;
 const VIDEO_RE = /\.(mp4|m4v|webm|mov|mkv|ogv)$/i;
 const AUDIO_RE = /\.(wav|mp3|ogg|oga|flac|m4a|aac|opus|weba|aif|aiff)$/i;
+const IMAGE_RE = /\.(jpe?g|png|webp|gif|bmp|avif)$/i; // (1.0.25: a picture: the song's cover, artOwn)
 function kindOf(f) {
   if (SCORE_RE.test(f.name)) return 'score';
   if (f.type.startsWith('video/') || VIDEO_RE.test(f.name)) return 'video';
@@ -11622,7 +12134,7 @@ async function handleFiles(files) {
   const packs = files.filter(isProjectFile); // (.mapproj: projects to add, not media)
   if (packs.length) { files = files.filter(f => !packs.includes(f)); await importProjects(packs, !files.length); if (!files.length) return; } // (with other files: not opened — those are added)
   const audio = [], skipped = [], ust = [], txts = [];
-  let video = null, score = null;
+  let video = null, score = null, pic = null;
   for (const f of files) {
     const k = kindOf(f);
     if (/\.txt$/i.test(f.name)) txts.push(f); // (a lyrics text for the score: see lyricsOnto)
@@ -11630,6 +12142,7 @@ async function handleFiles(files) {
     else if (k === 'video') video = f;  // one background: the last one wins
     else if (k === 'score' && scoreLabel(f.name) === 'UST') ust.push(f); // .ust: all of them, one part each
     else if (k === 'score') score = f;  // one score: the last one wins
+    else if (!k && (f.type.startsWith('image/') || IMAGE_RE.test(f.name))) pic = f; // (1.0.25: the song's cover, your own — the last one wins)
     else skipped.push(f.name);
   }
   if (ust.length) {
@@ -11641,11 +12154,13 @@ async function handleFiles(files) {
   holdGq(4000); // loading causes hiccups: don't count them against the graphics quality
   audio.forEach(addTrack);
   if (video) loadVideo(video);
+  if (pic) artOwn(pic, true); // (1.0.25: said with the rest, below)
   const wasTxt = ust.length && svp && svp.txt ? svp.txt : null; // (more .ust parts for the score that's loaded: its lyrics file stays on it)
   const scoreOk = score ? await loadScore(score) : false;
   const bits = [];
   if (audio.length) bits.push(audio.length + ' audio');
   if (video) bits.push('video');
+  if (pic) bits.push('cover picture' + (artOnBox.checked ? '' : ' (switched off in Settings → Video)'));
   const ustRead = ust.filter(u => svp && svp.srcFiles && svp.srcFiles.includes(u)), ustBad = scoreOk ? ust.filter(u => !ustRead.includes(u)) : [];
   if (scoreOk) bits.push(ust.length ? ustRead.length + ' UST' : scoreLabel(score.name));
   // a lyrics text: the one named like the score (else the last of them) goes on the score just added, or on the one that's
@@ -11723,7 +12238,9 @@ function presenceNow() {
     sub = tracks.length + (tracks.length === 1 ? ' track' : ' tracks');
   }
   if (song && hasVideo && !BGM.on) sub += ' · with video';
-  return { song, sub, playing: !!song && playOn() && tracks.length > 0, t: Math.max(0, songTime()), T: total(), rate };
+  // (1.0.25: art — the song's cover, tiny, as artThumbs makes it once: the Dynamic Island shows it at its left, mac-island.js.
+  // Discord takes none of it)
+  return { song, sub, playing: !!song && playOn() && tracks.length > 0, t: Math.max(0, songTime()), T: total(), rate, art: song ? ART.island : '' };
 }
 /* ---- AirPlay (desktop app; see airplay.js). The AirPlay button picks a device; while the sound plays
    there, this window's whole mix goes to it (a small audio worklet copies what the mix makes), this
@@ -11838,22 +12355,35 @@ function ndPlan(m) {
   const ins = at.length ? at.map(x => x.off + x.fl) : [off0 + fl0];
   const lead = Math.max(0, Math.min(...ins)), last = Math.max(0, Math.max(...ins));
   return { sr: m.sr, frames: Math.max(0, Math.round(m.T * m.sr)), master: m.master, lead, ...(last !== lead ? { last } : {}),
-           parts: m.tracks.map((t, k) => ({ k, gain: t.gain, loop: !!t.loop, ...at[k] })).filter(p => p.gain > 0) };
+           parts: m.tracks.map((t, k) => ({ k, gain: t.gain, loop: !!t.loop, ...at[k], ...(t.pan ? { pan: t.pan } : {}) })).filter(p => p.gain > 0) }; // (1.0.25: pan, where it's off the middle)
 }
 /* One track's sound for song frames s0 … s0 + n − 1, added (× its gain) to L and R. st: the sound as toPCM16 keeps it
-   (16-bit; R null for mono; ix: where each block of 4096 frames is kept, −1 for silence; len: frames). */
+   (16-bit; R null for mono; ix: where each block of 4096 frames is kept, −1 for silence; len: frames).
+   (1.0.25) p.pan (−1 … 1, none: the middle) as the live StereoPanner does it to two channels: to the left, the right
+   side gets quieter and its rest goes to the left (equal power); to the right, the other way round. The middle: as it is. */
 function ndAdd(L, R, s0, n, p, st) {
   const S = 1 / 32768, g = p.gain, len = st.len, fl = p.fl, ix = st.ix, A = st.L, B = st.R;
+  const pan = +p.pan || 0, q = (pan <= 0 ? pan + 1 : pan) * Math.PI / 2;
+  const LL = pan <= 0 ? g : g * Math.cos(q), RL = pan <= 0 ? g * Math.cos(q) : 0; // (out left = in left × LL + in right × RL)
+  const RR = pan <= 0 ? g * Math.sin(q) : g, LR = pan <= 0 ? 0 : g * Math.sin(q); // (out right = in right × RR + in left × LR)
   const at = (ch, k) => { if (!ix) return ch[k]; const o = ix[k >> 12]; return o < 0 ? 0 : ch[o + (k & 4095)]; };
   for (let i = 0; i < n;) {
     let k = s0 + i - p.off;
     if (k < fl) { i += Math.min(n - i, fl - k); continue; } // (before it comes in: silence)
     if (k >= len) { if (!p.loop || len <= fl) break; k = fl + (k - fl) % (len - fl); }
     const m = Math.min(n - i, len - k); // (to its end — or this round's)
-    for (let j = 0; j < m; j++, i++, k++) {
-      const l = at(A, k) * S;
-      L[i] += l * g;
-      R[i] += (B ? at(B, k) * S : l) * g;
+    if (!pan) {
+      for (let j = 0; j < m; j++, i++, k++) {
+        const l = at(A, k) * S;
+        L[i] += l * g;
+        R[i] += (B ? at(B, k) * S : l) * g;
+      }
+    } else {
+      for (let j = 0; j < m; j++, i++, k++) {
+        const l = at(A, k) * S, r = B ? at(B, k) * S : l;
+        L[i] += l * LL + r * RL;
+        R[i] += r * RR + l * LR;
+      }
     }
   }
 }
@@ -11894,6 +12424,70 @@ async function ndMix(plan, stems, tick) {
 }
 /* @pure:nodelay end */
 const ND_SR = 44100, ND_KEY = 'map-air-nodelay', ND_LIVE = ': AirPlay plays live, about 2 seconds late.';
+/* (1.0.25) Save the mix…: what the tracks sound like together, as one WAV file (44.1 kHz, 16-bit, stereo), made ahead the
+   way the No-delay AirPlay mix is (ndPlan, ndMix): every track's volume, M and S, Pan, place on the timeline (Sync), cut
+   start and loop, through the limiter — from the song's start to its end, at 1× (Speed isn't in it), at full level (the
+   player's own volume is for listening, not for the file). What a track adds is its file: a singer plugin track's last
+   recording, but not the effects plugins put on a track as it plays (the message says so). The No-delay mix's decoded
+   tracks are used when it has them; the others are decoded here, one at a time, and let go after. */
+const MIX_TIP = 'One WAV file of what the tracks sound like together: their volumes, M and S, Pan, places and loops';
+function mixName() {
+  const a = tracks.find(t => !t._failed);
+  const base = (projName.value.trim() || (a ? a._name.replace(/\.[^.]+$/, '') : '') || 'Mix').replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim().slice(0, 80) || 'Mix';
+  return base + ' (mix).wav';
+}
+function mixUI() {
+  const none = !tracks.length, busy = saveMix.busy || (!none && isLoading());
+  const tip = none ? 'Add a track first' : saveMix.busy ? 'Saving the mix…' : busy ? 'The files are still loading' : MIX_TIP;
+  for (const b of [$('mixSave'), allCard.querySelector('[data-a=mix]')]) if (b) needsFiles(b, none || busy, tip);
+}
+async function saveMix() {
+  if (saveMix.busy) return;
+  if (!tracks.length) { say('Add a track first'); return; }
+  if (isLoading()) { say('The files are still loading'); return; }
+  if (FREE.on && tracks.some(a => a._spd !== 1)) { say("Separate track speeds are on, so the mix can't be saved as one file"); return; }
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!OAC) { say("This browser can't save the mix"); return; }
+  const ts = tracks.filter(a => !a._failed && isFinite(a.duration));
+  const plan = ndPlan({ sr: ND_SR, T: total(), start: audioStart, trim: audioTrim, master: 1,
+    tracks: ts.map(a => ({ gain: heard(a) && a._on !== false ? a._vol : 0, loop: a.loop, shift: a._shift, pan: a._pan })) });
+  if (!plan.frames) { say('Nothing to save yet'); return; }
+  if (!plan.parts.length) { say('Every track is muted: the mix would be silent'); return; }
+  const need = [...new Set(plan.parts.map(p => ts[p.k]._file))];
+  // (the memory it takes: the file, every track's sound as it's kept, one being decoded — see ndNow)
+  const mem = plan.frames * 4 + ENG.used + preBytes + MEM.used + need.reduce((t, f) => { const a = ts.find(x => x._file === f), st = ND.stems.get(f); return t + (st ? 0 : a.duration * ND_SR * 4); }, 0)
+    + Math.max(0, ...need.map(f => { const a = ts.find(x => x._file === f); return ND.stems.has(f) ? 0 : a.duration * ND_SR * 8 + f.size; }));
+  if (mem > ND_MEM) { say('This song is too big to save as one file on this device', 3000); return; }
+  saveMix.busy = true;
+  mixUI();
+  const name = mixName(), steps = need.length + 1, tell = x => say('Saving the mix… ' + Math.round(x * 100) + '%', 4000);
+  try {
+    if (window.MAPPluginUI) { try { await MAPPluginUI.flush(); } catch (e) {} } // (which tracks have effects on them: the message)
+    const fx = ts.some((a, k) => a._plugs && !a._ptrack && plan.parts.some(p => p.k === k));
+    const got = new Map();
+    tell(0);
+    for (let i = 0; i < need.length; i++) {
+      const f = need[i];
+      let st = ND.stems.get(f);
+      if (!st) {
+        const ab = await decodeAudio(await f.arrayBuffer(), new OAC(1, 1, ND_SR));
+        st = await toPCM16(ab, x => tell((i + 0.2 + 0.8 * x) / steps), false);
+      }
+      got.set(f, st);
+      tell((i + 1) / steps);
+    }
+    const wav = await ndMix(plan, ts.map(a => got.get(a._file) || null), x => { tell((need.length + x) / steps); return snooze(0); });
+    got.clear();
+    if (!wav) throw new Error('no mix');
+    saveBlob(new Blob([wav], { type: 'audio/wav' }), name);
+    say('Saved “' + name + '”' + (fx ? ': without the plugin effects on its tracks' : '') + (rate !== 1 ? ', at 1× speed' : ''), 4000);
+  } catch (e) {
+    say(e instanceof RangeError ? 'This song is too big to save as one file on this device' : "Couldn't save the mix", 3000);
+  } finally {
+    saveMix.busy = false;
+    mixUI();
+  }
+}
 const ND_MEM = IS_TOUCH ? 800e6 : 4e9; // (sound a page may hold with the mix made ahead: on a phone, about what the precise engine's own copy and its decoding take at most)
 /* The switch (remembered on this device). Switched on inside its tap, so the <audio> may play by themselves later. */
 function ndSwitch(on) {
@@ -11911,7 +12505,7 @@ function ndNow() {
   const ts = tracks.filter(a => !a._failed && isFinite(a.duration)), files = ts.map(a => a._file);
   const solo = !ENG.on && wantPlay && !launching && !pre.on; // (standard engine, playing: a track paused with its own button is out of the mix, as it is out of the live sound)
   const plan = ndPlan({ sr: ND_SR, T: total(), start: audioStart, trim: audioTrim, master: masterVol,
-    tracks: ts.map(a => ({ gain: a._show && !a._muted && a._on !== false && !(solo && a.paused && !a.ended && !a._held) ? a._vol : 0, loop: a.loop, shift: a._shift })) }); // (_held: waiting for its entrance, it's in the mix)
+    tracks: ts.map(a => ({ gain: heard(a) && a._on !== false && !(solo && a.paused && !a.ended && !a._held) ? a._vol : 0, loop: a.loop, shift: a._shift, pan: a._pan })) }); // (1.0.25: pan) // (_held: waiting for its entrance, it's in the mix)
   if (!plan.frames) return null;
   // (every track looping, each goes round on its own length, from its own cut start: one file can only go round as a whole
   // — a tenth of a second apart is near enough. Only some looping, they go round in the mix till the song's end, and the
@@ -11933,7 +12527,7 @@ function ndNow() {
   });
   if (need + dec > ND_MEM) return { bad: 'This song is too big to get ready ahead on this device' + ND_LIVE };
   const id = f => ND.ids.get(f) || (ND.ids.set(f, ++ND.n), ND.n), lp = loop ? (plan.last !== undefined ? plan.last : plan.lead) / ND_SR : null;
-  return { plan, files, lp, sig: JSON.stringify([plan.frames, plan.master, lp, plan.parts.map(p => [id(files[p.k]), p.gain, p.loop, p.off, p.fl])]) };
+  return { plan, files, lp, sig: JSON.stringify([plan.frames, plan.master, lp, plan.parts.map(p => [id(files[p.k]), p.gain, p.loop, p.off, p.fl, p.pan || 0])]) };
 }
 /* Every ¼ s with the switch on: is the mix that plays the mix as it is? A change is mixed again once it has settled for
    0.6 s (a volume being dragged is mixed once) — at once when nothing is ready or being made yet. A change undone
@@ -12951,6 +13545,23 @@ function setUpAirplay() {
   ipIn.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') addIp(); });
   mapApp.airGet().then(s => { if (s) { AIR.st = s; AIR.devices = s.devices || []; airUI(); } }).catch(() => {});
 }
+/* (1.0.25, island) Settings → Dynamic Island: a Mac on macOS 27.3 or later, whose app has the island (main.js,
+   mac-island.js). The switch is kept by main (it's on unless switched off). Live Activities switched off for the app in
+   System Settings: the switch can't help, and the line says where. */
+function setUpIsland() {
+  const app = window.mapApp;
+  if (!IS_MAC || SUBWIN || !app || !app.islandGet) return;
+  const box = $('islBox'), on = box.querySelector('.isl-on'), hint = $('islHint'), base = hint.textContent;
+  const show = i => {
+    if (!i) return;
+    box.hidden = !(i.can || i.why === 'not-allowed');
+    on.checked = !!i.enabled && !!i.can;
+    on.disabled = !i.can;
+    hint.textContent = i.why === 'not-allowed' ? 'macOS has Live Activities switched off for Multi Audio Player. Switch them on for it in System Settings.' : base;
+  };
+  app.islandGet().then(show).catch(() => {});
+  on.onchange = () => { app.islandSet({ enabled: on.checked }).then(show).catch(() => {}); };
+}
 function setUpDiscord() {
   const app = window.mapApp;
   if (!app || !app.discordNow) return; // (a browser, or an older desktop app)
@@ -12959,7 +13570,7 @@ function setUpDiscord() {
     if (COVER.on) { lastKey = ''; return; } // (background mode's own window says it meanwhile)
     const p = presenceNow();
     const start = p.playing ? Date.now() - p.t * 1000 / (p.rate || 1) : 0;
-    const key = [p.song, p.sub, p.playing, p.rate, Math.round(p.T)].join('|');
+    const key = [p.song, p.sub, p.playing, p.rate, Math.round(p.T), p.art].join('|'); // (1.0.25: … and the cover, read a moment after the tracks come)
     if (force !== true && key === lastKey && Math.abs(start - lastStart) < 2000) return; // (a jump moves the time bar)
     lastKey = key;
     lastStart = start;
@@ -13782,6 +14393,7 @@ function dropFiles() {
   pauseAll();
   tracks.slice().forEach(removeTrack);
   if (bgFile || bg.getAttribute('src')) bgClear.click(); // (also a video still waiting to be read in)
+  if (ART.own) { ART.own = null; artSoon(); } // (1.0.25: and the cover picture of your own)
   scoreGen++; // a score still being read is dropped
   svp = null;
   LYR.wait = null; // (and a lyrics text that was waiting for a score)
@@ -13876,9 +14488,10 @@ function needsFiles(b, off, tip) {
 function filesUI() {
   const none = nothingLoaded(), busy = !none && isLoading();
   if (none && filesBtn.classList.contains('armed')) disarmFiles();
-  needsFiles(filesBtn, none, none ? 'Nothing is loaded' : 'Takes away every audio track, the video and the score. Your settings, saved projects and playlist stay');
+  needsFiles(filesBtn, none, none ? 'Nothing is loaded' : 'Takes away every audio track, the video, the score and a cover picture of your own. Your settings, saved projects and playlist stay');
   needsFiles($('projExportNow'), none || busy, none ? 'Nothing is loaded yet: add files or open a project first' : busy ? 'The files are still loading' :
     "What's loaded right now — the audio, video and score with all their settings — as one .mapproj file. Nothing is saved, and no project changes");
+  mixUI(); // (1.0.25: Save the mix…)
 }
 setInterval(filesUI, 300);
 
@@ -13936,7 +14549,7 @@ async function idb(stores, mode, fn, retry = true) {
     t.onerror = t.onabort = () => rej(t.error || new Error('Storage error'));
   });
 }
-const projKeys = p => [...p.tracks.map(t => t.key), ...p.tracks.flatMap(t => (t.plugTrack && t.plugTrack.from && Array.isArray(t.plugTrack.from.keys) ? t.plugTrack.from.keys : [])), p.video, p.score, ...(p.scores || [])].filter(Boolean); // (1.0.21: … and, of a plugin track made by Open in…, the score file(s) it was opened from — they stay in the project: pluginui.js)
+const projKeys = p => [...p.tracks.map(t => t.key), ...p.tracks.flatMap(t => (t.plugTrack && t.plugTrack.from && Array.isArray(t.plugTrack.from.keys) ? t.plugTrack.from.keys : [])), p.video, p.score, ...(p.scores || []), p.cover].filter(Boolean); // (1.0.25: … and your own cover picture. 1.0.21: … and, of a plugin track made by Open in…, the score file(s) it was opened from — they stay in the project: pluginui.js)
 function gcFiles(t) {
   const ps = t.objectStore('projects'), fs = t.objectStore('files');
   ps.getAll().onsuccess = e => {
@@ -14082,15 +14695,62 @@ const fmtBytes = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b >= 1e6 ? Math.
    memory for it) — so the next song starts the moment this one ends. The player steps into a compact
    view (desktop app: a small always-on-top window in the corner of the screen). Visuals only: just
    the visualizer and the piano roll, no video or backgrounds. The playlist is kept on this device.
+   1.0.25: there can be several, each with its own name; the one chosen in the picker over the list is the one that plays.
    ===================================================================== */
+/* ---- (1.0.25) Several playlists, kept on this device: PL.lists, each { id, name, ids }, in the picker's order, and PL.cur,
+   the one chosen — the one background mode plays, and the one the list, Add, Add all projects and Clear the list work on.
+   PL.ids is still that one's songs (and loop, shuffle and the rest are still PL's own, for all of them), so whatever reads
+   or changes PL.ids — background mode's own window, the pets' window (petPlIds), an older copy of the page — goes on
+   working with the playlist chosen; savePL copies them into its entry. ---- */
+/* @pure:playlists begin */
+/* The name a new playlist gets: "Playlist", "Playlist 2", "Playlist 3"… — the first one no playlist has yet. */
+function plNewName(lists) {
+  const has = new Set(lists.map(l => l.name));
+  let n = 1;
+  while (has.has(n > 1 ? 'Playlist ' + n : 'Playlist')) n++;
+  return n > 1 ? 'Playlist ' + n : 'Playlist';
+}
+/* The playlists as read from this device (st: what was kept, over PL's defaults) put straight: each with an id of its own
+   (mk makes a new one), a name and its project ids; and the chosen one found, its songs being st.ids — PL.ids is always
+   the chosen playlist's, and wins (an older copy of the page changes it and leaves lists as they were). Kept from before
+   1.0.25 (no lists): the one playlist there was becomes "Playlist". No chosen one to be found: the playlist that has these
+   songs, or else they become a playlist of their own — nobody's songs are lost. → { lists, cur, ids } */
+function plTidy(st, mk) {
+  const strs = a => (Array.isArray(a) ? a.filter(x => typeof x === 'string') : []);
+  const ids = strs(st.ids), lists = [], seen = new Set();
+  for (const l of Array.isArray(st.lists) ? st.lists : []) {
+    if (!l || typeof l !== 'object') continue;
+    const id = typeof l.id === 'string' && l.id && !seen.has(l.id) ? l.id : mk();
+    seen.add(id);
+    lists.push({ id, name: typeof l.name === 'string' && l.name.trim() ? l.name.trim().slice(0, 80) : plNewName(lists), ids: strs(l.ids) });
+  }
+  let c = lists.find(l => l.id === st.cur);
+  if (!c && !lists.length) lists.push(c = { id: mk(), name: 'Playlist', ids: [] }); // (the first time)
+  if (!c) c = lists.find(l => l.ids.join('\n') === ids.join('\n')) || (ids.length ? null : lists[0]);
+  if (!c) lists.push(c = { id: mk(), name: plNewName(lists), ids: [] });
+  c.ids = ids.slice();
+  return { lists, cur: c.id, ids };
+}
+/* The playlist `gone` deleted: the playlists without it (a new array), and which one is chosen then (cur: the one chosen
+   before) — the same one, or, the chosen one gone, the one that was after it (before it, if it was the last). → { lists, cur } */
+function plDropList(lists, gone, cur) {
+  const k = lists.findIndex(l => l.id === gone), rest = lists.filter(l => l.id !== gone);
+  if (k < 0 || gone !== cur) return { lists: rest, cur };
+  return { lists: rest, cur: rest.length ? rest[Math.min(k, rest.length - 1)].id : '' };
+}
+/* @pure:playlists end */
+const plMakeId = () => 'pl-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); // (1.0.25: a new playlist's id)
 const PL_KEY = 'map-playlist';
-const PL = { ids: [], loop: true, shuffle: false, visual: false, cover: false, oneLyric: true, where: '' };
+const PL = { ids: [], loop: true, shuffle: false, visual: false, cover: false, oneLyric: true, where: '', lists: [], cur: '' }; // (1.0.25: lists, cur — see plTidy)
 try { Object.assign(PL, JSON.parse(localStorage.getItem(PL_KEY) || '{}')); } catch (e) {}
 if (!Array.isArray(PL.ids)) PL.ids = [];
+Object.assign(PL, plTidy(PL, plMakeId)); // (1.0.25: the first time, the one playlist there was becomes "Playlist")
+/* (1.0.25) The chosen playlist's entry in PL.lists (null: none — never, once plTidy has run). */
+function plChosen() { return (Array.isArray(PL.lists) && PL.lists.find(l => l && l.id === PL.cur)) || null; }
 // where it plays (desktop app): the small corner player, Cover the screen, or the desktop pets (it was
 // a "Cover the screen" checkbox, PL.cover, which is kept in step for an older copy of the page)
 if (!['corner', 'cover', 'pet'].includes(PL.where)) PL.where = PL.cover ? 'cover' : 'corner';
-const savePL = () => { PL.cover = PL.where === 'cover'; try { localStorage.setItem(PL_KEY, JSON.stringify(PL)); } catch (e) {} };
+const savePL = () => { PL.cover = PL.where === 'cover'; const c = plChosen(); if (c) c.ids = PL.ids.slice(); try { localStorage.setItem(PL_KEY, JSON.stringify(PL)); } catch (e) {} }; // (1.0.25: c — the chosen playlist keeps PL.ids as its songs)
 const BGM = { on: false, order: [], i: 0, gen: 0, pre: null, busy: false, keep: null, ended: 0, fails: 0, note: '' };
 const PRE_PCM = new Map(); // file key → decoded audio, for the next song
 let preBytes = 0;
@@ -14104,6 +14764,7 @@ function takePrePCM(f) {
 function dropPre() { PRE_PCM.clear(); preBytes = 0; BGM.pre = null; BGM.preTok = (BGM.preTok || 0) + 1; } // (a read-ahead still running stops)
 const whenLoaded = () => new Promise(res => { const f = () => (isLoading() ? setTimeout(f, 120) : res()); f(); });
 async function renderPlaylist() {
+  plPickPaint(); // (1.0.25: the playlist picker over the list — which one is chosen, and what can be pressed)
   let ps = [];
   try { ps = await listProjects(); } catch (e) {}
   const byId = new Map(ps.map(p => [p.id, p]));
@@ -14305,6 +14966,126 @@ $('plShuffle').onchange = e => { PL.shuffle = e.target.checked; savePL(); };
 $('plVisual').onchange = e => { PL.visual = e.target.checked; savePL(); if (BGM.on) document.body.classList.toggle('bgm-visual', PL.visual || OVERLAY || PET); };
 $('plWhere').onchange = e => { PL.where = e.target.value; savePL(); petWhereUI(); };
 $('plOneLyric').onchange = e => { PL.oneLyric = e.target.checked; savePL(); };
+/* ---- (1.0.25) The playlist picker, over the list: which playlist is the chosen one, New playlist, Rename and Delete
+   playlist. While background mode plays — here, or in its own window; not an idle pet's song, which isn't the playlist —
+   it keeps to the playlist it was started with: choosing another one, New playlist and Delete playlist are greyed, with a
+   line saying so and the reason as their tooltip, as Idle mode's switch is. The songs in it can still be changed, as ever
+   (bgmSync). Rename always works: a name changes nothing that plays. ---- */
+const PL_BUSY = 'Background mode is playing this playlist: leave background mode first';
+const plLocked = () => (BGM.on && !BGM.one) || (COVER.on && !(COVER.s && COVER.s.idle === 'song'));
+/* The picker as things stand: its playlists (built again only when one is added, renamed or deleted, or its number of
+   songs changes, so a list that's open isn't closed under the pointer), the one chosen, and what can be pressed. */
+function plPickPaint() {
+  const sel = $('plCur'), n = l => (l.id === PL.cur ? PL.ids : l.ids).length;
+  if (!$('plPick').classList.contains('renaming')) { // (a name being typed stays as it is)
+    const sig = JSON.stringify(PL.lists.map(l => [l.id, l.name, n(l)]));
+    if (sel._sig !== sig) {
+      sel._sig = sig;
+      sel.innerHTML = '';
+      for (const l of PL.lists) { const o = document.createElement('option'); o.value = l.id; o.textContent = l.name + ' (' + n(l) + ')'; sel.appendChild(o); }
+    }
+    sel.value = PL.cur;
+  }
+  plPickUI();
+}
+/* What can be pressed now. Also a few times a second while the view shows: background mode starts and ends in many places
+   — in its own window too, which says so through the app —, so this simply looks, as filesUI does for what's loaded (and
+   with the same switch-off-with-a-reason: needsFiles). */
+function plPickUI() {
+  if (SUBWIN || $('viewPlaylist').hidden) return;
+  const lock = plLocked(), only = PL.lists.length < 2, del = $('plDel'), no = $('plPickNo');
+  needsFiles($('plCur'), lock, lock ? PL_BUSY : '');
+  needsFiles($('plNew'), lock, lock ? PL_BUSY : 'A new, empty playlist');
+  needsFiles(del, lock || only, lock ? PL_BUSY : only ? "Your only playlist can't be deleted: Clear the list empties it" : 'Delete the chosen playlist (the projects in it stay)');
+  if ((lock || only) && del.classList.contains('armed')) plDelDisarm();
+  if (no.hidden !== !lock) no.hidden = !lock; // (only on a change: the explanations' watch on hidden sees every write)
+}
+if (!SUBWIN) setInterval(plPickUI, 300);
+/* Another playlist chosen (id): the one left keeps its songs as they are, and the list, Add and the rest are this one's now
+   (and the pets' Characters… list follows, as it follows every change of the list). */
+function plSwitch(id) {
+  const to = PL.lists.find(l => l.id === id);
+  if (!to || id === PL.cur) { plPickPaint(); return; }
+  if (plLocked()) { say(PL_BUSY, 3000); plPickPaint(); return; } // (greyed a moment too late: back to the one that plays)
+  plDelDisarm();
+  savePL();
+  PL.cur = id;
+  PL.ids = to.ids.slice();
+  savePL();
+  renderPlaylist();
+}
+$('plCur').onchange = e => plSwitch(e.target.value);
+/* New playlist: an empty one, chosen at once, with its name box open — type a name, or keep "Playlist 2". */
+$('plNew').onclick = () => {
+  if (plLocked()) { say(PL_BUSY, 3000); plPickUI(); return; }
+  const l = { id: plMakeId(), name: plNewName(PL.lists), ids: [] };
+  PL.lists.push(l);
+  plSwitch(l.id);
+  plRename();
+};
+/* Rename: a name box where the picker was (as a project's name is renamed). Enter, or a click somewhere else, keeps the
+   new name; Esc keeps the old one; an empty box changes nothing. */
+function plRename() {
+  const row = $('plPick'), sel = $('plCur'), c = plChosen();
+  if (!c || row.classList.contains('renaming')) return;
+  plDelDisarm();
+  row.classList.add('renaming');
+  const inp = document.createElement('input');
+  inp.type = 'text';
+  inp.id = 'plName';
+  inp.maxLength = 80;
+  inp.autocomplete = 'off';
+  inp.value = c.name;
+  inp.setAttribute('aria-label', 'Playlist name');
+  row.insertBefore(inp, sel);
+  inp.focus();
+  inp.select();
+  let done = false;
+  const end = (ok, back) => {
+    if (done) return;
+    done = true;
+    const v = inp.value.trim().slice(0, 80);
+    if (ok && v && v !== c.name) { c.name = v; savePL(); }
+    inp.remove();
+    row.classList.remove('renaming');
+    plPickPaint();
+    if (back) sel.focus(); // (the keyboard goes on from the picker)
+  };
+  inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); end(true, true); } else if (e.key === 'Escape') { e.preventDefault(); end(false, true); } };
+  inp.onblur = () => end(true, false);
+}
+$('plRename').onclick = () => plRename();
+/* Delete playlist: the first click arms it, as Reset everything's does ("Click again to confirm", for 3 seconds); the second
+   deletes the chosen playlist — not its projects — and the one after it is chosen. Never the only one (Clear the list
+   empties that), and not while background mode plays it. */
+let plDelT = null;
+function plDelDisarm() {
+  const b = $('plDel');
+  clearTimeout(plDelT);
+  plDelT = null;
+  b.classList.remove('armed');
+  b.textContent = 'Delete playlist';
+}
+$('plDel').onclick = () => {
+  const b = $('plDel');
+  if (plLocked() || PL.lists.length < 2) { plPickUI(); return; }
+  if (!b.classList.contains('armed')) {
+    b.classList.add('armed');
+    b.textContent = 'Click again to confirm';
+    plDelT = setTimeout(plDelDisarm, 3000);
+    return;
+  }
+  plDelDisarm();
+  const c = plChosen(), r = plDropList(PL.lists, PL.cur, PL.cur), to = r.lists.find(l => l.id === r.cur);
+  if (!c || !to) return;
+  PL.lists = r.lists;
+  PL.cur = to.id;
+  PL.ids = to.ids.slice();
+  savePL();
+  renderPlaylist();
+  say('Deleted the playlist “' + c.name + '”', 2500);
+};
+$('plDel').addEventListener('blur', plDelDisarm);
 $('bgmStart').onclick = () => (COVER.on ? (COVER.kind === 'corner' ? coverBack() : coverStop()) : BGM.on ? bgmStop() : bgmStart());
 $('bgmPrev').onclick = () => (COVER.on ? coverCmd('prev') : bgmNext(-1));
 $('bgmNextBtn').onclick = () => (COVER.on ? coverCmd('next') : bgmNext(1));
@@ -14481,7 +15262,7 @@ setInterval(() => {
   // (only once a song has loaded, so it doesn't jump up and down while songs change)
   if (!BGM.on) document.body.classList.remove('bgm-fill');
   else if (!BGM.busy && !isLoading() && tracks.length) {
-    const vid = bg.classList.contains('on') && !document.body.classList.contains('bgm-visual');
+    const vid = (bg.classList.contains('on') || artShown()) && !document.body.classList.contains('bgm-visual'); // (1.0.25: the song's cover, in the video's place, counts as one)
     document.body.classList.toggle('bgm-fill', !OVERLAY && !mobileMode() && !vid && !rollEl.classList.contains('on'));
   }
   if (!BGM.on || BGM.busy || launching || isLoading() || !tracks.length) return;
@@ -18667,6 +19448,7 @@ async function importProjectsNow(list, openOne) {
       const remap = k => (k && pack.files.get(k) ? pack.files.get(k).key : k);
       p.tracks = src.tracks.map(t => { const w = t.plugTrack && t.plugTrack.from; return { ...t, key: remap(t.key), ...(w && Array.isArray(w.keys) ? { plugTrack: { ...t.plugTrack, from: { ...w, keys: w.keys.map(remap) } } } : {}) }; }); // (1.0.21: … and the score file(s) a plugin track was opened from)
       p.video = remap(src.video);
+      if (src.cover) p.cover = remap(src.cover); // (1.0.25)
       p.score = remap(src.score);
       if (Array.isArray(src.scores)) p.scores = src.scores.map(remap);
       const recs = projKeys(src).map(k => pack.files.get(k)).filter(Boolean);
@@ -18687,6 +19469,7 @@ $('projImport').onclick = () => $('projImportFile').click();
 $('projImportFile').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) importProjects(fs); };
 $('projExportAll').onclick = () => exportProjects(null);
 $('projExportNow').onclick = () => exportCurrent(); // (off while there's nothing loaded, or it's still loading: filesUI)
+$('mixSave').onclick = () => saveMix(); // (1.0.25: Save the mix…, as on the All tracks card — off as mixUI says)
 if (IS_IOS) $('projImportFile').removeAttribute('accept'); // (iOS greys out types it doesn't know)
 
 /* ---- Edit a saved project without opening it (no audio is read): its tracks' colours, volumes,
@@ -18879,6 +19662,7 @@ function describeProject(p) {
   const bits = [];
   if (p.tracks.length) bits.push(p.tracks.length + ' audio');
   if (p.video) bits.push('video');
+  if (p.cover) bits.push('cover'); // (1.0.25: a picture of your own)
   if (p.scores && p.scores.length) bits.push(p.scores.length + ' UST');
   else if (p.score) bits.push(scoreLabel(p.scoreName));
   if (p.lyrics && (p.score || (p.scores && p.scores.length))) bits.push('lyrics');
@@ -18903,11 +19687,12 @@ function projectOfNow(head) {
   const keep = f => { const k = fileKey(f); files.set(k, { key: k, name: f.name, file: f }); return k; };
   const p = {
     ...head,
-    tracks: tracks.map(a => ({ key: keep(a._file), name: a._name, vol: a._vol, loop: a.loop, muted: !!a._muted,
+    tracks: tracks.map(a => ({ key: keep(a._file), name: a._name, vol: a._vol, loop: a.loop, muted: !!a._muted, ...(a._solo ? { solo: true } : {}), ...(a._pan ? { pan: a._pan } : {}), // (1.0.25: S, Pan)
                                show: a._show, color: a._color, custom: !!a._custom, ...(a._spd !== 1 ? { spd: a._spd } : {}), ...(a._shift ? { shift: a._shift } : {}),
                                ...(a._plugs ? { plugins: a._plugs } : {}), ...(a._ptrack ? { plugTrack: a._ptrack } : {}) })), // (its plugins: pluginui.js's flush brings them up to date first. plugTrack: a plugin track's mark)
     video: bgFile ? keep(bgFile) : null,
     videoName: bgFile ? bgFile.name : null,
+    ...(ART.own ? { cover: keep(ART.own), coverName: ART.own.name } : {}), // (1.0.25: the song's cover picture of your own — the audio files' own is in them)
     score: svp && svp.srcFile ? keep(svp.srcFile) : null,
     scores: svp && svp.srcFiles ? svp.srcFiles.map(keep) : null, // .ust: every part's file
     scoreName: svp ? svp.fileName : null,
@@ -18982,6 +19767,7 @@ async function loadProject(id, pre) { // pre: { p, recs } already read (backgrou
       props.push(t);
     }
     if (p.video && !PET) { const f = fileOf(p.video); if (f) loadVideo(f); else missing++; } // (the pets' strip shows no video)
+    if (p.cover) { const f = fileOf(p.cover); if (f) artOwn(f, true); else missing++; } // (1.0.25: the song's cover picture of your own)
     if (p.scores && p.scores.length) { // .ust parts
       const fs = p.scores.map(fileOf).filter(Boolean);
       missing += p.scores.length - fs.length;
@@ -19066,7 +19852,7 @@ async function renderProjects() {
     li.querySelector('.proj-date').textContent = new Date(p.updated).toLocaleDateString([], { month: 'short', day: 'numeric' });
     const what = li.querySelector('.proj-what');
     what.textContent = describeProject(p);
-    what.title = [...p.tracks.map(t => t.name), p.videoName, ...(p.scoreNames || [p.scoreName]), p.lyrics && p.lyrics.name].filter(Boolean).join('\n');
+    what.title = [...p.tracks.map(t => t.name), p.videoName, p.coverName, ...(p.scoreNames || [p.scoreName]), p.lyrics && p.lyrics.name].filter(Boolean).join('\n');
     li.querySelector('[data-a=load]').onclick = () => loadProject(p.id);
     li.querySelector('[data-a=edit]').onclick = () => editProject(p.id);
     li.querySelector('[data-a=export]').onclick = () => exportProjects([p.id]);
@@ -19880,7 +20666,7 @@ else {
   try { setUpNews(); } catch (e) { console.error(e); } // (What's new: nothing is read until it opens)
   setUpOpenWith();
 }
-setUpDiscord(); setUpAirplay();
+setUpDiscord(); setUpIsland(); setUpAirplay(); // (1.0.25, island)
 if (MOBILE_BUILD && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) // (see mobile/sw.js)
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 $('prefHint').textContent = prefsWork() ? 'Your settings are remembered on this device.'

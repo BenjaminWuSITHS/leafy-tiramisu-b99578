@@ -15,6 +15,16 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.0.25
+<!-- date: 2026-12-05T23:19 -->
+- Each track now has M (mute) and S (solo) buttons, as in a DAW. Solo one or more tracks and only those are heard.
+- Each track has a Pan knob beside M and S: drag it up or down, scroll over it, or use the arrow keys to put the track more to the left or the right. Double-click puts it back in the middle. Projects keep it.
+- Save the mix…: one WAV file of what your tracks sound like together, with their volumes, M and S, Pan, places and loops. It's on the All tracks card and in Projects. Effects from plugins aren't in it yet.
+- Background mode keeps several playlists: choose the one it plays from the list over the songs, start a new one, rename it or delete it. Your playlist so far is kept as "Playlist".
+- The song's cover picture (the one inside MP3, M4A and FLAC files, or one of your own in Settings → Video) shows where the video goes when there's no video, in Now Playing, and in the Mac's Dynamic Island.
+- Mac, macOS 27.3 or later: the song that plays shows in the Dynamic Island, drawn by macOS itself (in the menu bar on a Mac without one): its cover at the left, its name, the line under it, and a time bar in the cover's colour with the time played and the time left. Click it to open the player. Settings → Dynamic Island turns it off.
+- Open in… has OpenUtau: your score is saved as an OpenUtau project (.ustx; a .ustx score as it is) and the app waits for OpenUtau. Open the file in OpenUtau, then connect with Tools → DAW Integration…: its singing comes back as tracks, as with Link with OpenUtau. OpenUtau can only send its song to the app, not take one, so the file is the way in.
+
 ## 1.0.24
 <!-- date: 2026-12-02T23:06 -->
 better
