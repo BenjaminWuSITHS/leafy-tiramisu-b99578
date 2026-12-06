@@ -334,6 +334,7 @@ body.free-speed .tspeed{display:flex}
 #list li.playing .i-pause,#list li.muted .i-muted,#allCard.playing .i-pause,#allCard.muted .i-muted{display:block}
 #list li.playing .i-play,#list li.muted .i-vol,#allCard.playing .i-play,#allCard.muted .i-vol{display:none}
 :is(#list li,#allCard).playing .tplay{color:var(--accent);border-color:var(--accent)}
+#list.multi>li .tplay{display:none} /* (1.0.26: two tracks or more — All tracks has the one play / pause button) */
 :is(#list li,#allCard).muted .tmute{color:#e53935}
 :is(#list li,#allCard).muted .trow2 input[type=range]{opacity:.45}
 /* (1.0.25) M and S on each track, as a DAW has them: M mutes it, S solos it (while any track is soloed, only the soloed
@@ -3083,7 +3084,7 @@ const allCard = $('allCard');
 allCard.innerHTML =
   '<div class="trow1"><span class="dot"></span><span class="name">All tracks</span><span class="allN"></span>' +
   '<button class="allMix" data-a="mix" title="Add a track first" disabled>Save the mix…</button></div>' + // (1.0.25)
-  '<div class="trow2"><button class="ibtn tplay" data-a="play" aria-label="Play / pause all" title="Play / pause all">' + ICON_PLAY + ICON_PAUSE + '</button>' +
+  '<div class="trow2"><button class="ibtn tplay" data-a="play" aria-label="Play / pause" title="Play / pause (Space)">' + ICON_PLAY + ICON_PAUSE + '</button>' +
   '<button class="ibtn tmute" data-a="mute" aria-label="Mute / unmute all tracks" title="Mute / unmute all tracks">' + ICON_VOL + ICON_MUTED + '</button>' +
   '<input type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume of all tracks"></div>' +
   '<label class="tloop"><input type="checkbox" data-a="loop"> Loop all</label>';
@@ -3112,6 +3113,7 @@ allLoop.onchange = () => {
 function updateAllCard() {
   soloPaint(); // (1.0.25: M and S's look, also for a track just added while others are soloed — it is left out of the sound by applyGain)
   allCard.hidden = tracks.length < 2;
+  $('list').classList.toggle('multi', tracks.length > 1); // (1.0.26: the tracks' own play buttons only while there is one)
   if (allCard.hidden) return;
   allCard.querySelector('.allN').textContent = tracks.length;
   allCard.classList.toggle('muted', tracks.every(a => a._muted));
@@ -3251,7 +3253,7 @@ function addTrack(file) {
   li.innerHTML =
     '<div class="trow1"><span class="dot"></span><span class="name"></span><span class="warnIco" hidden>⚠</span>' +
     '<button class="x" data-a="remove" aria-label="Remove track" title="Remove track">' + ICON_X + '</button></div>' +
-    '<div class="trow2"><button class="ibtn tplay" data-a="play" aria-label="Play / pause this track" title="Play / pause this track">' + ICON_PLAY + ICON_PAUSE + '</button>' +
+    '<div class="trow2"><button class="ibtn tplay" data-a="play" aria-label="Play / pause" title="Play / pause (Space)">' + ICON_PLAY + ICON_PAUSE + '</button>' +
     '<button class="tms" data-a="mute" aria-label="Mute this track" title="Mute (M)" aria-pressed="false">M</button>' + // (1.0.25: M and S, as a DAW has them)
     '<button class="tms" data-a="solo" aria-label="Solo this track" title="Solo (S): only the soloed tracks are heard" aria-pressed="false">S</button>' +
     '<div class="tpan" role="slider" tabindex="0" aria-label="Pan" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Centre"></div>' + // (1.0.25: Pan)
@@ -3259,41 +3261,13 @@ function addTrack(file) {
     '<div class="tspeed"><span>Speed</span><input type="range" class="tspd" min="0.25" max="3" step="0.05" value="1" aria-label="Speed of this track" title="Double-click: back to 1×"><span class="tspdv">1.00×</span></div>' +
     '<label class="tloop"><input type="checkbox" data-a="loop"> Loop</label>';
   li.querySelector('.name').textContent = file.name;
+  // (1.0.26) The track's play button is the song's play / pause, exactly as Space: it pauses the song where it is. It is
+  // there only while this is the one track (#list.multi hides it: updateAllCard) — with more, All tracks has the button.
+  // (It used to switch this one track on and off while the others went on, which with one track kept the song running
+  // without its sound: M does that.)
   li.querySelector('[data-a=play]').onclick = () => {
-    if (isLoading() && !(audio._eng ? wantPlay : !audio.paused)) { loadBlocked(); return; } // pausing is always fine
-    if (!wantPlay && allBeforeStart()) return;
-    if (audio._eng) { // precise engine: one shared clock, so a track's own button switches it on / off
-      if (!wantPlay) { audio._on = true; applyGain(audio); startAll(null, true); }
-      else { audio._on = !audio._on; applyGain(audio); }
-      refreshTrackStates();
-      return;
-    }
-    if (audio.paused) {
-      if (ND.el && !wantPlay) { startAll(null, true); return; } // (No-delay AirPlay: the ready mix is the sound — the whole song plays, as with the precise engine; see ndNow)
-      if (trackFloor(audio) >= audio.duration) { say(audio._name + " is all before the song's start"); return; } // (nothing of it is ever heard: played, it would only go round to what's cut)
-      if (audio._held) { say(audio._name + (trackIn(audio) > songTime() ? ' comes in at ' + timeWords(trackIn(audio)) : ' has finished')); return; } // (its own shift: it isn't its turn yet. In a gap, one that's done)
-      if (stdPos != null && stdPos < trackIn(audio) - 0.05) { say(audio._name + ' comes in at ' + timeWords(trackIn(audio))); return; } // (stopped before its turn: the song's clock has nothing to go by if it plays now)
-      if (audio.ended) audio.currentTime = trackFloor(audio); // (played again: from the start of what's heard)
-      Object.assign(stdClk, { at: songTime(), t0: performance.now() }); // (looping tracks paused by hand: the clock they turn back on goes from here, not from when it last ran)
-      if (stdPos != null && stdPos >= trackIn(audio)) stdPos = null; // (on its own, while others still wait to come in: this one is the clock now)
-      OUT.owe = null; // (played by hand: the song no longer starts by itself when a sound device comes back, see outNone)
-      stopCancel(); // (1.0.23: a move after a stop still on its way is off)
-      if (!wantPlay) STOPS.from = songTime(); // (the song starts here: When playback stops)
-      wantPlay = true;
-      unmuteMaster();
-      playEl(audio);
-    } else {
-      lastUserPause = performance.now();
-      const at = tracks.some(x => x._held) || stdClk.on ? songTime() : null; // (tracks still to come in, or only looping ones, can't say where the song is, once it's paused)
-      audio.pause();
-      if (tracks.every(x => x.paused)) {
-        const was = wantPlay;
-        wantPlay = false;
-        stdClk.on = false;
-        if (at != null) { stdPos = at; tracks.forEach(x => { x._held = false; }); }
-        if (was) stopBack('pause'); // (1.0.23: the last one playing paused with its own button: the song has stopped — When playback stops)
-      }
-    }
+    if (isLoading() && !playOn()) { loadBlocked(); return; } // pausing is always fine
+    togglePlay();
   };
   li.querySelector('[data-a=mute]').onclick = () => {
     audio._muted = !audio._muted;
@@ -9181,10 +9155,11 @@ function parseUST(text) {
 /* Read .ust files into one score: a part per file. Files that can't be read are skipped (bad). */
 async function scoreFromUST(files, bad) {
   const notes = [], names = [], singers = [], used = [];
-  let grid = null; // (the beat for the pets' dances: the first part's tempo map — the parts of one song share it; UST keeps no time signature: 4/4)
+  let grid = null, empty = 0; // (the beat for the pets' dances: the first part's tempo map — the parts of one song share it; UST keeps no time signature: 4/4)
   for (const f of files) {
     let ns;
-    try { ns = parseUST(decodeText(await f.arrayBuffer())); } catch (e) { bad.push(f.name); continue; }
+    let buf = null;
+    try { buf = await f.arrayBuffer(); ns = parseUST(decodeText(buf)); } catch (e) { bad.push(f.name); if (buf && !buf.byteLength) empty++; continue; } // (1.0.26: empty — nothing in it came in)
     const t = names.length;
     names.push(f.name.replace(/\.ust$/i, ''));
     // VoiceDir: "%VOICE%folder", "%DATA%…\folder" or a full path (utauFolder finds the singer in it)
@@ -9193,6 +9168,7 @@ async function scoreFromUST(files, bad) {
     if (!grid) grid = { tempo: ns.tempo, meter: [] };
     for (const n of ns) notes.push({ ...n, t });
   }
+  if (!notes.length && empty) throw scoreErr(empty === files.length ? (files.length > 1 ? 'they came in empty' : 'it came in empty') : empty + ' of them came in empty, the others have no notes'); // (1.0.26: not "no notes" when the file had nothing in it at all)
   if (!notes.length) throw new Error('no notes');
   const sc = finishScore(notes, names, singers, grid);
   sc.ustFiles = used;
@@ -12129,6 +12105,23 @@ function kindOf(f) {
   if (f.type.startsWith('audio/') || AUDIO_RE.test(f.name)) return 'audio';
   return null;
 }
+/* (1.0.26) A score or lyrics file that came in empty, or that can't be read — .ust files dragged in from File Explorer
+   did ("it has no notes"), the same files chosen with + didn't — is read once more from its place on disk by the
+   desktop app (mapApp.readDropped: the preload learns the file's path from the file itself, which it can only for a file
+   you dropped or chose; main reads only a score's or a text's kind of file). Audio, video and pictures are left as
+   they came (big, and read by other means). In a browser, or where that read fails too: the file as it came. */
+async function solidFile(f) {
+  const app = window.mapApp;
+  if (!app || !app.readDropped || !(SCORE_RE.test(f.name) || /\.txt$/i.test(f.name))) return f;
+  let ok = false;
+  try { ok = f.size > 0 && (await f.slice(0, 1).arrayBuffer()).byteLength === 1; } catch (e) {}
+  if (ok) return f;
+  try {
+    const b = await app.readDropped(f);
+    if (b && b.byteLength) return new File([b], f.name, { type: f.type, lastModified: f.lastModified || Date.now() });
+  } catch (e) {}
+  return f;
+}
 async function handleFiles(files) {
   files = [...files];
   const packs = files.filter(isProjectFile); // (.mapproj: projects to add, not media)
@@ -12145,16 +12138,21 @@ async function handleFiles(files) {
     else if (!k && (f.type.startsWith('image/') || IMAGE_RE.test(f.name))) pic = f; // (1.0.25: the song's cover, your own — the last one wins)
     else skipped.push(f.name);
   }
+  holdGq(4000); // loading causes hiccups: don't count them against the graphics quality
+  audio.forEach(addTrack);
+  if (video) loadVideo(video);
+  if (pic) artOwn(pic, true); // (1.0.25: said with the rest, below)
+  // (1.0.26) the score and lyrics files, read once more from disk if they came in empty or unreadable (solidFile) — after
+  // the tracks are in: handleFiles adds those before it waits for anything
+  for (let i = 0; i < ust.length; i++) ust[i] = await solidFile(ust[i]);
+  for (let i = 0; i < txts.length; i++) txts[i] = await solidFile(txts[i]);
+  if (score) score = await solidFile(score);
   if (ust.length) {
     if (score) skipped.push(score.name); // .ust files and another score together: the .ust files win
     // a UST score already loaded: the new files join it (same file name = that part replaced, in its place)
     const had = svp && svp.srcFiles ? svp.srcFiles : [];
     score = had.map(x => ust.find(u => u.name === x.name) || x).concat(ust.filter(u => !had.some(x => x.name === u.name)));
   }
-  holdGq(4000); // loading causes hiccups: don't count them against the graphics quality
-  audio.forEach(addTrack);
-  if (video) loadVideo(video);
-  if (pic) artOwn(pic, true); // (1.0.25: said with the rest, below)
   const wasTxt = ust.length && svp && svp.txt ? svp.txt : null; // (more .ust parts for the score that's loaded: its lyrics file stays on it)
   const scoreOk = score ? await loadScore(score) : false;
   const bits = [];

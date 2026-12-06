@@ -15,6 +15,12 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.0.26
+<!-- date: 2026-12-06T00:05 -->
+- With one track, its play button now pauses the song, just like Space. Before, it only silenced the track while the song went on, which the M button already does.
+- With two tracks or more, the tracks no longer have their own play buttons: the one on All tracks plays and pauses the song.
+- Several .ust files dragged in from File Explorer could all say "it has no notes", although the same files added with + were fine. Dragged-in score and lyrics files are now read again from disk when they arrive empty.
+
 ## 1.0.25
 <!-- date: 2026-12-05T23:19 -->
 - Each track now has M (mute) and S (solo) buttons, as in a DAW. Solo one or more tracks and only those are heard.
