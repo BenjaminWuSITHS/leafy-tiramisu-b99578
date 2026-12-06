@@ -2081,12 +2081,6 @@ body.m-landscape.bgm #airHelp{top:auto}
       </div>
     </div>
 
-    <div class="sgroup" id="islBox" hidden>
-      <h2>Dynamic Island</h2>
-      <label class="op">Show what's playing in the Dynamic Island <input type="checkbox" class="isl-on" autocomplete="off"></label>
-      <p class="hint" id="islHint">While something plays, the song, the line under it and a time bar show in the Dynamic Island, drawn by macOS (on a Mac without one, in the menu bar). Click it to open the player. macOS 27.3 or later.</p>
-    </div>
-
     <div class="sgroup" id="dcBox" hidden>
       <h2>Discord</h2>
       <label class="op">Show what's playing on Discord <input type="checkbox" class="dc-on" autocomplete="off"></label>
@@ -3445,7 +3439,7 @@ const am = $('amb'), ac = am.getContext('2d');
 const ambBox = $('ambient');
 let hasVideo = false;
 // (1.0.25) The song's cover picture, shown where the video goes while there's none: see artShow
-const ART = { own: null, emb: null, embName: '', cur: null, url: '', ok: false, island: '', media: null, cache: new WeakMap(), bad: new WeakSet(), gen: 0, timer: 0, input: null };
+const ART = { own: null, emb: null, embName: '', cur: null, url: '', ok: false, media: null, cache: new WeakMap(), bad: new WeakSet(), gen: 0, timer: 0, input: null };
 const artEl = $('art'), artImg = $('artImg'), artGlow = $('artGlow');
 const artShown = () => artEl.classList.contains('on');
 if (!c.roundRect) c.roundRect = function (x, y, w, h) { this.rect(x, y, w, h); };
@@ -5743,9 +5737,9 @@ bgClear.onclick = () => {
    where the video goes: the picture of your own you chose (Cover picture → Choose…, or a picture dropped on the player;
    saved with the project as its `cover`), else the one saved inside the tracks' audio files — of the first track in the
    list that has one. A video always takes its place; Visuals only (background mode) shows none, as it shows no video.
-   It's also the song's picture in Now Playing (updateMediaSession) and, made tiny, in the Dynamic Island (presenceNow's
-   art). ART (with hasVideo): own — your picture (a File); emb — the audio files' (a Blob) and embName — whose; cur — the
-   one in use, url — its address for #artImg, ok — it was read as a picture; island, media — it made small (artThumbs);
+   It's also the song's picture in Now Playing (updateMediaSession — on a Mac, in Apple's own Now Playing island too).
+   ART (with hasVideo): own — your picture (a File); emb — the audio files' (a Blob) and embName — whose; cur — the
+   one in use, url — its address for #artImg, ok — it was read as a picture; media — it made small (artThumbs);
    cache — each audio file's picture, looked for once; bad — pictures that couldn't be shown.
    ===================================================================== */
 /* @pure:art begin */
@@ -5979,7 +5973,6 @@ function artShow() {
   if (b === ART.cur) { artVis(); return; }
   ART.cur = b;
   ART.ok = false;
-  ART.island = '';
   ART.media = null;
   const old = ART.url;
   ART.url = b ? URL.createObjectURL(b) : '';
@@ -6037,10 +6030,8 @@ function artGlowPaint() {
 }
 $('vidBars').addEventListener('change', artGlowPaint);
 $('ambStrength').addEventListener('input', artGlowPaint);
-/* The cover made small, once a picture: for the Dynamic Island, ART.island — square (cut from its middle), a JPEG as
-   base64 without the "data:…," in front, as big as fits in 2000 characters (96 px, else 80, 64, 48, 32, each at a lower
-   quality before a smaller size): a Live Activity's whole data must stay under 4 KB. For Now Playing, ART.media — the
-   whole picture, at most 512 px: the desktop takes no file: picture there (see mediaArt), a data: one it does. */
+/* The cover made small, once a picture: for Now Playing, ART.media — the whole picture, at most 512 px: the desktop takes
+   no file: picture there (see mediaArt), a data: one it does. */
 function artThumbs() {
   const w = artImg.naturalWidth, h = artImg.naturalHeight;
   if (!w || !h) return;
@@ -6048,21 +6039,12 @@ function artThumbs() {
   const paint = (cw, ch, sx, sy, sw, sh) => {
     cv2.width = cw;
     cv2.height = ch;
-    g.fillStyle = '#000'; // (a see-through picture: on black, as the island is)
+    g.fillStyle = '#000'; // (a see-through picture: on black)
     g.fillRect(0, 0, cw, ch);
     g.imageSmoothingQuality = 'high';
     g.drawImage(artImg, sx, sy, sw, sh, 0, 0, cw, ch);
   };
-  ART.island = '';
   try {
-    const sq = Math.min(w, h);
-    sizes: for (const n of [96, 80, 64, 48, 32]) {
-      paint(n, n, (w - sq) / 2, (h - sq) / 2, sq, sq);
-      for (const q of [0.8, 0.7, 0.6, 0.5, 0.4, 0.3]) {
-        const s = cv2.toDataURL('image/jpeg', q).replace(/^data:[^,]*,/, '');
-        if (s.length <= 2000) { ART.island = s; break sizes; }
-      }
-    }
     const k = Math.min(1, 512 / Math.max(w, h)), mw = Math.max(1, Math.round(w * k)), mh = Math.max(1, Math.round(h * k));
     paint(mw, mh, 0, 0, w, h);
     ART.media = { src: cv2.toDataURL('image/jpeg', 0.85), sizes: mw + 'x' + mh, type: 'image/jpeg' };
@@ -7552,15 +7534,69 @@ function mediaStateTick() {
   if ('st' in p) try { ms.playbackState = p.st; } catch (e) {}
   if ('pos' in p && typeof ms.setPositionState === 'function') try { if (p.pos) ms.setPositionState(p.pos); else ms.setPositionState(); } catch (e) {}
   Object.assign(MS_TOLD, p.told);
+  npKeep(MS_TOLD.st === 'playing');
+  msSkips(BGM.on);
+}
+/* (mac, island) Apple's own Now Playing — Control Center, the notch's Dynamic Island with its buttons — takes a page's song
+   only while one of its <audio> / <video> elements plays: Chromium tells macOS then, not for the sound of an AudioContext.
+   This page's sound is an AudioContext's (the precise engine's has no element at all, the standard one's elements go into
+   the mix), so macOS said "nothing is playing". The keeper: an <audio> of its own, 10 s of silence going round, playing
+   while the song plays and paused with it — nothing is heard, and none of it goes into the mix, to AirPlay or anywhere
+   else. (Shorter than 5 s, Chromium wouldn't count it.) The system's buttons come to the handlers below, not to it. */
+const NP_KEEP = { el: null };
+function silentWav(sec) {
+  const hz = 8000, n = hz * sec, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+  const w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, hz, true); v.setUint32(28, hz * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true); // (the samples: all 0)
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+function npKeep(on) {
+  if (!IS_MAC) return;
+  if (on && !NP_KEEP.el) {
+    try {
+      const el = document.createElement('audio');
+      el.setAttribute('x-webkit-wirelessvideoplaybackdisabled', ''); // (never offered to AirPlay)
+      el.loop = true; el.preload = 'auto'; el.src = silentWav(10);
+      NP_KEEP.el = el;
+    } catch (e) { return; }
+  }
+  const el = NP_KEEP.el;
+  if (!el) return;
+  if (on && el.paused) { try { const p = el.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+  else if (!on && !el.paused) { try { el.pause(); } catch (e) {} }
+}
+/* The system's skip buttons: background mode's playlist plays — the song before / after; else 10 s back / forward (as
+   Safari's for web audio). macOS shows the song buttons whenever there is a handler for them, so they are taken away
+   while no playlist plays. */
+let msSkipsList = null;
+function msSkips(list) {
+  if (list === msSkipsList || !('mediaSession' in navigator)) return;
+  msSkipsList = list;
+  const set = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) {} };
+  set('nexttrack', list ? () => { if (BGM.on && once('next', 'ms')) bgmNext(1); } : null);
+  set('previoustrack', list ? () => { if (BGM.on && once('prev', 'ms')) bgmNext(-1); } : null);
 }
 if ('mediaSession' in navigator) {
   const set = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) {} };
   set('play', () => { if (once('pp', 'ms') && !playOn()) togglePlay(); });
   set('pause', () => { if (once('pp', 'ms') && playOn()) togglePlay(); });
   set('seekto', d => { const T = total(); if (T && d && d.seekTime != null) seekTo(clamp01(d.seekTime / T)); });
-  set('nexttrack', () => { if (BGM.on && once('next', 'ms')) bgmNext(1); });
-  set('previoustrack', () => { if (BGM.on && once('prev', 'ms')) bgmNext(-1); });
+  set('seekbackward', d => skip(-((d && d.seekOffset) || 10)));
+  set('seekforward', d => skip((d && d.seekOffset) || 10));
+  // (nexttrack / previoustrack: only while the playlist plays — msSkips, from mediaStateTick's first round on)
   setInterval(mediaStateTick, 250); // (1.0.24, mac: playing / paused and the progress, see mediaStateTick)
+}
+// (mac) Apple's Now Playing island's 10 s back / forward and the song before / after: the app's module has them
+// (mac-island.js — Chromium would show only next / previous, greyed out without a playlist), and a press comes here
+if (window.mapApp && typeof window.mapApp.onIslandCmd === 'function') {
+  window.mapApp.onIslandCmd(n => {
+    if (!tracks.length || COVER.on) return;
+    if (n === 'back') skip(-10);
+    else if (n === 'fwd') skip(10);
+    else if ((n === 'prev' || n === 'next') && BGM.on && once(n, 'ms')) bgmNext(n === 'next' ? 1 : -1); // (as the media session's)
+  });
 }
 
 // How each control got focus: from a click / tap (pointer) or from the keyboard (see the shortcuts)
@@ -12236,9 +12272,9 @@ function presenceNow() {
     sub = tracks.length + (tracks.length === 1 ? ' track' : ' tracks');
   }
   if (song && hasVideo && !BGM.on) sub += ' · with video';
-  // (1.0.25: art — the song's cover, tiny, as artThumbs makes it once: the Dynamic Island shows it at its left, mac-island.js.
-  // Discord takes none of it)
-  return { song, sub, playing: !!song && playOn() && tracks.length > 0, t: Math.max(0, songTime()), T: total(), rate, art: song ? ART.island : '' };
+  // (list: background mode's playlist plays — Apple's Now Playing island then has the song before / after, else the app
+  // gives it 10 s back / forward, mac-island.js)
+  return { song, sub, playing: !!song && playOn() && tracks.length > 0, t: Math.max(0, songTime()), T: total(), rate, list: !!song && BGM.on };
 }
 /* ---- AirPlay (desktop app; see airplay.js). The AirPlay button picks a device; while the sound plays
    there, this window's whole mix goes to it (a small audio worklet copies what the mix makes), this
@@ -13543,23 +13579,6 @@ function setUpAirplay() {
   ipIn.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') addIp(); });
   mapApp.airGet().then(s => { if (s) { AIR.st = s; AIR.devices = s.devices || []; airUI(); } }).catch(() => {});
 }
-/* (1.0.25, island) Settings → Dynamic Island: a Mac on macOS 27.3 or later, whose app has the island (main.js,
-   mac-island.js). The switch is kept by main (it's on unless switched off). Live Activities switched off for the app in
-   System Settings: the switch can't help, and the line says where. */
-function setUpIsland() {
-  const app = window.mapApp;
-  if (!IS_MAC || SUBWIN || !app || !app.islandGet) return;
-  const box = $('islBox'), on = box.querySelector('.isl-on'), hint = $('islHint'), base = hint.textContent;
-  const show = i => {
-    if (!i) return;
-    box.hidden = !(i.can || i.why === 'not-allowed');
-    on.checked = !!i.enabled && !!i.can;
-    on.disabled = !i.can;
-    hint.textContent = i.why === 'not-allowed' ? 'macOS has Live Activities switched off for Multi Audio Player. Switch them on for it in System Settings.' : base;
-  };
-  app.islandGet().then(show).catch(() => {});
-  on.onchange = () => { app.islandSet({ enabled: on.checked }).then(show).catch(() => {}); };
-}
 function setUpDiscord() {
   const app = window.mapApp;
   if (!app || !app.discordNow) return; // (a browser, or an older desktop app)
@@ -13568,7 +13587,7 @@ function setUpDiscord() {
     if (COVER.on) { lastKey = ''; return; } // (background mode's own window says it meanwhile)
     const p = presenceNow();
     const start = p.playing ? Date.now() - p.t * 1000 / (p.rate || 1) : 0;
-    const key = [p.song, p.sub, p.playing, p.rate, Math.round(p.T), p.art].join('|'); // (1.0.25: … and the cover, read a moment after the tracks come)
+    const key = [p.song, p.sub, p.playing, p.rate, Math.round(p.T), p.list].join('|'); // (island-apple: … and whether the playlist plays)
     if (force !== true && key === lastKey && Math.abs(start - lastStart) < 2000) return; // (a jump moves the time bar)
     lastKey = key;
     lastStart = start;
@@ -20664,7 +20683,7 @@ else {
   try { setUpNews(); } catch (e) { console.error(e); } // (What's new: nothing is read until it opens)
   setUpOpenWith();
 }
-setUpDiscord(); setUpIsland(); setUpAirplay(); // (1.0.25, island)
+setUpDiscord(); setUpAirplay();
 if (MOBILE_BUILD && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) // (see mobile/sw.js)
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 $('prefHint').textContent = prefsWork() ? 'Your settings are remembered on this device.'

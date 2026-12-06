@@ -15,6 +15,11 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.0.27
+<!-- date: 2026-12-06T01:28 -->
+- Mac: the Dynamic Island now shows the player the way it shows Apple Music or music in Safari, in macOS's own Now Playing look: the song's cover and name, a waveform that moves with the sound, the time bar, and play / pause. The buttons beside play / pause jump 10 seconds back or forward, or go to the song before or after while background mode's playlist plays. Control Center shows it too.
+- The Dynamic Island switch in Settings is gone: macOS shows Now Playing for any app that plays.
+
 ## 1.0.26
 <!-- date: 2026-12-06T00:05 -->
 - With one track, its play button now pauses the song, just like Space. Before, it only silenced the track while the song went on, which the M button already does.
