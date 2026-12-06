@@ -15,6 +15,22 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.0.28
+<!-- date: 2026-12-06T17:06 -->
+- Save the video…: the piano roll, lyrics and song as a video (16:9, 9:16, 1:1 or 4:3, up to 4K at 60 fps, a start and end, green screen, or see-through as a .mov for video editors), one project or several in a row. In Projects and on the All tracks card.
+- A new piano roll, like UtaViewer's: piano keys, rows and grid, notes with their words inside, and each part's real pitch curve from the file. Editor and color themes, and settings for the curve, glow, effects and view in Settings → Score → Piano roll look. It replaces Piano roll style.
+- Hide the piano roll: just the notes, over a video or picture. By default it hides by itself while one shows.
+- With just a score loaded, no audio needed: play it, scroll over the roll, use the arrow keys or the progress bar to move through it (silent, unless the guide synth sings it).
+- NEUTRINO projects: add a zip of the project folder.
+- Import tracks… adds parts of another score file to the loaded one.
+- Lyrics: .lrc files, a second line (romaji or your own), Edit the lyrics…, karaoke and text styles.
+- Portraits: a picture of each singer behind the notes.
+- Loop a section: Shift-drag on the progress bar, or press [ and ].
+- UTAU lyrics show only the sung syllable.
+- The app now uses American spelling (color, gray, center).
+- Background mode with shuffle and repeat: "Next:" is always the song that plays next, each new round starts with any song, and ⏮ on a round's first song goes back to the one before.
+- Mac: ⏮ and ⏭ in the Dynamic Island move one song, not two, and its 10-second buttons no longer show grayed out after the app opens.
+
 ## 1.0.27
 <!-- date: 2026-12-06T01:28 -->
 - Mac: the Dynamic Island now shows the player the way it shows Apple Music or music in Safari, in macOS's own Now Playing look: the song's cover and name, a waveform that moves with the sound, the time bar, and play / pause. The buttons beside play / pause jump 10 seconds back or forward, or go to the song before or after while background mode's playlist plays. Control Center shows it too.
@@ -33,7 +49,7 @@ If a version has no part here, the build lists the first line of each commit sin
 - Save the mix…: one WAV file of what your tracks sound like together, with their volumes, M and S, Pan, places and loops. It's on the All tracks card and in Projects. Effects from plugins aren't in it yet.
 - Background mode keeps several playlists: choose the one it plays from the list over the songs, start a new one, rename it or delete it. Your playlist so far is kept as "Playlist".
 - The song's cover picture (the one inside MP3, M4A and FLAC files, or one of your own in Settings → Video) shows where the video goes when there's no video, in Now Playing, and in the Mac's Dynamic Island.
-- Mac, macOS 27.3 or later: the song that plays shows in the Dynamic Island, drawn by macOS itself (in the menu bar on a Mac without one): its cover at the left, its name, the line under it, and a time bar in the cover's colour with the time played and the time left. Click it to open the player. Settings → Dynamic Island turns it off.
+- Mac, macOS 27.3 or later: the song that plays shows in the Dynamic Island, drawn by macOS itself (in the menu bar on a Mac without one): its cover at the left, its name, the line under it, and a time bar in the cover's color with the time played and the time left. Click it to open the player. Settings → Dynamic Island turns it off.
 - Open in… has OpenUtau: your score is saved as an OpenUtau project (.ustx; a .ustx score as it is) and the app waits for OpenUtau. Open the file in OpenUtau, then connect with Tools → DAW Integration…: its singing comes back as tracks, as with Link with OpenUtau. OpenUtau can only send its song to the app, not take one, so the file is the way in.
 
 ## 1.0.24
@@ -91,7 +107,7 @@ new plugins update lol: make cool stuff
 
 ## 1.0.16
 <!-- date: 2026-11-17T00:45 -->
-- Idle mode and background mode no longer run together: while Idle mode is on, Start background mode is greyed and says why, and while background mode plays, Idle mode can't be switched on.
+- Idle mode and background mode no longer run together: while Idle mode is on, Start background mode is grayed and says why, and while background mode plays, Idle mode can't be switched on.
 - A song you ask an idle pet for shows its name and a stop button only on the little controls, and the player says "A pet is singing".
 - The words on the piano roll's notes never sit on a dark box, in background mode too.
 - Pet editor, Cut: every piece of an arm and a leg has its own chip (Upper arm, Forearm and hand, Thigh, Shin and foot), so you decide exactly where a limb is cut. It still bends at its point.
@@ -126,7 +142,7 @@ new plugins update lol: make cool stuff
 - A pet's speech bubble goes with it when it hops, lands or jumps.
 - Variety (Desktop pet settings): no fall, landing, hop or wave is quite like the last. 0% is as before.
 - Pet editor, Face: double-click an eye's box or the mouth's to paint that face picture there. A painted shut or smiling eye covers the open eye fully and changes nothing outside its box.
-- The scared (>_<) face can be your own: paint Scared eyes and a Scared mouth, or set the lines' colour and thickness.
+- The scared (>_<) face can be your own: paint Scared eyes and a Scared mouth, or set the lines' color and thickness.
 - Pet editor: the brush's ring is exact now. Everything inside it is painted or rubbed out fully, at any size or speed, also on an arm or leg you straightened.
 - Pet editor, Layers: Clothes in front of your paint has a switch for each arm. Off, nothing is drawn over your paint.
 - Pet editor: an arm or leg your picture hides can be opened in Layers and painted.
@@ -140,15 +156,15 @@ new plugins update lol: make cool stuff
   <!-- picture: changelog/1.0.12/carried.gif | 1.0.11 on the left, 1.0.12 on the right -->
 - Desktop pets: a singer whose words have "view" in them sings again (it stood silent).
 - Pet editor: Hidden parts is gone. Layers shows your picture part by part: click a part to paint it alone, its own pixels too; what other parts hide of it, its Missing area, is striped. Nothing is filled in for you any more, and a bent arm or leg can be straightened.
-- Pet editor: a new picture asks: Cut it out for me, or I'll do it myself. Cut's brush colours outlines and the picture's edge, follows the mouse and doesn't lag; its Bucket takes an arm's soft edge with it. Carried shows the carry you chose.
+- Pet editor: a new picture asks: Cut it out for me, or I'll do it myself. Cut's brush colors outlines and the picture's edge, follows the mouse and doesn't lag; its Bucket takes an arm's soft edge with it. Carried shows the carry you chose.
 
 ## 1.0.11
 <!-- date: 2026-11-14T11:25 -->
-- Pet editor: the body under an arm in front is filled in from its own colours and lines: no more streaks when the arm moves.
+- Pet editor: the body under an arm in front is filled in from its own colors and lines: no more streaks when the arm moves.
 - Pet editor: an arm can go behind the clothes (Hidden parts, "This arm goes behind the clothes"): the skirt or apron covers it, and the part you can't see is drawn in to paint over (your other arm, mirrored, if it is held alike). Hidden parts now lists what the picture hides, one job at a time.
   <!-- picture: changelog/1.0.11/arms.gif | 1.0.10 on the left, 1.0.11 on the right -->
 - Pet editor: a new 3D tab sets how each piece of the body turns: the head and what is on it, the body, each arm and leg and the piece under it.
-- Desktop pets: a singer on a window comes down a split second after the window closes, is minimised or is covered. One let go over a window drops onto it with a bounce, as onto the taskbar.
+- Desktop pets: a singer on a window comes down a split second after the window closes, is minimized or is covered. One let go over a window drops onto it with a bounce, as onto the taskbar.
 - Pet editor: legs have a knee. In the pose editor, drag a foot to bend its knee. Only your own animations bend a knee.
   <!-- picture: changelog/1.0.11/knee.png | A knee bent in poses of your own -->
 - Background mode: Previous and Next have the player's own icons, not emoji.
@@ -195,7 +211,7 @@ new plugins update lol: make cool stuff
 ## 1.0.6
 <!-- date: 2026-11-11T11:34 -->
 - Video in step by timing: on a computer, after play or a seek the video waits at its place and starts as the sound reaches your speakers, instead of being sped up or slowed down afterwards to catch up.
-- For smoother video, 4K most of all: when the player looks at the video for the controls' colours and for black bars, it now asks to keep that on the graphics card, and the colour tint no longer restyles the whole page. Graphics quality on Auto steps down to Light when a video keeps dropping frames.
+- For smoother video, 4K most of all: when the player looks at the video for the controls' colors and for black bars, it now asks to keep that on the graphics card, and the color tint no longer restyles the whole page. Graphics quality on Auto steps down to Light when a video keeps dropping frames.
 - Bluetooth headphones: how late the sound device plays is allowed for by itself. When the device changes, the song stops for a moment and goes on timed for the new one; with no device left it pauses, and carries on if one is connected in the next 5 minutes.
 - Only with Audio engine set to Standard: a Speaker delay set before is put back to 0 once; Sync can put it back.
 - Desktop pets: a singer standing on a window stays on it while you drag the window, and nobody steps aside while you carry a singer.
