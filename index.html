@@ -2085,10 +2085,10 @@ body.m-landscape.bgm #airHelp{top:auto}
         <p class="hint">The lyrics' look, in the player and in an exported video. Their color is each part's own, or one for all: Customization → All lyrics one color. A font this device doesn't have falls back to one like it; letter spacing needs a recent browser.</p>
         <h3>Piano roll look</h3>
         <p class="hint">One piano roll, in the manner of UtaViewer: piano keys, rows shaded by key, a grid on the song's beat, the notes as bars in their part's color with the word on them, and each part's pitch curve — its bends, slides and vibrato as the project file keeps them — drawn through its notes. Open a section to change it. All of it is in an exported video too.</p>
-        <input autocomplete="off" type="hidden" id="rlApplied" value="default|dark">
+        <input autocomplete="off" type="hidden" id="rlApplied" value="default|dark|2">
         <details class="rsec" open><summary>Theme</summary>
           <label class="op">Theme <select autocomplete="off" id="rlTheme"><option value="default" selected>Default</option><optgroup label="Editor styles"><option value="v4">VOCALOID 4</option><option value="v6">VOCALOID 6</option><option value="sv">Synthesizer V</option><option value="cevio">CeVIO AI</option><option value="voisona">VoiSona</option><option value="openutau">OpenUtau</option></optgroup><optgroup label="Colors"><option value="mono">Mono</option><option value="red">Red</option><option value="orange">Orange</option><option value="yellow">Yellow</option><option value="green">Green</option><option value="teal">Teal</option><option value="cyan">Cyan</option><option value="blue">Blue</option><option value="violet">Violet</option><option value="pink">Pink</option></optgroup></select></label>
-          <label class="op">Match the file's editor <input autocomplete="off" type="checkbox" id="rlMatch" checked></label>
+          <label class="op">Match the file's editor <input autocomplete="off" type="checkbox" id="rlMatchEd"></label>
           <p class="hint">On: a score takes the editor style of the program it is from (a .svp looks like Synthesizer V, a .ustx like OpenUtau, a .vsqx like VOCALOID 4…; MIDI, MusicXML and NEUTRINO take the theme above). Off: always the theme above.</p>
           <label class="op">Light or dark <select autocomplete="off" id="rlShade"><option value="auto" selected>Auto (as the app)</option><option value="dark">Dark</option><option value="light">Light</option></select></label>
           <p class="hint">For Default and the color themes (a black or a white roll). An editor style has its own look.</p>
@@ -2106,7 +2106,10 @@ body.m-landscape.bgm #airHelp{top:auto}
           <div class="dep" data-needs="pitchShow">
             <label class="op">Style <select autocomplete="off" id="rlMode"><option value="reveal" selected>Reveal</option><option value="always">Traced</option><option value="static">Full curve</option><option value="trail">Trail</option></select></label>
             <p class="hint">Reveal: drawn up to the playhead as the song plays. Traced: the whole curve faintly, the part already sung bright. Full curve: all of it. Trail: a short tail behind the playhead.</p>
-            <label class="op">Curve color <select autocomplete="off" id="rlPCol"><option value="theme" selected>Theme</option><option value="tint">Tinted</option><option value="track">Track</option></select></label>
+            <label class="op">Curve color <select autocomplete="off" id="rlPCol"><option value="theme" selected>Theme</option><option value="tint">Tinted</option><option value="track">Track</option><option value="own">Your own</option></select></label>
+            <div class="dep" data-needs="rlPCol=own">
+              <label class="op">Color <input autocomplete="off" type="color" id="rlPColC" value="#ffffff"></label>
+            </div>
             <label class="op"><span>Line width <span class="rv" id="rlPWTxt">1.5 px</span></span><input autocomplete="off" type="range" id="rlPW" min="1" max="10" step="0.5" value="1.5"></label>
             <label class="op"><span>Join gap <span class="rv" id="rlGapTxt">0.35 s</span></span><input autocomplete="off" type="range" id="rlGap" min="0" max="1.5" step="0.05" value="0.35"></label>
             <p class="hint">Notes closer together than this are joined by the line; across a longer rest it stops.</p>
@@ -2119,7 +2122,7 @@ body.m-landscape.bgm #airHelp{top:auto}
           <label class="op">Flash on start <input autocomplete="off" type="checkbox" id="rlFlash" checked></label>
           <label class="op">Fill progress <input autocomplete="off" type="checkbox" id="rlFill" checked></label>
           <p class="hint">A note fills up as it is sung.</p>
-          <label class="op"><span>Glow <span class="rv" id="rlGlowTxt">14 px</span></span><input autocomplete="off" type="range" id="rlGlow" min="0" max="40" step="1" value="14"></label>
+          <label class="op"><span>Glow <span class="rv" id="rlGlowTxt">0 px</span></span><input autocomplete="off" type="range" id="rlGlow" min="0" max="40" step="1" value="0"></label>
           <label class="op">Glow color <select autocomplete="off" id="rlGlowCol"><option value="track" selected>Track</option><option value="hi">Highlight</option><option value="white">White</option></select></label>
           <p class="hint">Track: each part glows in its own color. Highlight: in the theme's highlight color. Glow is left out in Minimal graphics.</p>
           <label class="op"><span>Playhead sparks <span class="rv" id="glowAmtTxt">×1</span></span><input autocomplete="off" type="range" id="glowAmt" min="0" max="2" step="0.1" value="1"></label>
@@ -2148,6 +2151,8 @@ body.m-landscape.bgm #airHelp{top:auto}
         </details>
         <details class="rsec"><summary>View</summary>
           <label class="op"><span>Note height <span class="rv" id="rlNoteHTxt">88%</span></span><input autocomplete="off" type="range" id="rlNoteH" min="40" max="100" step="1" value="88"></label>
+          <label class="op"><span>Note opacity <span class="rv" id="rlNoteOpTxt">100%</span></span><input autocomplete="off" type="range" id="rlNoteOp" min="5" max="100" step="5" value="100"></label>
+          <p class="hint">How solid the notes are: lower, and what is behind them shows through (the rows, a video or picture). Every note, on top of a part's own opacity; the words on them and the pitch line stay as they are.</p>
           <label class="op"><span>Rounding <span class="rv" id="rlRoundTxt">12%</span></span><input autocomplete="off" type="range" id="rlRound" min="0" max="50" step="1" value="12"></label>
           <label class="op"><span>Note outline <span class="rv" id="rlOutlineTxt">0 px</span></span><input autocomplete="off" type="range" id="rlOutline" min="0" max="4" step="0.5" value="0"></label>
           <label class="op"><span>Dim played notes <span class="rv" id="rlDimTxt">35%</span></span><input autocomplete="off" type="range" id="rlDim" min="0" max="90" step="1" value="35"></label>
@@ -8334,8 +8339,135 @@ function parseSVP(text) {
   const meter = ((j.time && Array.isArray(j.time.meter) && j.time.meter) || []).filter(m => m && Number.isInteger(m.index) && m.index >= 0 && m.numerator > 0 && m.denominator > 0)
     .map(m => ({ bar: m.index, num: m.numerator, den: m.denominator }));
   const grid = { tempo: tempos.filter(t => Number.isFinite(t.position) && t.bpm > 0).map(t => ({ q: t.position / BLICK, bpm: t.bpm })), meter };
-  return finishScore(notes, names, singers, grid, bend);
+  const sc = finishScore(notes, names, singers, grid, bend);
+  // (1.0.29) Studio 2 (file version 160 on, or Pitch Controls in a group): its pitch line as UtaViewer draws it. Studio 2
+  // keeps no AI pitch in the project (it works it out as it sings; Studio 1.9 on kept it — systemPitchDelta, read
+  // above), so the line is the notes with what IS kept: Pitch Controls (or pitchDelta) and each note's own vibrato,
+  // the notes joined by UtaViewer's short ramp (svpUtaLines). The same for the Studio 2 plugin: its state holds this
+  // project, read again whenever it changes.
+  const v2 = (j.version || 0) >= 160 || (j.library || j.groups || []).some(g => g && Array.isArray(g.pitchControls)) || (j.tracks || []).some(t => t && t.mainGroup && Array.isArray(t.mainGroup.pitchControls));
+  if (v2 && sc && Array.isArray(sc.pitch)) {
+    let L = null;
+    try { L = svpUtaLines(j, toSec, lib); } catch (e) { L = null; }
+    if (L) L.forEach((x, ti) => { if (x && ti < sc.pitch.length && sc.pitch[ti] !== null) sc.pitch[ti] = x; }); // (a part of chords keeps none)
+  }
+  return sc;
 }
+/* @pure:svuta begin */
+/* (1.0.29) Synthesizer V Studio 2's pitch line as UtaViewer (MIT, © ryderflyder — parsers.js parseSVP, svControlsFn,
+   svVibFn, mkNote; app.js trackLine) builds it, adapted: per track → { s, p } (song seconds, MIDI note numbers; NaN
+   between runs) or null. Each note: its pitch (+ the group's pitchOffset, + detune) plus Pitch Controls — curves and
+   points of absolute pitch, at pos + x blicks, pitch + y — where there are some within half a second, else the group's
+   pitchDelta (cents); plus its vibrato when it has vibrato settings of its own (depth in semitones each way, 1 if only a
+   rate or a start is set; 5.5 Hz, from 0.25 s, 0.2 s fades — an untouched note has none, as in UtaViewer); sampled every
+   10 ms from 50 ms before it starts. Notes less than
+   0.35 s apart share one line — the next one's start reached by a straight ramp —; br / cl / sil / pau end it. */
+function svpUtaLines(j, toSec, lib) {
+  const STEP = 0.01, GAP = 0.35, SPECIAL = /^(br|cl|sil|pau)$/i;
+  const lin = (xs, ys) => t => { // (linear between points, the ends held)
+    const n = xs.length; if (!n) return 0;
+    if (t <= xs[0]) return ys[0]; if (t >= xs[n - 1]) return ys[n - 1];
+    let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (xs[m] <= t) lo = m; else hi = m; }
+    return ys[lo] + (ys[hi] - ys[lo]) * (t - xs[lo]) / ((xs[hi] - xs[lo]) || 1e-9);
+  };
+  const controls = (cs, off) => { // (absolute pitch at t, or null where no control is near)
+    const pr = [];
+    for (const c of cs || []) {
+      if (!c) continue;
+      if (c.type === 'curve' && Array.isArray(c.points)) for (let k = 0; k + 1 < c.points.length; k += 2) pr.push([toSec(off + c.pos + c.points[k]), c.pitch + c.points[k + 1]]);
+      else if (c.type === 'point') pr.push([toSec(off + c.pos), c.pitch]);
+    }
+    if (!pr.length) return null;
+    pr.sort((a, b) => a[0] - b[0]);
+    const xs = pr.map(q => q[0]), ys = pr.map(q => q[1]), n = xs.length;
+    return t => {
+      if (t < xs[0] || t > xs[n - 1]) return null;
+      let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (xs[m] <= t) lo = m; else hi = m; }
+      if (xs[hi] - xs[lo] > 0.5) return null;
+      return ys[lo] + (ys[hi] - ys[lo]) * ((t - xs[lo]) / ((xs[hi] - xs[lo]) || 1e-9));
+    };
+  };
+  const VK = ['dF0Vbr', 'fF0Vbr', 'tF0VbrStart', 'tF0VbrLeft', 'tF0VbrRight', 'pF0Vbr'];
+  const vib = (n, t0, t1) => {
+    // (as UtaViewer: only a note with vibrato settings of its own has vibrato — an untouched note's line stays flat)
+    const a = n.attributes; if (!a || !VK.some(k => a[k] != null)) return null;
+    const depth = a.dF0Vbr != null ? a.dF0Vbr : 1; if (!(Math.abs(depth) > 0)) return null;
+    const freq = a.fF0Vbr > 0 ? a.fF0Vbr : 5.5, start = a.tF0VbrStart != null ? Math.max(0, a.tF0VbrStart) : 0.25;
+    const fi = a.tF0VbrLeft != null ? Math.max(0, a.tF0VbrLeft) : 0.2, fo = a.tF0VbrRight != null ? Math.max(0, a.tF0VbrRight) : 0.2, ph = a.pF0Vbr || 0;
+    const vs = t0 + start; if (vs >= t1) return null;
+    return t => {
+      if (t < vs || t > t1) return 0;
+      let e = 1; const x = t - vs, y = t1 - t;
+      if (fi > 0 && x < fi) e = x / fi;
+      if (fo > 0 && y < fo) e = Math.min(e, y / fo);
+      return depth * e * Math.sin(2 * Math.PI * freq * x + ph);
+    };
+  };
+  const out = [];
+  (j.tracks || []).forEach((tr, ti) => {
+    const notes = [];
+    const add = (g, ref) => {
+      if (!g || !Array.isArray(g.notes)) return;
+      const off = (ref && ref.blickOffset) || 0, shift = (ref && ref.pitchOffset) || 0, voice = ref && ref.voice && typeof ref.voice === 'object' ? ref.voice : null;
+      const lo = ref && ref.blickAbsoluteBegin != null ? ref.blickAbsoluteBegin : -Infinity, hi = ref && ref.blickAbsoluteEnd > 0 ? ref.blickAbsoluteEnd : Infinity;
+      const pd = g.parameters && g.parameters.pitchDelta && g.parameters.pitchDelta.points;
+      let pf = null;
+      if (Array.isArray(pd) && pd.length >= 2) { const xs = [], ys = []; for (let k = 0; k + 1 < pd.length; k += 2) { xs.push(toSec(off + pd[k])); ys.push(pd[k + 1] <= -1199 ? 0 : pd[k + 1] / 100); } const fn = lin(xs, ys); pf = fn; }
+      const abs = Array.isArray(g.pitchControls) && g.pitchControls.length ? controls(g.pitchControls, off) : null;
+      for (const n of g.notes) {
+        const a = off + n.onset; if (!(a >= lo && a < hi)) continue;
+        const p = n.pitch + shift + (n.detune || 0) / 100, raw = String(n.lyrics || '').trim();
+        const t0 = toSec(a), t1 = Math.max(toSec(a + n.duration), t0 + 0.01);
+        const f = abs ? (t => { const v = abs(t); return v == null ? 0 : v + shift - p; }) : pf, v = SPECIAL.test(raw) ? null : vib(n, t0, t1);
+        let curve = null;
+        if (f || v) { // (sampled; flat where nothing moves it)
+          const a0 = t0 - 0.05, len = Math.max(2, Math.ceil((t1 - a0) / STEP) + 1), vv = new Float32Array(len);
+          let any = false;
+          for (let i = 0; i < len; i++) { const t = a0 + i * STEP; let o = (f ? f(t) : 0) + (v ? v(t) : 0); if (!(o === o)) o = 0; if (Math.abs(o) > 1e-4) any = true; vv[i] = p + o; }
+          if (any) curve = { a: a0, v: vv };
+        }
+        notes.push({ t0, t1, p, curve, rest: SPECIAL.test(raw) });
+      }
+    };
+    add(tr.mainGroup, tr.mainRef);
+    for (const r of tr.groups || []) add(lib[r.groupID], r);
+    notes.sort((x, y) => x.t0 - y.t0);
+    // one line (trackLine): X / Y and where a run starts (B)
+    const X = [], Y = [], B = [];
+    let pe = null, runStart = 0;
+    for (const n of notes) {
+      if (n.rest) { pe = null; continue; }
+      const q = n.curve, st = q ? q.a : n.t0 - 0.03, joined = pe !== null && n.t0 - pe <= GAP;
+      if (joined) {
+        let lx = null, ly = null;
+        while (X.length > runStart + 1 && X[X.length - 1] >= st) { lx = X.pop(); ly = Y.pop(); B.pop(); }
+        if (lx !== null && X[X.length - 1] < st) { const x0 = X[X.length - 1], y0 = Y[Y.length - 1], u = (st - x0) / ((lx - x0) || 1e-9); X.push(st); Y.push(y0 + (ly - y0) * u); B.push(0); }
+      } else runStart = X.length;
+      const first = X.length;
+      if (q) {
+        for (let k = 0; k < q.v.length; k++) {
+          const tt = Math.min(q.a + k * STEP, n.t1);
+          if (joined && tt < st + 0.02 && tt < n.t0) continue; // (a short ramp from the note before)
+          X.push(tt); Y.push(q.v[k]); B.push(0);
+          if (tt >= n.t1) break;
+        }
+      } else { X.push(n.t0, n.t1); Y.push(n.p, n.p); B.push(0, 0); }
+      if (!joined) B[first] = 1;
+      pe = n.t1;
+    }
+    if (!X.length) { out.push(null); return; }
+    // this player's form: a point at least every 10 ms (it breaks a line where two are further apart), NaN between runs
+    const s = [], pp = [];
+    for (let i = 0; i < X.length; i++) {
+      if (i && B[i]) { s.push(X[i] - 1e-4); pp.push(NaN); }
+      else if (i) { const x0 = X[i - 1], y0 = Y[i - 1], d = X[i] - x0; if (d > STEP) for (let k = 1, m = Math.ceil(d / STEP); k < m; k++) { s.push(x0 + d * k / m); pp.push(y0 + (Y[i] - y0) * k / m); } }
+      s.push(X[i]); pp.push(Y[i]);
+    }
+    out.push({ s: Float32Array.from(s), p: Float32Array.from(pp), uta: true });
+  });
+  return out;
+}
+/* @pure:svuta end */
 /* First index in a list sorted by .s whose .s >= t. */
 function firstAt(ns, t) {
   let lo = 0, hi = ns.length;
@@ -8777,7 +8909,8 @@ function ticksBend(pit, prefix, toSec) {
   const out = { dev: null, abs: null };
   if (pit.ev && pit.ev.length) out.dev = vocBend(pit.ev.map(e => ({ c: e.c - prefix, k: e.k, v: e.v })), toSec);
   if (pit.abs && pit.abs.length > 1) { const H = pcHoles(pit.abs.map(q => [q[0] - prefix, q[1]]), pit.gap > 0 ? pit.gap : Infinity); out.abs = pcFn(H.x.map(toSec), H.y, 'hole'); }
-  return out.dev || out.abs ? out : null;
+  if (pit.uta) out.uta = true; // ((1.0.29) VOCALOID: drawn as UtaViewer draws it, also without any bend)
+  return out.dev || out.abs || out.uta ? out : null;
 }
 /* VOCALOID's vibrato, where the file says how deep and how fast on a scale of 0 … 127 (.vsq, .vsqx, .vpr). (1.0.28,
    round 2: round 1 guessed 3 … 9 Hz and up to a semitone.) Yamaha doesn't say what the numbers mean; Cadencii — the
@@ -8894,7 +9027,10 @@ function pcSlide(a, b, t) {
 function pitchLine(ns, o) {
   const N = ns.length, S = [], P = [];
   if (!N) return null;
-  const dev = (o && o.dev) || null, abs = (o && o.abs) || null;
+  const dev = (o && o.dev) || null, abs = (o && o.abs) || null, uta = !!(o && o.uta);
+  // ((1.0.29) uta — VOCALOID, as UtaViewer draws it: each note at its own pitch with its bend and vibrato, no slides;
+  // the next note reached by a short ramp ending 30 ms before it starts, a rest between two crossed straight)
+  const nv = (q, x) => q.p + (dev ? dev(x) || 0 : 0) + (q.pb && q.pb.vib ? pcVib(q.pb.vib, x) : 0);
   for (let i0 = 0; i0 < N;) {
     let i1 = i0, end = ns[i0].e;
     while (i1 + 1 < N && ns[i1 + 1].s - end < PC.gap) { i1++; if (ns[i1].e > end) end = ns[i1].e; }
@@ -8907,6 +9043,15 @@ function pitchLine(ns, o) {
       const n = ns[j], m = j < i1 ? ns[j + 1] : null;
       let v = abs ? abs(t) : NaN;
       if (v === v && Math.abs(v - n.p) > PC.far && !(m && Math.abs(v - m.p) <= PC.far)) v = NaN;
+      if (uta && !(v === v)) {
+        const r1 = m ? m.s - 0.03 : Infinity, r0 = m ? Math.min(n.e, m.s - 0.05) : Infinity;
+        if (t < r0) v = nv(n, t);
+        else if (t < r1) v = nv(n, r0) + (nv(m, r1) - nv(n, r0)) * (t - r0) / ((r1 - r0) || 1e-9);
+        else v = nv(m, t);
+        S.push(t);
+        P.push(v);
+        continue;
+      }
       if (!(v === v)) {
         const mp = m && m.pb && m.pb.pts, np = n.pb && n.pb.pts;
         if (mp && t >= mp.x[0]) v = m.p + pcPts(mp, t);                              // (the next note's points begin before it does)
@@ -8935,11 +9080,11 @@ function pitchOfScore(notes, parts, bend) {
   for (let t = 0; t < parts; t++) by.push([]);
   for (const n of notes) if (by[n.t]) by[n.t].push(n);
   for (let t = 0; t < parts; t++) {
-    const ns = by[t], o = (bend && bend[t]) || null, real = !!(o && (o.dev || o.abs)) || ns.some(n => n.pb && (n.pb.pts || n.pb.vib));
+    const ns = by[t], o = (bend && bend[t]) || null, real = !!(o && (o.dev || o.abs)) || ns.some(n => n.pb && (n.pb.pts || n.pb.vib)), uta = !!(o && o.uta);
     let line = null, over = 0;
     for (let i = 0; i + 1 < ns.length; i++) if (ns[i + 1].s < ns[i].e - 0.03) over++;
     try {
-      if (ns.length && over <= Math.max(2, ns.length * PC.chords)) { line = pitchLine(ns, real ? o : null); if (line && !real) line.auto = true; }
+      if (ns.length && over <= Math.max(2, ns.length * PC.chords)) { line = pitchLine(ns, real || uta ? o : null); if (line && !real) line.auto = true; }
     } catch (e) { line = null; } // (pitch data this can't make sense of never stops a score from loading)
     out.push(line);
   }
@@ -10133,7 +10278,7 @@ function parseVSQX(text) {
     for (const n of ns) notes.push(n);
     let B = null;
     try { B = vocBend(ev, toSec); } catch (e) {}
-    bend.push(B ? { dev: B } : null);
+    bend.push(B ? { dev: B, uta: true } : { uta: true }); // ((1.0.29) uta: drawn as UtaViewer draws VOCALOID — pitchLine)
   });
   // (the beat and the bars for the pets' dances, from the end of the pre-measure bars on, as the notes are)
   const meter = [];
@@ -10687,7 +10832,7 @@ function parseVSQ(buf) {
     const ev = [];
     for (const [k, v] of sec.get('PitchBendBPList') || []) ev.push({ c: +k, k: 'P', v: parseFloat(v) });
     for (const [k, v] of sec.get('PitchBendSensBPList') || []) ev.push({ c: +k, k: 'S', v: parseFloat(v) });
-    return { name, singer: fb, notes, pit: { ev } };
+    return { name, singer: fb, notes, pit: { ev, uta: true } }; // ((1.0.29) uta: drawn as UtaViewer draws VOCALOID — pitchLine)
   });
   return scoreOfTicks({ tpq: div, tempos: tempos.map(t => ({ c: t.c, bpm: 60e6 / t.us })), sigs: scoreMeter(sigs, div), pre, tracks });
 }
@@ -10735,7 +10880,7 @@ function scoreFromVPR(j) {
       }
       return mine.get(id);
     };
-    const pit = { ev: [], abs: [], gap: 480 }; // (1.0.28: the track's pitch — ticksBend)
+    const pit = { ev: [], abs: [], gap: 480, uta: true }; // (1.0.28: the track's pitch — ticksBend. (1.0.29) uta: drawn as UtaViewer draws VOCALOID — pitchLine)
     for (const P of parts) {
       if (P.isMuted === true) continue;
       const at = +P.pos || 0, sg = who(idOf(P)), ns = [];
@@ -13993,7 +14138,8 @@ function rlThemeTable() {
   const E = (name, c, fx) => ({ name, group: 'Editor styles', dark: c, light: null, fx, fxLight: fx });
   const dP = (c, p, a) => [c, p, a, rlMix(c, '#ffffff', 0.6), rlMix(c, '#000000', 0.35), '#ffffff'];
   const lP = (c, p, a) => [rlForLight(c), rlForLight(p), rlForLight(a), rlForLightMix(c, 0.76), rlForLightMix(c, 0.3), '#24242c'];
-  const def = { bg1: '#0a0c1a', bg2: '#151a33', grid: '#9aa6ff', rowW: '#000000', rowWA: 0, rowB: '#9aa6ff', rowBA: 0.06, keyW: '#cfd3ec', keyB: '#171a2e', fg: '#e8ebff', play: '#ffffff', hi: '#ffffff', act: '#ffffff', pitch: '', edge: '',
+  // (1.0.29) Default: gray, one color top to bottom (no gradient) — it was UtaViewer's dark blue
+  const def = { bg1: '#1e1f22', bg2: '#1e1f22', grid: '#8c8e96', rowW: '#000000', rowWA: 0, rowB: '#ffffff', rowBA: 0.035, keyW: '#d2d3d8', keyB: '#222326', fg: '#ececf0', play: '#ffffff', hi: '#ffffff', act: '#ffffff', pitch: '', edge: '',
     palette: ['#7c8cff', '#ff7aa8', '#5ee0c1', '#ffc65c', '#b58cff', '#6fd0ff'] };
   const lightBase = (c, pal) => { // (UtaViewer's light page for a colour)
     const [h] = rlHsl(c);
@@ -14001,7 +14147,8 @@ function rlThemeTable() {
       play: rlForLightMix(c, 0.38), hi: rlForLightMix(c, 0.4), act: rlForLightMix(c, 0.34), pitch: '', edge: '', palette: pal };
   };
   const list = {
-    default: { name: 'Default', group: '', dark: def, light: lightBase('#7c8cff', def.palette.map(rlForLight)), fx: {}, fxLight: { glow: 4 } },
+    default: { name: 'Default', group: '', dark: def, fx: { glow: 0 }, fxLight: { glow: 0 }, // (1.0.29: no glow; its light look gray and flat too)
+      light: { bg1: '#f2f2f4', bg2: '#f2f2f4', grid: '#8a8b92', rowW: '#000000', rowWA: 0, rowB: '#000000', rowBA: 0.04, keyW: '#ffffff', keyB: '#2b2c30', fg: '#1d1e22', play: '#3a3b40', hi: '#3a3b40', act: '#3a3b40', pitch: '', edge: '', palette: def.palette.map(rlForLight) } },
     v4: E('VOCALOID 4', { bg1: '#c9c9c9', bg2: '#c2c2c2', grid: '#555555', rowW: '#d3d3d3', rowWA: 1, rowB: '#b6b6b6', rowBA: 1, keyW: '#f4f4f4', keyB: '#1b1b1b', fg: '#1a1a1a', play: '#1fc4dd', hi: '#f6ffd2', act: '#0b7480', pitch: '#e8641e', edge: '#788f14',
       palette: ['#b9d63a', '#3fd0d6', '#f0a53a', '#e86a8a', '#8aa0ff', '#7ad06a'] }, { glow: 0, sparks: false, round: 0, noteH: 86, outline: 1.5, pitchMode: 'always', pitchW: 1.6, dim: 30 }),
     v6: E('VOCALOID 6', { bg1: '#18181b', bg2: '#141416', grid: '#74748a', rowW: '#202024', rowWA: 1, rowB: '#101012', rowBA: 1, keyW: '#e8e8ec', keyB: '#0d0d0f', fg: '#f2f2f6', play: '#ffffff', hi: '#ffd9e6', act: '#ffb0c9', pitch: '#e0a850', edge: '#ea6b92',
@@ -14119,12 +14266,12 @@ function rlS() {
     /* ctl: every control of Piano roll look: [id, what it is in st, kind (n number · b switch · s list), the unit shown beside
        a slider]. (pitchShow, noteLyrics and glowAmt are older than the rest and keep their names, so what was
        remembered for them still counts: Show the pitch curve, Lyrics on notes, Glow particles.) */
-    ctl: [['rlTheme', 'theme', 's'], ['rlMatch', 'match', 'b'], ['rlShade', 'shade', 's'], ['rlPartCols', 'cols', 's'], ['rlBg', 'bg', 'n', '%'], ['rlHideRoll', 'hideRoll', 's'],
-      ['pitchShow', 'pitch', 'b'], ['rlMode', 'mode', 's'], ['rlPCol', 'pcol', 's'], ['rlPW', 'pw', 'n', ' px'], ['rlGap', 'gap', 'n', ' s'], ['rlTrail', 'trail', 'n', ' s'], ['rlHead', 'head', 'b'],
+    ctl: [['rlTheme', 'theme', 's'], ['rlMatchEd', 'match', 'b'], ['rlShade', 'shade', 's'], ['rlPartCols', 'cols', 's'], ['rlBg', 'bg', 'n', '%'], ['rlHideRoll', 'hideRoll', 's'],
+      ['pitchShow', 'pitch', 'b'], ['rlMode', 'mode', 's'], ['rlPCol', 'pcol', 's'], ['rlPColC', 'pcolC', 's'], ['rlPW', 'pw', 'n', ' px'], ['rlGap', 'gap', 'n', ' s'], ['rlTrail', 'trail', 'n', ' s'], ['rlHead', 'head', 'b'],
       ['rlHi', 'hi', 'b'], ['rlFlash', 'flash', 'b'], ['rlFill', 'fill', 'b'], ['rlGlow', 'glow', 'n', ' px'], ['rlGlowCol', 'glowCol', 's'], ['glowAmt', 'sparks', 'n', '×'], ['rlPulse', 'pulse', 'b'],
       ['noteLyrics', 'ly', 'b'], ['rlLyPos', 'lyPos', 's'], ['rlLySize', 'lySize', 'n', '%'], ['rlLyFont', 'lyFont', 's'], ['rlLyWeight', 'lyWeight', 's'], ['rlLyItalic', 'lyItalic', 'b'], ['rlLyCase', 'lyCase', 's'],
       ['rlLySpace', 'lySpace', 'n', ' px'], ['rlLyCol', 'lyCol', 's'], ['rlLyColC', 'lyColC', 's'], ['rlLyOut', 'lyOut', 'n', ' px'], ['rlLyShadow', 'lyShadow', 'b'],
-      ['rlNoteH', 'noteH', 'n', '%'], ['rlRound', 'round', 'n', '%'], ['rlOutline', 'outline', 'n', ' px'], ['rlDim', 'dim', 'n', '%'], ['rlRows', 'rows', 'b'], ['rlTint', 'tint', 'b'], ['rlWin', 'win', 'n', ' s'],
+      ['rlNoteH', 'noteH', 'n', '%'], ['rlNoteOp', 'noteOp', 'n', '%'], ['rlRound', 'round', 'n', '%'], ['rlOutline', 'outline', 'n', ' px'], ['rlDim', 'dim', 'n', '%'], ['rlRows', 'rows', 'b'], ['rlTint', 'tint', 'b'], ['rlWin', 'win', 'n', ' s'],
       ['rlPlayPos', 'playPos', 'n', '%'], ['rlPlayOp', 'playOp', 'n', '%'], ['rlPad', 'pad', 'n', ' rows'], ['rlGrid', 'grid', 's'], ['rlGridOn', 'gridOn', 'b'], ['rlKeys', 'keys', 'b'],
       ['rlFollow', 'follow', 'b'], ['rlFollowSens', 'followSens', 'n', ' rows'], ['rlFollowRows', 'followRows', 'n', ' rows']],
     /* fxmap: a theme's look → the controls that hold it (see rlFx0). */
@@ -14147,6 +14294,7 @@ function rlRead() {
     }
   }
   if (!/^#[0-9a-f]{6}$/i.test(st.lyColC || '')) st.lyColC = '#ffffff';
+  if (!/^#[0-9a-f]{6}$/i.test(st.pcolC || '')) st.pcolC = '#ffffff'; // (1.0.29: Curve color → Your own)
   for (const id of ['rlBg', 'rlRows', 'rlTint', 'rlGridOn', 'rlGrid', 'rlKeys']) { const el = $(id); if (el) el.disabled = st.hideRoll === 'always'; } // (dev 83: what Hide the piano roll → Always takes away)
   R.v++;
   rlKey();
@@ -14168,7 +14316,7 @@ function rlSync(force) {
   const R = rlS(), mark = $('rlApplied');
   if (!mark) return;
   if (!R.st) rlRead();
-  const key = rlKey(), T = R.T.list[key], light = !!T.light && (R.st.shade === 'light' || (R.st.shade === 'auto' && themeKey() === 'light')), sig = key + (light ? '|light' : '|dark');
+  const key = rlKey(), T = R.T.list[key], light = !!T.light && (R.st.shade === 'light' || (R.st.shade === 'auto' && themeKey() === 'light')), sig = key + (light ? '|light' : '|dark') + (key === 'default' ? '|2' : ''); // ((1.0.29) |2: the gray Default without glow — given once to what 1.0.28 remembered)
   if (!force && mark.value === sig) return; // (the page starts with the Default theme's dark look in its controls, and the mark says so)
   mark.value = sig;
   const fx = rlThemeFx(T, light);
@@ -14202,8 +14350,11 @@ function rlFrame(dark) {
   return P;
 }
 /* What is worked out from a part's colour, once (until the colour or the theme changes): base – the note · lift –
-   the note lit · peak – the part of it already sung (Fill progress) · hi – the flash · hiMix – the pitch curve
-   "Tinted" · edge – its outline · txt / txtLit – the ink that reads on it · a – the part's opacity. */
+   the note lit · peak – the part of it already sung (Fill progress) · hi – the flash · ring – the lit note's outline ·
+   hiMix – the pitch curve "Tinted" · edge – its outline · txt / txtLit – the ink that reads on it · a – the part's opacity.
+   (1.0.29) lift, peak, hi and ring are the note's OWN color made brighter (on a light roll: deeper), so a note lights up
+   in its own color — a part given a color of its own lit up in the theme's highlight color (white, or Synthesizer V's
+   green) before. */
 function rlPart(t, P) {
   const R = rlS(), col = scoreCol(t);
   let c = R.pc[t];
@@ -14211,7 +14362,10 @@ function rlPart(t, P) {
   if (c.col !== col || c.P !== P) {
     c.col = col; c.P = P;
     const hex = /^#[0-9a-f]{6}$/i.test(col) ? col : rlHex(rgbOf(col));
-    c.base = hex; c.lift = rlMix(hex, P.hi, 0.42); c.peak = rlMix(hex, P.hi, 0.8); c.hi = P.hi; c.hiMix = rlMix(hex, P.hi, 0.55); c.edge = P.edge || rlMix(hex, '#000000', 0.42);
+    const up = P.isLight ? '#000000' : '#ffffff'; // (lit: toward white on a dark roll, toward black on a light one)
+    c.base = hex; c.lift = rlMix(hex, up, P.isLight ? 0.15 : 0.22); c.peak = rlMix(hex, up, P.isLight ? 0.3 : 0.4);
+    c.hi = rlMix(hex, '#ffffff', 0.65); c.ring = rlMix(hex, up, P.isLight ? 0.45 : 0.55);
+    c.hiMix = rlMix(hex, P.hi, 0.55); c.edge = P.edge || rlMix(hex, '#000000', 0.42);
     c.txt = rlLum(hex) > 0.6 ? '#10132a' : '#ffffff'; c.txtLit = rlLum(c.lift) > 0.6 ? '#10132a' : '#ffffff';
   }
   const o = R.own.get(t);
@@ -14299,12 +14453,15 @@ function rollGeo(G) {
 const rollVisual = () => (hasVideo && !!bg.getAttribute('src')) || artShown();
 const rollAt = t => { const G = rlS().G; return G.playX + (t - G.now) * G.pps; }; // (score time → px across: the loop band's edges)
 /* Under the portraits: the theme's background, the rows, the grid and the loop's band. */
+/* (1.0.29) The roll's corners are round, as a card's: the notes' area has its right ones (all four with no piano keys),
+   the keys the left ones. */
+const rollCorners = G => { const rr = Math.min(10 * G.sc, (G.y1 - G.y0) / 4); return G.keysW ? [0, rr, rr, 0] : [rr, rr, rr, rr]; };
 function rollUnder(G) {
   const R = rlS(), S = R.st, P = G.P, { x0, aw, y0, y1, r, sc, hi, rowH, bgK } = G, h = y1 - y0;
   const loI = Math.floor(G.lo) - 1, hiI = Math.ceil(hi) + 1;
   rc.save();
   rc.beginPath();
-  rc.rect(x0, y0, aw, h);
+  rc.roundRect(x0, y0, aw, h, rollCorners(G));
   rc.clip();
   rc.shadowBlur = 0;
   if (bgK > 0) {
@@ -14329,8 +14486,8 @@ function rollUnder(G) {
   if (S.gridOn && !G.hide) {
     const lw = Math.max(1, Math.round(sc));
     rc.fillStyle = P.grid;
-    if (rowH > 7 * sc) { rc.globalAlpha = 0.1; for (let p = loI; p <= hiI; p++) rc.fillRect(x0, Math.round(y0 + (hi - p + 1) * rowH), aw, lw); }
-    rc.globalAlpha = 0.3;
+    if (rowH > 7 * sc) { rc.globalAlpha = 0.06; for (let p = loI; p <= hiI; p++) rc.fillRect(x0, Math.round(y0 + (hi - p + 1) * rowH), aw, lw); } // (1.0.29: a lighter grid)
+    rc.globalAlpha = 0.18;
     for (let p = loI; p <= hiI; p++) if (((p % 12) + 12) % 12 === 0) rc.fillRect(x0, Math.round(y0 + (hi - p + 1) * rowH), aw, lw); // (every C)
     if (R.tmOf !== svp.grid) { R.tmOf = svp.grid; R.tm = rlTempo(svp.grid); }
     const tm = R.tm;
@@ -14345,8 +14502,8 @@ function rollUnder(G) {
         const q = k / step, beat = k % step === 0, bar = beat && rlIsBar(tm, q);
         if (!n && !bar) continue;
         const x = Math.round(G.playX + (rlQ2S(tm, q) - G.now) * G.pps);
-        rc.globalAlpha = (bar ? 0.3 : beat ? 0.12 : 0.055) + (beat && q === kn ? G.pulse * 0.3 : 0);
-        rc.fillRect(x, y0, bar ? bw2 : lw, h);
+        rc.globalAlpha = (bar ? 0.22 : beat ? 0.09 : 0.04) + (beat && q === kn ? G.pulse * 0.3 : 0);
+        rc.fillRect(x, y0, lw, h); // (1.0.29: bars as thin as beats, a little stronger)
       }
     }
   } else {
@@ -14461,11 +14618,12 @@ function rollOver(G) {
   R.actN = 0;
   rc.save();
   rc.beginPath();
-  rc.rect(x0, y0, aw, h);
+  rc.roundRect(x0, y0, aw, h, rollCorners(G)); // (1.0.29: round corners)
   rc.clip();
   rc.lineCap = 'round';
   rc.lineJoin = 'round';
   // the notes
+  const nop = (S.noteOp == null ? 100 : S.noteOp) / 100; // (1.0.29: Note opacity)
   for (let ni = i0; ni < N.length; ni++) {
     const n = N[ni];
     if (n.s > tR) break;
@@ -14476,7 +14634,7 @@ function rollOver(G) {
     if (y > y1 || y + nh < y0) continue;
     const C = rlPart(n.t, P), xa = playX + (n.s - now) * pps, w = Math.max(0.5, (n.e - n.s) * pps), past = now >= n.e, lit = on && S.hi, rd = Math.min(rad, w / 2, nh / 2);
     const gcol = S.glowCol === 'hi' ? C.hi : S.glowCol === 'white' ? '#ffffff' : C.base;
-    rc.globalAlpha = (past ? 1 - dim : on ? 1 : 0.95) * C.a;
+    rc.globalAlpha = (past ? 1 - dim : on ? 1 : 0.95) * C.a * nop;
     rc.fillStyle = lit ? C.lift : C.base;
     if (gl > 0 && (glAll || lit)) { rc.shadowColor = gcol; rc.shadowBlur = gl * (lit ? 2.2 : past ? 0.3 : 0.75); }
     rc.beginPath();
@@ -14498,8 +14656,8 @@ function rollOver(G) {
       if (fl || lit) {
         rc.beginPath();
         if (rd > 0) rc.roundRect(xa, y, w, nh, rd); else rc.rect(xa, y, w, nh);
-        if (fl) { rc.globalAlpha = (1 - d / 0.32) * 0.7 * C.a; rc.fillStyle = C.hi; rc.fill(); }
-        if (lit) { rc.globalAlpha = C.a; rc.strokeStyle = P.actC; rc.lineWidth = Math.max(1.2 * r, 1.7 * sc); rc.stroke(); }
+        if (fl) { rc.globalAlpha = (1 - d / 0.32) * 0.7 * C.a * nop; rc.fillStyle = C.hi; rc.fill(); }
+        if (lit) { rc.globalAlpha = C.a * nop; rc.strokeStyle = C.ring; rc.lineWidth = Math.max(1.2 * r, 1.7 * sc); rc.stroke(); } // (1.0.29: in the note's own color)
       }
     }
   }
@@ -14513,7 +14671,7 @@ function rollOver(G) {
     for (let t = 0; t < curves.length && t < parts; t++) {
       const L = curves[t];
       if (!L || !L.s || !L.s.length || L.s[L.s.length - 1] < v0 || L.s[0] > v1) continue;
-      const C = rlPart(t, P), ta = C.a, pa = Math.min(1, 1.1 - dim) * ta, cur = R.cur[t] === R.cur[t] ? R.cur[t] : now, col = S.pcol === 'track' ? C.base : S.pcol === 'theme' && P.pitch ? P.pitch : C.hiMix;
+      const C = rlPart(t, P), ta = C.a, pa = Math.min(1, 1.1 - dim) * ta, cur = R.cur[t] === R.cur[t] ? R.cur[t] : now, col = S.pcol === 'own' ? S.pcolC : S.pcol === 'track' ? C.base : S.pcol === 'theme' && P.pitch ? P.pitch : C.hiMix; // (1.0.29: own — Your own)
       rc.strokeStyle = col;
       rc.shadowColor = col;
       if (S.mode === 'static') rollRun(G, L, t, v0, v1, cur, pa, ta);
@@ -14535,7 +14693,7 @@ function rollOver(G) {
     const n = R.act[i], C = rlPart(n.t, P), L = curves && curves[n.t] && curves[n.t].s && curves[n.t].s.length ? curves[n.t] : null;
     let v = L ? rollPitchAt(L, n.t, now) : NaN;
     if (!(v === v)) v = n.p;
-    const hc = P.pitch || C.hi;
+    const hc = S.pcol === 'own' ? S.pcolC : P.pitch || C.hi; // (1.0.29: the head dot in your own curve color too)
     rc.globalAlpha = C.a;
     rc.fillStyle = hc;
     if (gl > 0) { rc.shadowColor = hc; rc.shadowBlur = gl * 1.4; }
@@ -14593,42 +14751,79 @@ function rollOver(G) {
     rc.globalAlpha = 0.9 * S.playOp / 100;
     rc.fillStyle = G.play;
     if (gl > 0) { rc.shadowColor = G.play; rc.shadowBlur = gl * (0.8 + G.pulse); }
-    rc.fillRect(playX - lw / 2, y0, lw, h);
+    // ((1.0.29) a rounded line under a wedge: a flat top with round corners, straight sides, then a point down to the
+    // line — as a DAW's playhead has it)
+    const ww = Math.max(8 * r, 12 * sc), wh = Math.max(6 * r, 9 * sc), wt = Math.max(4.5 * r, 7 * sc), wr = Math.min(ww / 3, 3 * sc), wy = y0 + 2 * sc, wl = playX - ww / 2; // (1.0.29: 12 wide, 16 tall — 9 straight, 7 to the point)
+    rc.beginPath();
+    rc.moveTo(wl, wy + wr);
+    rc.arcTo(wl, wy, wl + wr, wy, wr);
+    rc.arcTo(wl + ww, wy, wl + ww, wy + wr, wr);
+    rc.lineTo(wl + ww, wy + wh);
+    rc.lineTo(playX, wy + wh + wt);
+    rc.lineTo(wl, wy + wh);
+    rc.closePath();
+    rc.roundRect(playX - lw / 2, wy + wh + wt - lw, lw, h - (wy + wh + wt - lw - y0) - 2 * sc, lw / 2);
+    rc.fill();
     rc.shadowBlur = 0;
   }
   rc.globalAlpha = 1;
   rc.restore();
-  // the piano keys (the keys of the notes being sung take their part's colour)
+  // the piano keys (the keys of the notes being sung take their part's color). (1.0.29) Rounded keys, as a real
+  // keyboard's: the white keys of an octave share its height as on a piano (C to E: three over five rows; F to B: four
+  // over seven), with a gap between them; the black keys lie over them, rounded at their ends. Same colors as before.
   const kw = G.keysW;
   if (kw) {
-    const kx = G.bx, loI = Math.floor(G.lo) - 1, hiI = Math.ceil(hi) + 1, lw = Math.max(1, Math.round(sc));
+    const kx = G.bx, loI = Math.floor(G.lo) - 1, hiI = Math.ceil(hi) + 1, gap = Math.max(1, Math.round(sc)), rr = Math.min(10 * sc, h / 4);
+    const rk = Math.max(1, Math.min(4 * sc, rowH * 0.6)), bw = kw * 0.62;
+    const rowTop = p => y0 + (hi - p) * rowH;
+    // (a white pitch → its key: [top, bottom])
+    const WK = [0, -1, 1, -1, 2, 0, -1, 1, -1, 2, -1, 3]; // (a white key's place in its group: C D E | F G A B)
+    const whiteKey = p => { // (a white pitch → its key: [top, bottom])
+      const o = Math.floor(p / 12) * 12, m = p - o, g1 = m <= 4, n = g1 ? 3 : 4, rows = g1 ? 5 : 7;
+      const base = rowTop(o + (g1 ? 0 : 5)) + rowH, kh = rows * rowH / n, bot = base - WK[m] * kh; // (base: the group's lowest edge)
+      return [bot - kh, bot];
+    };
     rc.save();
     rc.beginPath();
-    rc.rect(kx, y0, kw, h);
+    rc.roundRect(kx, y0, kw, h, [rr, 0, 0, rr]);
     rc.clip();
-    rc.globalAlpha = 0.35 + 0.65 * G.bgK;
-    rc.fillStyle = P.keyW;
+    const ka = 0.35 + 0.65 * G.bgK;
+    rc.globalAlpha = ka;
+    rc.fillStyle = P.keyB; // (the keyboard's bed: what shows in the gaps)
     rc.fillRect(kx, y0, kw, h);
-    rc.fillStyle = P.keyB;
-    for (let p = hiI; p >= loI; p--) if (IS_BLACK[((p % 12) + 12) % 12]) rc.fillRect(kx, y0 + (hi - p) * rowH, kw * 0.64, rowH);
-    for (let i = 0; i < R.actN; i++) { const n = R.act[i], p = Math.round(n.p); rc.fillStyle = rlPart(n.t, P).base; rc.fillRect(kx, y0 + (hi - p) * rowH, IS_BLACK[((p % 12) + 12) % 12] ? kw * 0.64 : kw, rowH); }
-    rc.fillStyle = P.grid;
-    rc.globalAlpha = 0.35;
-    for (let p = hiI; p >= loI; p--) { const m = ((p % 12) + 12) % 12; if (m === 0 || m === 5) rc.fillRect(kx, Math.round(y0 + (hi - p + 1) * rowH), kw, lw); } // (between B and C, and between E and F)
+    const lit = new Map(); // (pitch → the part color of a note sung there)
+    for (let i = 0; i < R.actN; i++) { const n = R.act[i]; lit.set(Math.round(n.p), rlPart(n.t, P).base); }
+    for (let p = loI; p <= hiI; p++) {
+      if (IS_BLACK[((p % 12) + 12) % 12]) continue;
+      const [t, b] = whiteKey(p);
+      if (b < y0 - rowH * 2 || t > y1 + rowH * 2) continue;
+      rc.fillStyle = lit.get(p) || P.keyW;
+      rc.beginPath();
+      rc.roundRect(kx + gap, t + gap / 2, kw - gap * 2, b - t - gap, [0, rk, rk, 0]);
+      rc.fill();
+    }
+    for (let p = loI; p <= hiI; p++) {
+      if (!IS_BLACK[((p % 12) + 12) % 12]) continue;
+      const t = rowTop(p), inset = rowH * 0.08;
+      rc.fillStyle = lit.get(p) || P.keyB;
+      rc.beginPath();
+      rc.roundRect(kx, t + inset, bw, rowH - inset * 2, [0, rk, rk, 0]);
+      rc.fill();
+    }
     if (rowH > 9 * sc) { // (the Cs are named: C4 = middle C)
-      const kf = Math.round(Math.min(rowH * 0.7, 13 * sc) * 10) / 10;
-      if (R.keyFs !== kf) { R.keyFs = kf; R.keyFont = '600 ' + kf + 'px ui-monospace, Consolas, monospace'; }
-      rc.globalAlpha = 1;
+      const kf = Math.round(Math.min(rowH * 0.62, 11.5 * sc) * 10) / 10;
+      if (R.keyFs !== kf) { R.keyFs = kf; R.keyFont = '600 ' + kf + 'px system-ui, -apple-system, "Segoe UI", sans-serif'; }
+      rc.globalAlpha = 0.7;
       rc.fillStyle = P.keyInk;
       rc.font = R.keyFont;
       rc.textAlign = 'right';
       rc.textBaseline = 'middle';
-      for (let p = loI; p <= hiI; p++) if (((p % 12) + 12) % 12 === 0) rc.fillText(RL_C[Math.floor(p / 12) + 1] || '', kx + kw - 5 * sc, y0 + (hi - p + 0.5) * rowH);
+      for (let p = loI; p <= hiI; p++) if (((p % 12) + 12) % 12 === 0) rc.fillText(RL_C[Math.floor(p / 12) + 1] || '', kx + kw - 6 * sc, y0 + (hi - p + 0.5) * rowH);
       rc.textAlign = 'left';
     }
-    rc.globalAlpha = 0.5;
+    rc.globalAlpha = 0.18;
     rc.fillStyle = P.grid;
-    rc.fillRect(kx + kw - 1, y0, 1.5, h);
+    rc.fillRect(kx + kw - 1, y0, 1, h); // (a soft line between the keys and the notes)
     rc.globalAlpha = 1;
     rc.restore();
   }
@@ -14639,7 +14834,7 @@ const RL_C = Array.from({ length: 13 }, (_, i) => 'C' + (i - 2)); // (the Cs' na
 /* The controls: read whenever one changes (a remembered setting or a project's comes in the same way). The theme's look
    goes into them only when it is you who changed Theme, Match the file's editor or Light or dark (rlSync). */
 for (const [id] of rlS().ctl) { const el = $(id); if (el) { el.addEventListener('input', rlRead); el.addEventListener('change', rlRead); } }
-for (const id of ['rlTheme', 'rlMatch', 'rlShade']) $(id).addEventListener('change', e => { if (e.isTrusted) rlSync(); });
+for (const id of ['rlTheme', 'rlMatchEd', 'rlShade']) $(id).addEventListener('change', e => { if (e.isTrusted) rlSync(); });
 $('rlReset').onclick = () => { rlSync(true); say("The theme's look is back"); };
 rlRead();
 let rollSkip = false;

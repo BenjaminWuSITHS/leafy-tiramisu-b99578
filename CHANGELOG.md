@@ -15,6 +15,16 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.0.29
+<!-- date: 2026-12-06T22:06 -->
+- Piano roll: the note being sung now lights up in its own color (brighter, or deeper on a light roll), also for a part you gave a color of its own. It used to light up in the theme's highlight color.
+- Piano roll look: the pitch line can have a color of your own (Curve color → Your own), and Note opacity makes every note see-through.
+- The Default theme is now plain gray, one color top to bottom, without glow.
+- A more modern piano roll: rounded keys shaped like a real keyboard's, round corners, a lighter grid and a playhead with a wedge on top. Colors stay the same.
+- Match the file's editor is off unless you switch it on: the theme you picked stays.
+- Synthesizer V Studio 2 projects, and the Studio 2 plugin, draw their pitch line as UtaViewer does: the notes with your Pitch Controls and vibrato, joined by a short ramp. (Studio 2 keeps no AI pitch in the project.)
+- VOCALOID projects (.vsqx, .vsq, .vpr, .vprx) draw their pitch line the same way: each note with its pitch bend, pencil-drawn pitch and vibrato, joined by a short ramp.
+
 ## 1.0.28
 <!-- date: 2026-12-06T17:06 -->
 - Save the video…: the piano roll, lyrics and song as a video (16:9, 9:16, 1:1 or 4:3, up to 4K at 60 fps, a start and end, green screen, or see-through as a .mov for video editors), one project or several in a row. In Projects and on the All tracks card.
