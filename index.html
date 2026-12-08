@@ -11,6 +11,7 @@
 <meta name="theme-color" content="#1a1a18">
 <title>Multi Audio Player</title>
 <script>/* (desktop app, background mode: this page is its own window — the corner player, the see-through one that covers the screen, or the desktop pets' strip) */ if (window.mapApp && window.mapApp.coverState) { const m = /[?&]overlay=(1|corner|pet)(&|$)/.exec(location.search); if (m) document.documentElement.classList.add(m[1] === '1' ? 'overlay' : m[1]); }</script>
+<script>/* (1.0.29) the desktop app's main window: the app's own top bar (#topbar) instead of the system's title bar — said here, before anything is drawn, so nothing jumps. Not background mode's own windows, not the phone's page, not a browser. */ (function () { const h = document.documentElement, c = h.classList, a = window.mapApp; if (a && a.barKind && h.dataset.build !== 'mobile' && !c.contains('overlay') && !c.contains('corner') && !c.contains('pet')) { c.add('tb', a.barKind === 'mac' ? 'tb-mac' : 'tb-win'); if (a.devBuild) c.add('tb-dev'); } })();</script>
 <!-- App icon (browser tab, Add to Home Screen) -->
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -1966,9 +1967,86 @@ body.m-landscape #vizGrip{bottom:calc(max(var(--viz-h),var(--srow) + 4px) + var(
 body.m-landscape #dbgPanel{top:calc(8px + var(--sat));max-height:calc(100vh - 84px);max-height:calc(100cqh - var(--srow) - var(--sab) - var(--sat) - 16px)}
 body.m-landscape #airHelp{bottom:calc(max(var(--viz-h),var(--srow)) + var(--sab) + 12px);max-height:calc(100vh - max(var(--viz-h),var(--srow)) - var(--sab) - var(--sat) - 24px)}
 body.m-landscape.bgm #airHelp{top:auto}
+/* =====================================================================
+   (1.0.29) The app's own top bar — the desktop app's main window only (html.tb, set in the head; tb-win: its own
+   minimize / maximize / close at the right end, #tbBtns · tb-mac: the traffic lights are at its left).
+   --tbh is the bar's height: 0 everywhere else (a browser, the phone, background mode's own windows), in full screen
+   (html.tb-full) and while ☰ has a phone-sized page turned (m-rot); 32 px.
+   Everything else moves down by --tbh in one go: #app starts under the bar and is what its fixed parts are placed in
+   (contain:layout — as its transform already makes it while turned), so the rail, the panels, the stage, the piano
+   roll, the visualizer and the tabs need no rule of their own. JS: lrect / lpoint / appH count from #app's top (TB.h).
+   What is NOT inside #app's box gets its own lines here: the dialogs (drawn above the page, placed in the window) and
+   the few sizes given in vh.
+   ===================================================================== */
+body{--tbh:0px}
+html.tb:not(.tb-full) body:not(.m-rot){--tbh:32px}
+html.tb #app{top:var(--tbh);contain:layout}
+#topbar{display:none}
+html.tb #topbar{position:fixed;z-index:50;left:0;right:0;top:0;height:var(--tbh);display:flex;align-items:center;gap:8px;overflow:hidden;white-space:nowrap;
+  padding:0 0 0 10px;
+  background:color-mix(in srgb,var(--surface) 80%,var(--bg));border-bottom:1px solid var(--line);color:var(--fg);font-size:.78rem;line-height:1;
+  -webkit-app-region:drag;-webkit-user-select:none;user-select:none;cursor:default}
+html.tb-mac #topbar{padding:0 12px 0 78px} /* (the traffic lights) */
+html.tb.tb-full #topbar,html.tb body.m-rot #topbar{display:none}
+#topbar img{flex:none;width:16px;height:16px;border-radius:3px;-webkit-user-drag:none}
+#tbApp{flex:none;font-weight:600}
+#tbSong{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+#tbSong:empty{display:none}
+/* (1.0.29) The dev build (html.tb-dev: main.js DEV_BUILD): the app's name a moving rainbow and a rainbow ring around the
+   window — just for fun. The ring is a turning conic gradient seen through a 2 px frame (mask): turned by the compositor,
+   nothing is painted again. Hidden in full screen. */
+html.tb-dev #tbApp{background:linear-gradient(90deg,#ff3b3b,#ff9f1a,#ffe23b,#3bff6b,#3be7ff,#4b6bff,#c13bff,#ff3b3b) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:tbRainbow 3s linear infinite}
+@keyframes tbRainbow{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){html.tb-dev #tbApp{animation:none}}
+@keyframes mapRing{to{transform:rotate(1turn)}}
+#devRing{display:none}
+#devRing i{position:absolute;left:50%;top:50%;width:200vmax;height:200vmax;margin:-100vmax 0 0 -100vmax;background:conic-gradient(#ff3b3b,#ff9f1a,#ffe23b,#3bff6b,#3be7ff,#4b6bff,#c13bff,#ff3b3b);animation:mapRing 4s linear infinite;will-change:transform}
+@media (prefers-reduced-motion:reduce){#devRing i{animation:none}}
+html.tb-dev:not(.tb-full) #devRing{display:block;position:fixed;inset:0;z-index:2147483646;pointer-events:none;overflow:hidden;padding:2px;box-sizing:border-box;border-radius:8px;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude}
+/* (the ring follows the window's own rounded corners — Windows 11 rounds them by 8 px, the mask's hole by 6 —; a maximized
+   window has square corners, and so has the ring then) */
+html.tb-dev.tb-max #devRing{border-radius:0}
+/* ((1.0.29) the ring has a band of its own along the window's edge: the bar and #app are inset by it, so it never covers a
+   control — the page's coordinates count from #app (TB.x / TB.h, tbFit)) */
+html.tb-dev:not(.tb-full) body{--ring:2px}
+html.tb-dev:not(.tb-full) #topbar{left:var(--ring);right:var(--ring);top:var(--ring)}
+html.tb-dev:not(.tb-full) body:not(.m-rot) #app{top:calc(var(--tbh) + var(--ring));left:var(--ring);right:var(--ring);bottom:var(--ring)}
+html.tb-win.tb-idle #topbar>:not(#tbBtns),html.tb-win.tb-idle #tbBtns button:not(:hover){opacity:.55} /* (another window has the focus) */
+/* minimize / maximize (restore while maximized) / close: Windows' own sizes (46 × the bar), lines one screen pixel thin */
+#tbBtns{display:none}
+html.tb-win #tbBtns{display:flex;margin-left:auto;align-self:stretch;-webkit-app-region:no-drag}
+#tbBtns button{all:unset;box-sizing:border-box;width:46px;height:100%;display:flex;align-items:center;justify-content:center;color:var(--fg);cursor:default;transition:background-color .1s}
+#tbBtns svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1;shape-rendering:crispEdges;vector-effect:non-scaling-stroke}
+#tbBtns button:hover{background:color-mix(in srgb,var(--fg) 10%,transparent)}
+#tbBtns button:active{background:color-mix(in srgb,var(--fg) 18%,transparent)}
+#tbBtns #tbClose:hover{background:#c42b1c;color:#fff}
+#tbBtns #tbClose:active{background:#b22a1b;color:#fff}
+#tbMax .tb-r,html.tb-max #tbMax .tb-m{display:none}
+html.tb-max #tbMax .tb-r{display:inline}
+/* sizes given in vh inside #app: the window's height less the bar */
+html.tb body.bgm.bgm-fill:not(.phone){--viz-h:calc(100vh - var(--tbh))}
+html.tb :is(#airPanel,#airHelp){max-height:calc(100vh - var(--tbh) - var(--viz-h) - 40px)}
+html.tb body.dropping::after{top:calc(var(--tbh) + 12px)}
+/* the dialogs: centered in the window under the bar, never under it (their Close buttons would be under the system's
+   buttons), the dimming behind them too; and each one's greatest height less the bar */
+html.tb dialog:modal{top:var(--tbh);max-height:calc(100vh - var(--tbh) - 24px)}
+html.tb dialog::backdrop{top:var(--tbh)}
+html.tb :is(#vidDlg,#petPicDlg,#updDlg,#petSheetDlg,#plugDlg,#impDlg,#petTutDlg){max-height:calc(100vh - var(--tbh) - 24px)}
+html.tb #lyrEdDlg{height:min(760px,calc(100vh - var(--tbh) - 24px))}
+html.tb :is(#newsDlg,#petEdDlg){height:calc(100vh - var(--tbh) - 24px)}
+html.tb #newsPicDlg{height:calc(100vh - var(--tbh))}
+html.tb #petEdDlg .pd-how{max-height:calc(100vh - var(--tbh) - 48px)}
+html.tb #petEdDlg .pd-howcard>:is(canvas,img){height:clamp(120px,calc(100vh - var(--tbh) - 440px),350px)}
+html.tb #petTutDlg video{max-height:calc(100vh - var(--tbh) - 220px);max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)}
+html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)}
 </style>
 </head>
 <body>
+<!-- (1.0.29) The app's own top bar: the desktop app's main window only (shown by html.tb). The window is dragged by it;
+     Windows and Linux: its own minimize / maximize / close at the right (#tbBtns; a Mac has its traffic lights). Its
+     picture is the page's own icon (set by the script). -->
+<div id="topbar"><img id="tbIcon" alt=""><span id="tbApp">Multi Audio Player</span><span id="tbSong"></span><div id="tbBtns"><button type="button" id="tbMin" tabindex="-1" title="Minimize" aria-label="Minimize"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5.5h10"/></svg></button><button type="button" id="tbMax" tabindex="-1" title="Maximize" aria-label="Maximize"><svg class="tb-m" viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" rx="1"/></svg><svg class="tb-r" viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y="2.5" width="7" height="7" rx="1"/><path d="M2.5 2.5v-1a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-1"/></svg></button><button type="button" id="tbClose" tabindex="-1" title="Close" aria-label="Close"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M.5.5l9 9M9.5.5l-9 9"/></svg></button></div></div>
+<div id="devRing" aria-hidden="true"><i></i></div>
 <div id="app">
 <div id="panelBg" aria-hidden="true"></div>
 <main>
@@ -2401,8 +2479,11 @@ body.m-landscape.bgm #airHelp{top:auto}
 
   <section id="viewProjects" hidden>
     <h1>Projects</h1>
-    <p class="hint">Save the current audio, video, score (SVP, MIDI, VOCALOID, VoiSona, UST, USTX, MusicXML and the others the player reads) and all settings as a project, and reopen it any time. Files are copied into the app, so projects keep working even if the originals move.</p>
+    <p class="hint">Save the current audio, video, score (SVP, MIDI, VOCALOID, VoiSona, UST, USTX, MusicXML and the others the player reads) and its own settings (colors, lyric style, piano roll theme, sync) as a project, and reopen it any time. Files are copied into the app, so projects keep working even if the originals move.</p>
     <div class="psave"><input type="text" id="projName" placeholder="Project name" maxlength="80" aria-label="Project name"><button id="projSave" class="primary">Save</button></div>
+    <!-- (1.0.29) Save all settings: off, a project keeps only its own settings (PROJECT_OWN); on, every setting, and opening it puts them all back. Not a setting itself (outside #viewSettings): it shows the open project's choice. -->
+    <label class="op" id="projAllRow" title="Off: the project keeps only its own settings — tab and track colors, the lyric style, the piano roll theme, note colors and opacity, and its sync. On: it keeps every setting, and opening it puts them all back.">Save all settings <input autocomplete="off" type="checkbox" id="projAll"></label>
+    <p class="hint">A project always keeps its own settings: Tab colors, the track colors, Karaoke style, Lyrics font, Lyrics weight, Italic lyrics, the piano roll's Theme, Part colors and Note opacity, the parts' own note colors, and what lines its files up (Sync, Main lyrics, Loop a section). Every other setting is this device's, and opening a project leaves it alone. With this on, the project keeps every setting as it is now, and opening it puts them all back.</p>
     <p id="projStatus" class="hint"></p>
     <ul id="projList"></ul>
     <div class="dbg-row proj-io"><button id="projImport" title="Add the projects from a .mapproj file (made with Export)">Import…</button><button id="projExportAll" title="All your projects and their files in one .mapproj file — a backup, or to move them to another computer">Export all</button><button id="projExportNow" title="Nothing is loaded yet: add files or open a project first" disabled>Export current…</button><button id="mixSave" title="Add a track first" disabled>Save the mix…</button><button id="vidSave" title="Add a track or a score first" disabled>Save the video…</button><input type="file" id="projImportFile" accept=".mapproj" multiple hidden></div>
@@ -3001,21 +3082,57 @@ function screenAngle() {
   if (so && typeof so.angle === 'number') return so.angle;
   return typeof window.orientation === 'number' ? (window.orientation + 360) % 360 : 0;
 }
+/* (1.0.29) The desktop app's own top bar (#topbar; html.tb says there is one — see the styles). #app starts under it, so
+   #app's coordinates are the window's less the bar: TB.h is how far down #app starts (0 with no bar, in full screen, and
+   while #app is turned), measured by tbFit — updateMobileMode calls it, so every resize does. full: the window is in
+   full screen (main says so: F11, a Mac's green button), where the bar is hidden as in the page's own fullscreen. */
+const TB = { on: document.documentElement.classList.contains('tb'), full: false, h: 0, x: 0 };
+function tbFit() {
+  const r = TB.on && !rot.deg ? $('app').getBoundingClientRect() : null;
+  TB.h = r ? Math.max(0, r.top) : 0;
+  TB.x = r ? Math.max(0, r.left) : 0; // ((1.0.29) the dev build's ring band at the window's left edge)
+}
+tbFit();
+function tbSync() {
+  if (!TB.on) return;
+  const c = document.documentElement.classList, full = TB.full || inFs();
+  if (c.contains('tb-full') === full) return;
+  c.toggle('tb-full', full);
+  dispatchEvent(new Event('resize')); // (#app is taller or shorter by the bar: laid out again as when the window's size changes)
+}
+if (TB.on) {
+  const ico = document.querySelector('link[rel="icon"]');
+  if (ico) $('tbIcon').src = ico.href; else $('tbIcon').remove();
+  const c = document.documentElement.classList;
+  if (mapApp.onBar) mapApp.onBar(m => {
+    if (!m) return;
+    if ('full' in m) { TB.full = !!m.full; tbSync(); }
+    if ('max' in m) { c.toggle('tb-max', !!m.max); const b = $('tbMax'); b.title = m.max ? 'Restore' : 'Maximize'; b.setAttribute('aria-label', b.title); }
+    if ('active' in m) c.toggle('tb-idle', !m.active);
+  });
+  // (1.0.29) minimize / maximize / close of the app's own (Windows, Linux): the window does what the system's did
+  const press = what => () => { try { if (mapApp.barButton) mapApp.barButton(what).catch(() => {}); } catch (e) {} };
+  $('tbMin').onclick = press('min');
+  $('tbMax').onclick = press('max');
+  $('tbClose').onclick = press('close');
+  for (const b of $('tbBtns').children) { b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('dblclick', e => e.stopPropagation()); } // (the page keeps the keyboard: a click on them takes no focus)
+}
 /* #app's own size (CSS px). Swapped while it is turned. */
 const appW = () => rot.deg ? rot.vh : innerWidth;
-const appH = () => rot.deg ? rot.vw : innerHeight;
+const appH = () => rot.deg ? rot.vw : innerHeight - TB.h - TB.x; // ((1.0.29) less the bar, and the dev ring's band at the bottom — as wide as at the left)
 /* Rect of an element in #app's own (unturned) coordinates. */
 function lrect(el) {
   const r = el.getBoundingClientRect();
   if (rot.deg === 90) return { left: r.top, right: r.bottom, top: rot.vw - r.right, bottom: rot.vw - r.left, width: r.height, height: r.width };
   if (rot.deg === -90) return { left: rot.vh - r.bottom, right: rot.vh - r.top, top: r.left, bottom: r.right, width: r.height, height: r.width };
+  if (TB.h || TB.x) return { left: r.left - TB.x, right: r.right - TB.x, top: r.top - TB.h, bottom: r.bottom - TB.h, width: r.width, height: r.height }; // ((1.0.29) under the app's top bar, inside the dev ring's band)
   return r;
 }
 /* Pointer position in #app's coordinates. */
 function lpoint(e) {
   if (rot.deg === 90) return { x: e.clientY, y: rot.vw - e.clientX };
   if (rot.deg === -90) return { x: rot.vh - e.clientY, y: e.clientX };
-  return { x: e.clientX, y: e.clientY };
+  return { x: e.clientX - TB.x, y: e.clientY - TB.h };
 }
 function updateMobileMode() {
   let phone = IS_TOUCH && Math.min(innerWidth, innerHeight) < 600;
@@ -3042,6 +3159,7 @@ function updateMobileMode() {
   b.toggle('m-rot', !!turn);
   b.toggle('m-rot-cw', turn === 90);
   b.toggle('m-rot-ccw', turn === -90);
+  tbFit(); // ((1.0.29) the app's top bar: where #app starts now)
   b.toggle('m-locked', !!portraitLock);
   b.toggle('phone', phone);
   b.toggle('m-escape', escaped);
@@ -4315,6 +4433,7 @@ $('fsBtn').onclick = toggleFullscreen;
 function fsSync() {
   const on = inFs();
   document.body.classList.toggle('fs', on);
+  tbSync(); // ((1.0.29) no top bar in fullscreen)
   const b = $('fsBtn'), t = kh(on ? 'Exit fullscreen' : 'Fullscreen', 'F');
   b.dataset.tip = t;
   b.setAttribute('aria-label', t);
@@ -5836,7 +5955,7 @@ $('audioTrim').onchange = e => {
 };
 $('vidFit').onchange = e => {
   document.body.classList.toggle('vid-fill', e.target.value === 'cover');
-  const inset = e.target.value === 'inset';
+  const inset = e.target.value === 'inset' || plugSplit(); // (1.0.29, plugwrap: also with a plugin docked beside the picture)
   if (document.body.classList.contains('vid-inset') !== inset) { document.body.classList.toggle('vid-inset', inset); if (inset) requestAnimationFrame(vidBoxLoop); else placeVidBox(null); }
 };
 vidOffset.onchange = () => {
@@ -7542,8 +7661,11 @@ function rollWheel(e) {
     phone: !!mobileMode() || b.contains('phone'), mobileBuild: MOBILE_BUILD,
     loading: isLoading(), dialog: !!document.querySelector('dialog[open]'), dragging: dragging || !!SY.drag,
     song: !!svp && total() > 0, rollOn: rollEl.classList.contains('on'), box: B,
-    target: tg === $('app') || tg === $('lyrGrip') || tg === $('barGrip'), x: p.x, y: p.y,
+    target: tg === $('app') || tg === $('lyrGrip') || tg === $('barGrip') || (!!window.MAPVocalUI && MAPVocalUI.owns(tg)), x: p.x, y: p.y, // ((1.0.29, editor) or the editor's pointer layer over the roll)
   })) return;
+  // (1.0.29, sv2 input) Edit mode, as in Synthesizer V Studio 2: only Shift+wheel and a sideways wheel come here (the wheel alone scrolls the rows and
+  // Ctrl+wheel zooms: vocaleditui.js's own wheel) — a plain scroll through the song, Shift no faster, no first-time words
+  if (window.MAPVocalUI && MAPVocalUI.active && MAPVocalUI.owns(tg)) { edPan(wheelSecs(wheelPx(e.deltaX, e.deltaY, e.deltaMode, B.w), view.spp || 14 / B.w, false)); return; }
   const s = wheelSecs(wheelPx(e.deltaX, e.deltaY, e.deltaMode, B.w), view.spp || 14 / B.w, e.shiftKey);
   if (!s) return;
   if (!WHL.on) Object.assign(WHL, { on: true, t: songNow(), at: performance.now(), svp, play: wantPlay });
@@ -7560,6 +7682,25 @@ function rollWheel(e) {
 // (passive: nothing under the free area scrolls — #app and the page are overflow:hidden — so there is nothing to
 // prevent, and a passive listener never makes the side panel's own scrolling wait for the page)
 $('app').addEventListener('wheel', rollWheel, { passive: true });
+/* (1.0.29, sv2 input) The vocal editor's part of the page (vocaleditui.js: window.MAPVocalHost). edPan(s): the song
+   goes by s seconds the way the wheel moves it (the picture at once, the sound once it has been still) — the
+   middle-button drag (2D scroll), Shift+wheel, the playhead's keys (Left / Right, Ctrl+End) and Stop's way back. */
+function edPan(s) {
+  if (!s || !isFinite(s) || !svp || !(total() > 0) || isLoading() || dragging || SY.drag) return;
+  if (!WHL.on) Object.assign(WHL, { on: true, t: songNow(), at: performance.now(), svp, play: wantPlay });
+  WHL.t = Math.max(0, Math.min(total(), wheelNow() + s));
+  if (!wantPlay && !launching && !WHL.play && !ND.el) {
+    if (ENG.on) { ENG.pausedAt = WHL.t - audioOffset; if (FREE.on) freeReset(ENG.pausedAt); videoAt(WHL.t); }
+    else placeSong(WHL.t);
+    placeTell();
+  }
+  clearTimeout(WHL.timer);
+  WHL.timer = setTimeout(wheelLand, WHEEL_LAND);
+}
+window.MAPVocalHost = {
+  pan: edPan, toggle: () => togglePlay(), playing: () => playOn(),
+  loop: () => { const c = $('loopOn'); if (!c) return; c.checked = !c.checked; loopRead(); savePrefs(); loopSay(); }, // (Loop Mode, Alt+L: the section's switch)
+};
 /* Progress bar: transforms only, and the page is touched only when something changed. */
 let seekF = -1, seekTxt = '', lastPlayUI = null;
 function tickSeek() {
@@ -7905,8 +8046,18 @@ function afterHidden() {
   tracks.forEach(a => { a._err = undefined; a._wait = 0; });
   if (wantPlay && !launching && hasVideo && bg.getAttribute('src') && !videoWaiting(heardNow()) && bg.paused && performance.now() >= vsync.hold) playEl(bg); // (!launching: a start getting ready starts the video itself, timed)
 }
+/* (1.0.29) The app's top bar: the project that is open, else the first track's name, else the score's. */
+function tbTitle() {
+  if (!TB.on) return;
+  const bare = n => String(n || '').replace(/\.[^.]+$/, '');
+  const t = (currentProject && currentProject.name) || (tracks[0] ? bare(tracks[0]._name) : '') || (svp && svp.fileName ? bare(svp.fileName) : '');
+  const el = $('tbSong');
+  if (el.textContent !== t) el.textContent = t;
+}
+if (TB.on) setInterval(() => { try { tbTitle(); } catch (e) {} }, 1000); // (a project named, a score put in: no one place hears of them all; try: the first tick may come before the script's later parts have run)
 /* Lock-screen / headset controls */
 function updateMediaSession() {
+  try { tbTitle(); } catch (e) {}
   if (!('mediaSession' in navigator) || !window.MediaMetadata) return;
   const title = (currentProject && currentProject.name) ||
     (tracks[0] ? tracks[0]._name.replace(/\.[^.]+$/, '') : 'Multi Audio Player');
@@ -8049,6 +8200,7 @@ document.addEventListener('focusin', e => { e.target._byPointer = performance.no
 addEventListener('keydown', e => {
   if (MOBILE_BUILD) return; // (the mobile version has no keyboard shortcuts)
   if (document.querySelector('dialog[open]')) return; // (a dialog is up: the player behind it leaves every key alone, and Space and Enter reach its buttons)
+  if (window.MAPVocalUI && MAPVocalUI.active && MAPVocalUI.key(e)) return; // (1.0.29, editor) Edit mode on the piano roll: the keys are the editor's — all but Space (play / pause), Ctrl+S and typing
   const t = e.target, tag = t.tagName, k = e.key;
   if ((e.ctrlKey || e.metaKey) && !e.altKey && k.toLowerCase() === 's') { e.preventDefault(); saveProject(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -13468,10 +13620,12 @@ function rollBox(dt) {
     view.slide = 0;
     return { x: 0, w: L.W, y: 0, h: hh, limit: bottom, bar: false, m: 0, bgH: hh, bgX: 0, bgW: L.W, clipBottom: bottom };
   }
-  const vw = L.W;
+  const F = plugFree(); // (1.0.29, plugwrap: a plugin docked on the stage — the panel keeps to what it leaves free)
+  const vw = F ? Math.min(L.W, F.x1) : L.W;
   let left = Math.max(0, L.mainRight);
-  if (vw - left < 300) left = 0;
-  const limit = Math.min(L.H - 28, L.tabsTop) - 8;
+  if (vw - left < 300 && !F) left = 0;
+  if (F) left = Math.max(left, F.x0);
+  const limit = Math.min(L.H - 28, L.tabsTop, F ? F.y1 : Infinity) - 8;
   const bar = rollLayout.value === 'bar';
   view.mix = approach(view.mix, bar ? 1 : 0, dt, 0.12);
   view.pos = approach(view.pos, barPosSel.value === 'top' ? 1 : 0, dt, 0.12);
@@ -13479,13 +13633,13 @@ function rollBox(dt) {
   const m = ease(view.mix);
   const x = left + 12 * m, w = Math.max(200, vw - left - 24 * m);
   // (a small corner window: the panel fits it)
-  const fullY = 0, fullH = Math.max(document.body.classList.contains('bgm') ? 60 : 220, limit + 8 - fullY);
-  const vizTop = Math.min(L.H, L.vizTop + 1); // +1px tucks under the visualizer
+  const fullY = F && F.y0 > 0 ? F.y0 : 0, fullH = Math.max(document.body.classList.contains('bgm') ? 60 : F ? 80 : 220, limit + 8 - fullY); // (1.0.29, dock: under plugins docked at the top; beside docked plugins the panel may be lower than 220)
+  const vizTop = Math.min(L.H, L.vizTop + 1, F ? F.y1 : Infinity); // +1px tucks under the visualizer
   const fullBgH = Math.max(fullH, vizTop - fullY);
   const bh = Math.min(+barHeightIn.value, Math.max(140, limit - 24));
   const s = ease(view.slide), p = ease(view.pos);
   const bottomY = limit - bh + s * bh;   // slides down behind the tabs
-  const topY = 12 - s * (bh + 12);       // slides up off the top
+  const topY = fullY + 12 - s * (bh + 12); // slides up off the top (1.0.29, dock: the top of what docked plugins leave)
   const barY = bottomY + (topY - bottomY) * p;
   return { x, w, y: fullY + (barY - fullY) * m, h: fullH + (bh - fullH) * m, limit, bar, m,
            bgH: fullBgH + (bh - fullBgH) * m, bgX: x * m, bgW: x + w - x * m,
@@ -13863,9 +14017,55 @@ const vg = { fresh: false, clip: '', t: -1, still: 0 };
    right of the side panel (unless it leaves too little room), above the track tabs / visualizer, and
    clear of the lyrics bar (Bar layout). Followed every frame (panels slide, bars resize). */
 let vidBox = null;
+/* (1.0.29, plugwrap) The stage, for plugins docked in the player (plugindock.js): the part of the window nothing else
+   uses — right of the side panel, above the track tabs and the visualizer. In #app's coordinates (as layoutNow: under
+   the app's top bar — plugStageWin gives it in the window's, for plugindock.js); null: no stage to dock on (a phone
+   layout, the small player, a window too small, a video being saved). */
+function plugStage() {
+  if (mobileMode() || rollTarget) return null;
+  const b = document.body.classList, de = document.documentElement.classList;
+  if (b.contains('bgm') || de.contains('overlay') || de.contains('corner') || de.contains('pet')) return null;
+  const L = layoutNow();
+  let left = b.contains('no-controls') ? 0 : Math.max(0, L.mainRight);
+  if (L.W - left < 300) return null;
+  const tabsTop = b.contains('no-tabs') || !tracks.length || !(L.tabsTop > 0) ? L.H : L.tabsTop; // (hidden tabs measure 0)
+  const top = 0, bottom = Math.min(L.H, L.vizTop > 0 ? L.vizTop : L.H, tabsTop);
+  const w = L.W - left, h = bottom - top;
+  return w >= 320 && h >= 200 ? { x: left, y: top, w, h } : null;
+}
+/* The stage in the window's own CSS px (plugindock.js: its panels, the dragged wrapper's mouse): #app's, below the bar. */
+function plugStageWin() {
+  const S = plugStage();
+  return S && (TB.h || TB.x) ? { x: S.x + TB.x, y: S.y + TB.h, w: S.w, h: S.h } : S;
+}
+/* What the docked plugins leave of the stage ({ x0, x1, y0, y1 }, #app's coordinates as plugStage; null: nothing docked
+   takes room, or the middle group covers that room) — rollBox, freeVideoBox. (1.0.29, dock) Groups on any of the four
+   sides, each with its own size: plugindock.js layout(). */
+function plugFree() {
+  const D = window.MAPPlugDock;
+  return D && D.any && !rollTarget ? D.free(plugStage()) : null;
+}
+const plugSplit = () => { const D = window.MAPPlugDock; return !!(D && D.split); };
+/* A plugin was docked or popped out: with one on the left, right or bottom the video and the cover keep to the free
+   part (as Video fit → Beside the controls does), whatever Video fit says. */
+function plugDockLayout() {
+  const inset = $('vidFit').value === 'inset' || plugSplit();
+  if (document.body.classList.contains('vid-inset') !== inset) { document.body.classList.toggle('vid-inset', inset); if (inset) requestAnimationFrame(vidBoxLoop); else placeVidBox(null); }
+  markLayout(300);
+}
 function freeVideoBox() {
   const L = layoutNow();
   if (mobileMode()) return { x: 0, y: 0, w: L.W, h: Math.max(40, L.stageBottom) }; // phones: the picture area (above the visualizer)
+  const F = plugFree(); // (1.0.29, plugwrap)
+  if (F) { // (beside the docked plugins; the lyrics bar stays out of it as below)
+    const S = plugStage();
+    let top = Math.max(S ? S.y : 0, F.y0 || 0), bottom = F.y1; // (1.0.29, dock: y0 — plugins docked at the top)
+    const B = view.box;
+    if (B && B.bar && svp && rollEl.classList.contains('on') && !view.hidden && B.m > 0.5) {
+      if (view.pos > 0.5) top = Math.max(top, B.y + B.h + 6); else bottom = Math.min(bottom, B.y - 6);
+    }
+    return { x: F.x0, y: top, w: Math.max(40, F.x1 - F.x0), h: Math.max(40, bottom - top) };
+  }
   let left = document.body.classList.contains('no-controls') ? 0 : Math.max(0, L.mainRight);
   if (L.W - left < 300) left = 0;
   const tabsTop = document.body.classList.contains('no-tabs') || !tracks.length || !(L.tabsTop > 0) ? L.H : L.tabsTop; // (hidden tabs measure 0)
@@ -14426,6 +14626,7 @@ function rollGeo(G) {
   G.hide = S.hideRoll === 'always' || (S.hideRoll !== 'never' && (rollTarget ? !!rollTarget.vis : rollVisual()));
   G.bgK = G.hide ? 0 : Math.min(1, Math.max(0, G.uiB)) * S.bg / 100;
   G.keysW = S.keys && !G.hide && G.uiB > 0 ? Math.round(Math.min(96 * r, Math.max(26 * r, G.bw * (G.bw < h ? 0.09 : 0.055)))) : 0;
+  if (G.sv2) { G.hide = false; G.bgK = 1; G.keysW = Math.round(Math.min(40 * r, G.bw * 0.2)); } // (1.0.29, sv2 look) Edit mode: Studio 2's roll — always its own ground and its keyboard, whatever Settings says
   G.x0 = G.bx + G.keysW; G.aw = G.bw - G.keysW;
   G.playX = G.x0 + G.aw * S.playPos / 100; G.pps = G.aw / S.win;
   view.spp = r / G.pps; // (seconds per CSS px across: what one px of a wheel moves — rollWheel)
@@ -14443,9 +14644,11 @@ function rollGeo(G) {
     while (hi - lo < 11) { hi++; if (hi - lo < 11) lo--; }
     G.lo = lo; G.hi = hi;
   }
+  if (window.MAPVocalUI && MAPVocalUI.active && !rollTarget) MAPVocalUI.geoHook(G, view, S.win); // (1.0.29, editor) Edit mode: the rows and the zoom are the editor's (the camera stops following; never in a video being saved)
   G.rowH = h / (G.hi - G.lo + 1);
   G.nh = G.rowH * S.noteH / 100;
   G.ink = G.bgK >= 0.5 ? P.fg : G.fg; G.play = G.bgK >= 0.5 ? P.play : G.fg;
+  if (G.sv2) G.nh = G.rowH; // (1.0.29, sv2 look) Edit mode: a note fills its row, as in Studio 2
   G.top = G.y0 + 6 * r; G.bottom = G.y1 - 6 * r; // (what rollLoopBand measures by: the band fills the roll's height)
   return G;
 }
@@ -14612,6 +14815,7 @@ const rollAnchor = p => { const R = rlS(), G = R.G; R.anchor[0] = G.playX; R.anc
 function rollOver(G) {
   const R = rlS(), S = R.st, P = G.P, { now, x0, aw, y0, y1, r, sc, hi, rowH, nh, playX, pps, tL, tR } = G, h = y1 - y0;
   const N = svp.notes, parts = svp.names.length, rad = nh * S.round / 100, dim = S.dim / 100;
+  const vf = !rollTarget && window.MAPVocalUI && MAPVocalUI.active && MAPVocalUI.faint ? MAPVocalUI.faint : null; // (1.0.29, studio) Edit mode: the parts that are not being edited are drawn faintly (t → how strongly; never in a video being saved)
   const gl = gq >= 2 ? 0 : S.glow * sc, glAll = gl > 0 && gq < 1; // (Minimal graphics: no glow; Reduced: only round the note being sung and the curve)
   const i0 = firstAt(N, tL - 0.1 - svp.maxLen);
   for (let t = 0; t < parts; t++) R.cur[t] = NaN;
@@ -14634,7 +14838,7 @@ function rollOver(G) {
     if (y > y1 || y + nh < y0) continue;
     const C = rlPart(n.t, P), xa = playX + (n.s - now) * pps, w = Math.max(0.5, (n.e - n.s) * pps), past = now >= n.e, lit = on && S.hi, rd = Math.min(rad, w / 2, nh / 2);
     const gcol = S.glowCol === 'hi' ? C.hi : S.glowCol === 'white' ? '#ffffff' : C.base;
-    rc.globalAlpha = (past ? 1 - dim : on ? 1 : 0.95) * C.a * nop;
+    rc.globalAlpha = (past ? 1 - dim : on ? 1 : 0.95) * C.a * nop * (vf ? vf(n.t) : 1);
     rc.fillStyle = lit ? C.lift : C.base;
     if (gl > 0 && (glAll || lit)) { rc.shadowColor = gcol; rc.shadowBlur = gl * (lit ? 2.2 : past ? 0.3 : 0.75); }
     rc.beginPath();
@@ -14671,10 +14875,10 @@ function rollOver(G) {
     for (let t = 0; t < curves.length && t < parts; t++) {
       const L = curves[t];
       if (!L || !L.s || !L.s.length || L.s[L.s.length - 1] < v0 || L.s[0] > v1) continue;
-      const C = rlPart(t, P), ta = C.a, pa = Math.min(1, 1.1 - dim) * ta, cur = R.cur[t] === R.cur[t] ? R.cur[t] : now, col = S.pcol === 'own' ? S.pcolC : S.pcol === 'track' ? C.base : S.pcol === 'theme' && P.pitch ? P.pitch : C.hiMix; // (1.0.29: own — Your own)
+      const C = rlPart(t, P), ta = C.a * (vf ? vf(t) : 1), pa = Math.min(1, 1.1 - dim) * ta, cur = R.cur[t] === R.cur[t] ? R.cur[t] : now, col = S.pcol === 'own' ? S.pcolC : S.pcol === 'track' ? C.base : S.pcol === 'theme' && P.pitch ? P.pitch : C.hiMix; // (1.0.29: own — Your own)
       rc.strokeStyle = col;
       rc.shadowColor = col;
-      if (S.mode === 'static') rollRun(G, L, t, v0, v1, cur, pa, ta);
+      if (S.mode === 'static' || document.body.classList.contains('ve-on')) rollRun(G, L, t, v0, v1, cur, pa, ta); // ((1.0.29, editor) Edit mode: the whole curve, whatever Style says — a stroke ahead of the playhead shows at once)
       else {
         if (S.mode === 'always') rollRun(G, L, t, v0, v1, cur, pa * 0.35, ta * 0.35);
         if (gl > 0) rc.shadowBlur = gl * 0.7;
@@ -14728,11 +14932,11 @@ function rollOver(G) {
       const txt = S.lyPos === 'above' ? '' : S.lyPos === 'inside' ? c.fit : c.w <= avail ? c.word : '';
       if (txt) {
         rc.font = on ? F.in1 : F.in0;
-        rc.globalAlpha = (past ? 0.75 : 1) * C.a;
+        rc.globalAlpha = (past ? 0.75 : 1) * C.a * (vf ? vf(n.t) : 1);
         rollText(txt, xa + 5 * sc, y + nh / 2 + sc * 0.5, own || (on && S.hi ? C.txtLit : C.txt), S.lyOut, S.lyShadow, sc);
       } else if (S.lyPos !== 'inside' && c.fitA && (S.lyPos === 'above' || rowH >= 7 * r)) { // (Auto, in rows too low to read between — a low bar: no words above the notes)
         rc.font = on ? F.ab1 : F.ab0;
-        rc.globalAlpha = (past ? 0.55 : 1) * C.a;
+        rc.globalAlpha = (past ? 0.55 : 1) * C.a * (vf ? vf(n.t) : 1);
         if (on && gl > 0) { rc.shadowColor = C.base; rc.shadowBlur = gl * 0.6; }
         rollText(c.fitA, xa + 2 * sc, y - fsA * 0.7, own || G.ink, outA, S.lyShadow, sc);
         rc.shadowBlur = 0;
@@ -14825,6 +15029,184 @@ function rollOver(G) {
     rc.fillStyle = P.grid;
     rc.fillRect(kx + kw - 1, y0, 1, h); // (a soft line between the keys and the notes)
     rc.globalAlpha = 1;
+    rc.restore();
+  }
+}
+/* ---- (1.0.29, sv2 look) The roll while editing (body.ve-on), drawn as Synthesizer V Studio 2 draws its piano roll: flat
+   dark rows (the black keys' rows darker — with Scale Mode, the rows outside the scale), full-height bar lines, fainter
+   beat lines and grid lines, a ruler with the bar numbers, a real keyboard with its Cs named, the notes as flat
+   rectangles in the track's color with the word inside at the left (selected: brighter, a light outline; muted: gray),
+   the other parts' melody as thin lines, the pitch line thin and light over the notes, a light playhead with a small
+   marker in the ruler. The colors and what is selected come from the editor (vocaleditui.js: MAPVocalUI.look /
+   lines / noteState / view / head); the measures are rollGeo's. Nothing here is Studio 2's own art. ---- */
+function rlSv2P() { // (a theme's shape for what reads G.P while editing — the editor's tools and panels)
+  const R = rlS(), L = MAPVocalUI.look();
+  if (!R.sv2P || R.sv2P.of !== L) R.sv2P = { of: L, key: 'sv2', bg1: L.bg, bg2: L.bg, grid: '#8a8a8e', rowW: L.rowW, rowWA: 1, rowB: L.rowB, rowBA: 1, keyW: L.keyW, keyB: L.keyB, fg: L.ink, play: L.play, hi: '#ffffff', act: '#ffffff', actC: '#ffffff',
+    pitch: L.pitch, edge: '', palette: [L.part], isLight: false, keyInk: L.keyInk };
+  return R.sv2P;
+}
+const RL_SV2_FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+function rollSv2Under(G, bottom) {
+  const U = MAPVocalUI, L = U.look(), hd = U.head || { y: G.y0, ruler: 0, band: 0, status: 0 }, { x0, aw, y0, y1, r, hi, rowH } = G, h = y1 - y0, lw = Math.max(1, Math.round(r));
+  const loI = Math.floor(G.lo) - 1, hiI = Math.ceil(hi) + 1, scale = !!(U.view && U.view.scale);
+  rc.save();
+  rc.shadowBlur = 0; rc.globalAlpha = 1;
+  rc.fillStyle = L.panel; rc.fillRect(G.bx, hd.y, G.bw, bottom - hd.y); // (the editor's whole ground: the ruler, the panels under the rows)
+  if (hd.status) { rc.fillStyle = L.status; rc.fillRect(G.bx, bottom - hd.status, G.bw, hd.status); } // (the status bar's room)
+  rc.fillStyle = L.rowW; rc.fillRect(x0, hd.y + hd.ruler, aw, y1 - hd.y - hd.ruler);
+  // the rows
+  rc.save();
+  rc.beginPath(); rc.rect(x0, y0, aw, h); rc.clip();
+  const dark = p => (scale ? !U.inScale(p) : IS_BLACK[((p % 12) + 12) % 12]);
+  rc.fillStyle = L.rowB;
+  for (let p = loI; p <= hiI; p++) if (dark(p)) rc.fillRect(x0, Math.round(y0 + (hi - p) * rowH), aw, Math.round(y0 + (hi - p + 1) * rowH) - Math.round(y0 + (hi - p) * rowH));
+  rc.fillStyle = L.rowLine;
+  if (rowH > 6 * r) for (let p = loI; p <= hiI; p++) if (dark(p) === dark(p + 1)) rc.fillRect(x0, Math.round(y0 + (hi - p) * rowH), aw, lw); // (two rows alike, one over the other: a thin line between them — E and F, B and C)
+  rc.restore();
+  // the bar, beat and grid lines (the bars from the ruler down), and the bar numbers
+  const LN = U.lines(G);
+  rc.save();
+  rc.beginPath(); rc.rect(x0, hd.y, aw, y1 - hd.y); rc.clip();
+  for (let k = 2; k >= 0; k--) {
+    rc.fillStyle = k === 0 ? L.bar : k === 1 ? L.beat : L.grid;
+    const top = k === 0 ? hd.y : hd.y + hd.ruler;
+    for (const l of LN) if (l.k === k) rc.fillRect(l.x, top, lw, y1 - top);
+  }
+  if (hd.ruler > 8 * r) {
+    let gap = Infinity, last = null;
+    for (const l of LN) if (l.k === 0) { if (last != null) gap = Math.min(gap, l.x - last); last = l.x; }
+    let every = 1;
+    while (gap * every < 34 * r) every *= 2;
+    rc.font = '400 ' + (Math.round(11 * r * 10) / 10) + 'px ' + RL_SV2_FONT;
+    rc.fillStyle = L.rulerInk; rc.textAlign = 'left'; rc.textBaseline = 'middle';
+    for (const l of LN) if (l.k === 0 && (l.n - 1) % every === 0) rc.fillText(String(l.n), l.x + 6 * r, hd.y + hd.ruler / 2 + 0.5 * r);
+  }
+  rc.restore();
+  rc.save();
+  rc.beginPath(); rc.rect(x0, y0, aw, h); rc.clip();
+  const pageFg = G.fg;
+  G.fg = L.ink;
+  rollLoopBand(G, rollAt, x0, x0 + aw, false); // (Loop a section, under the notes)
+  G.fg = pageFg;
+  rc.restore();
+  G.pulse = 0;
+  rc.restore();
+}
+function rollSv2Fit(text, maxW) { // (a note's word cut at the note's end: as many letters as fit — no …, as Studio 2 clips it)
+  if (rc.measureText(text).width <= maxW) return text;
+  const ch = Array.from(text);
+  let lo = 0, hi = ch.length;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (rc.measureText(ch.slice(0, m).join('')).width <= maxW) lo = m; else hi = m - 1; }
+  return ch.slice(0, lo).join('');
+}
+function rollSv2Over(G) {
+  const R = rlS(), U = MAPVocalUI, L = U.look(), hd = U.head || { y: G.y0, ruler: 0, band: 0 }, V = U.view || { pitch: true }, { now, x0, aw, y0, y1, r, hi, rowH, playX, pps, tL, tR } = G, h = y1 - y0;
+  const N = svp.notes, parts = svp.names.length, lw = Math.max(1, Math.round(r)), st = U.noteState(), i0 = firstAt(N, tL - 0.1 - svp.maxLen), scale = !!(V && V.scale);
+  let own = -1;
+  for (let t = 0; t < parts; t++) { R.cur[t] = NaN; if (own < 0 && U.faint(t) === 1) own = t; }
+  R.actN = 0;
+  rc.save();
+  rc.beginPath(); rc.rect(x0, y0, aw, h); rc.clip();
+  rc.shadowBlur = 0; rc.lineJoin = 'round'; rc.lineCap = 'butt';
+  // the other parts' melody: thin lines in their own colors, behind the notes
+  for (let ni = i0; ni < N.length; ni++) {
+    const n = N[ni];
+    if (n.s > tR) break;
+    if (n.t === own || n.e < tL - 0.1) continue;
+    const f = U.faint(n.t);
+    if (!(f > 0)) continue;
+    const yc = y0 + (hi - n.p + 0.5) * rowH, t = Math.max(2 * r, Math.min(3 * r, rowH * 0.18));
+    rc.globalAlpha = 0.85; rc.fillStyle = U.look(n.t).other;
+    rc.fillRect(playX + (n.s - now) * pps, Math.round(yc - t / 2), Math.max(1, (n.e - n.s) * pps), Math.round(t));
+  }
+  rc.globalAlpha = 1;
+  // the notes of the part being edited: flat, in the track's color
+  const fs = Math.round(Math.max(8 * r, Math.min(12 * r, rowH * 0.72)) * 10) / 10, words = rowH >= 10 * r, font = '400 ' + fs + 'px ' + RL_SV2_FONT;
+  let T = R.sv2T;
+  if (!T) T = R.sv2T = new WeakMap();
+  for (let pass = 0; pass < 2; pass++) { // (the notes, then their words)
+    if (pass && !words) break;
+    if (pass) { rc.font = font; rc.textAlign = 'left'; rc.textBaseline = 'middle'; }
+    for (let ni = i0; ni < N.length; ni++) {
+      const n = N[ni];
+      if (n.s > tR) break;
+      if (n.t !== own || n.e < tL - 0.1) continue;
+      const yt = Math.round(y0 + (hi - n.p) * rowH), nh = Math.round(y0 + (hi - n.p + 1) * rowH) - yt;
+      if (yt > y1 || yt + nh < y0) continue;
+      const xa = playX + (n.s - now) * pps, w = Math.max(1, (n.e - n.s) * pps), s = st ? st(n) : 0;
+      if (!pass) {
+        const rd = Math.min(3 * r, w / 2, nh / 2);
+        rc.fillStyle = s & 2 ? L.mute : s & 1 ? L.noteSel : L.note;
+        rc.beginPath(); rc.roundRect(xa, yt, w, nh, rd); rc.fill();
+        if (s & 1 && w > 3 * lw) { rc.strokeStyle = s & 2 ? L.muteInk : L.noteLine; rc.lineWidth = lw; rc.beginPath(); rc.roundRect(xa + lw / 2, yt + lw / 2, w - lw, nh - lw, Math.max(0, rd - lw / 2)); rc.stroke(); }
+        continue;
+      }
+      const lab = n.lab || n.l;
+      if (!lab || xa + w < x0 || xa > x0 + aw) continue;
+      const av = Math.round(w - 7 * r);
+      if (av < fs * 0.5) continue;
+      let c = T.get(n);
+      if (!c) T.set(n, (c = {}));
+      if (c.lab !== lab || c.fs !== fs || c.av !== av) { c.lab = lab; c.fs = fs; c.av = av; c.fit = rollSv2Fit(String(lab), av); }
+      if (!c.fit) continue;
+      rc.fillStyle = s & 2 ? L.muteInk : s & 1 ? L.lyricSel : L.lyric;
+      rc.fillText(c.fit, xa + 5 * r, yt + nh / 2 + 0.5 * r);
+    }
+  }
+  // the pitch line of the part being edited: thin and light, over the notes
+  const curves = V.pitch && svp.pitch && own >= 0 ? svp.pitch[own] : null;
+  if (curves && curves.s && curves.s.length) {
+    const v0 = tL - 0.3, v1 = tR + 0.3;
+    rc.lineWidth = Math.max(1, r); rc.strokeStyle = L.pitch;
+    rollRun(G, curves, own, v0, v1, v0, 0.8, 0.8);
+    rc.globalAlpha = 1;
+  }
+  rc.restore();
+  // the playhead: a thin light line, its small marker in the ruler
+  rc.save();
+  rc.beginPath(); rc.rect(x0, hd.y, aw, y1 - hd.y); rc.clip();
+  rc.fillStyle = L.play; rc.globalAlpha = 0.9;
+  const px = Math.round(playX), mt = hd.y + Math.max(0, hd.ruler - 14 * r), mw = 9 * r, mh = Math.min(14 * r, hd.ruler);
+  rc.fillRect(px, mt + mh * 0.5, lw, y1 - mt - mh * 0.5);
+  if (hd.ruler > 8 * r) {
+    const cx = px + lw / 2, rr = 2.5 * r;
+    rc.globalAlpha = 1;
+    rc.beginPath();
+    rc.moveTo(cx - mw / 2, mt + rr); rc.arcTo(cx - mw / 2, mt, cx - mw / 2 + rr, mt, rr); rc.arcTo(cx + mw / 2, mt, cx + mw / 2, mt + rr, rr);
+    rc.lineTo(cx + mw / 2, mt + mh * 0.58); rc.lineTo(cx, mt + mh); rc.lineTo(cx - mw / 2, mt + mh * 0.58); rc.closePath();
+    rc.fill();
+  }
+  rc.restore();
+  // the keyboard: light white keys with their piano proportions, short dark black keys, each C named
+  const kw = G.keysW;
+  if (kw) {
+    const kx = G.bx, loI = Math.floor(G.lo) - 1, hiI = Math.ceil(hi) + 1, bw = Math.round(kw * 0.6), rowTop = p => y0 + (hi - p) * rowH;
+    const WK = [0, -1, 1, -1, 2, 0, -1, 1, -1, 2, -1, 3]; // (a white key's place in its group: C D E | F G A B)
+    const whiteKey = p => { const o = Math.floor(p / 12) * 12, m = p - o, g1 = m <= 4, nk = g1 ? 3 : 4, rows = g1 ? 5 : 7, base = rowTop(o + (g1 ? 0 : 5)) + rowH, kh = rows * rowH / nk, bot = base - WK[m] * kh; return [bot - kh, bot]; };
+    rc.save();
+    rc.fillStyle = L.panel; rc.fillRect(kx, hd.y, kw, y0 - hd.y); // (over the keys: the header's ground)
+    rc.beginPath(); rc.rect(kx, y0, kw, h); rc.clip();
+    rc.fillStyle = L.keyBed; rc.fillRect(kx, y0, kw, h);
+    for (let p = loI; p <= hiI; p++) {
+      if (IS_BLACK[((p % 12) + 12) % 12]) continue;
+      const [t, b] = whiteKey(p), ta = Math.round(t), ba = Math.round(b);
+      if (ba < y0 - rowH * 2 || ta > y1 + rowH * 2) continue;
+      rc.fillStyle = scale && !U.inScale(p) ? '#8c8b92' : L.keyW;
+      rc.fillRect(kx, ta + lw, kw - lw, ba - ta - lw);
+    }
+    for (let p = loI; p <= hiI; p++) {
+      if (!IS_BLACK[((p % 12) + 12) % 12]) continue;
+      const ta = Math.round(rowTop(p)), ba = Math.round(rowTop(p) + rowH);
+      rc.fillStyle = scale && U.inScale(p) ? '#4a4b50' : L.keyB;
+      rc.beginPath(); rc.roundRect(kx, ta + lw, bw, ba - ta - lw, [0, 2 * r, 2 * r, 0]); rc.fill();
+    }
+    if (rowH > 8 * r) {
+      rc.font = '500 ' + (Math.round(Math.min(rowH * 0.6, 9.5 * r) * 10) / 10) + 'px ' + RL_SV2_FONT;
+      rc.fillStyle = L.keyInk; rc.textAlign = 'right'; rc.textBaseline = 'middle';
+      for (let p = loI; p <= hiI; p++) if (((p % 12) + 12) % 12 === 0) rc.fillText(RL_C[Math.floor(p / 12) + 1] || '', kx + kw - 4 * r, y0 + (hi - p + 0.5) * rowH + 0.5 * r);
+      rc.textAlign = 'left';
+    }
+    rc.fillStyle = L.status; rc.fillRect(kx + kw - lw, y0, lw, h);
     rc.restore();
   }
 }
@@ -15239,17 +15621,145 @@ function paintRoll() {
   // (1.0.28, round 3) the piano roll, in its part of the panel (clear of the lyric rows): its background, rows and grid —
   // the singers' portraits over those, behind the notes — then the notes, the pitch curves, the words and the playhead
   const ry0 = below ? pt : pt + lyricH, ry1 = below ? lt : pb, G = rlS().G;
-  const rollOn = ry1 - ry0 > 52 * r && svp.notes.length > 0;
+  const rollOn = ry1 - ry0 > 52 * r && (svp.notes.length > 0 || !!svp.veOwn || !!svp.veNew); // ((1.0.29, studio) the editor's own score, or a new one, may have no notes yet: its grid, keys and rows show)
   view.spp = 0; // (the notes' scale, set by rollGeo: none drawn, the wheel goes by 14 s across)
   if (rollOn) {
     G.now = now; G.playing = playing; G.dt = dt; G.bx = bx; G.bw = bw; G.y0 = ry0; G.y1 = ry1; G.r = r; G.fg = fg; G.H = H; G.uiB = uiB; G.P = RP;
+    // (1.0.29, sv2 look) Edit mode (body.ve-on; never a video being saved): the roll is drawn as Synthesizer V Studio 2
+    // draws its piano roll — rollSv2Under / rollSv2Over, dark in both of the app's themes — whatever theme and look the
+    // roll has; leaving Edit mode brings those back (nothing of them is changed)
+    G.sv2 = !RT && !!window.MAPVocalUI && MAPVocalUI.active && !!MAPVocalUI.look && document.body.classList.contains('ve-on');
+    if (G.sv2) G.P = rlSv2P();
+    if (window.MAPVocalUI && !RT) MAPVocalUI.frame(G); // (1.0.29, editor) Edit mode: its toolbar above the notes, its panels below
     rollGeo(G);
-    rollUnder(G);
+    if (G.sv2) rollSv2Under(G, ry1); else rollUnder(G);
   }
-  drawPortraits(rc, now, rollOn ? G.x0 : bx, rollOn ? G.aw : bw, ry0, ry1); // (1.0.28: over the panel and the roll's background, clear of the lyrics and of the piano keys)
-  if (rollOn) rollOver(G);
+  if (!(rollOn && G.sv2)) drawPortraits(rc, now, rollOn ? G.x0 : bx, rollOn ? G.aw : bw, ry0, ry1); // (1.0.28: over the panel and the roll's background, clear of the lyrics and of the piano keys; (1.0.29, sv2 look) not while editing)
+  if (rollOn) { if (G.sv2) rollSv2Over(G); else rollOver(G); }
+  if (rollOn && window.MAPVocalUI && !RT) MAPVocalUI.paint(rc, G); // (1.0.29, editor) the Edit button; in edit mode the selection, the handles, what is dragged, the Snap grid, the tools' and panels' own drawing
   rc.restore();
   rc.restore();
+}
+/* (1.0.29, editor) The edited part, shown at once: sc — the editor's score for one part (vocaledit.js session.score():
+   notes { s, e, p, l } in score seconds; pitch: that part's curve, where it makes one) — takes the place of part t in
+   the loaded score, as scoreJoin puts parts together: the other parts stay as they are, the lyric lines, the ranges and
+   the part's pitch line are made again, a lyrics file goes on again. What was read from the file to time it again
+   (raw) is let go: the edited notes are the score now. false: nothing changed (no score, or no note would be left —
+   a score with no notes has no roll). */
+function edScore(sc, t) {
+  if (!svp || svp.lrcOnly || !sc || !Array.isArray(sc.notes)) return false;
+  const base = svp, n = base.names.length, mainV = mainSel.value;
+  if (!(t >= 0 && t < n)) return false;
+  if (sc.edited && sc.lyr instanceof Map && Array.isArray(sc.names) && sc.names.length === n) { // (vocaledit.js made the whole score, finishScore's own: it is the score, with what the page keeps on one)
+    if (!sc.notes.length && !base.veOwn && !base.veNew) return false;
+    for (const k of Object.keys(base)) if (!(k in sc) && !['raw', 'lyr0', 'txt', 'txtInfo', 'chunkKey', 'pet'].includes(k)) sc[k] = base[k];
+    svp = sc;
+    return edScoreIn(base, mainV);
+  }
+  const many = Array.isArray(sc.names) && sc.names.length > 1;
+  const notes = base.notes.filter(x => x.t !== t).map(x => ({ ...x }));
+  for (const x of sc.notes) if (!many || x.t === t) notes.push({ ...x, t });
+  if (!notes.length && !base.veOwn && !base.veNew) return false;
+  const fin = finishScore(notes, base.names.slice(), base.singers.slice(), base.grid);
+  const pitch = Array.isArray(base.pitch) ? base.pitch.slice() : [];
+  while (pitch.length < n) pitch.push(null);
+  pitch[t] = Array.isArray(sc.pitch) ? sc.pitch[many ? t : 0] || null : (fin.pitch && fin.pitch[t]) || null;
+  svp = Object.assign({}, base, fin, { lyr0: null, txt: null, txtInfo: null, chunkKey: null, pet: null, raw: null, edited: true, pitch });
+  return edScoreIn(base, mainV);
+}
+function edScoreIn(base, mainV) { // (the new score is in: its lyrics file on it again, the main lyrics as they were)
+  edRows(svp);
+  if (base.txt) lyricsOnto(svp, base.txt);
+  stopVoices();
+  parts.length = 0;
+  glow.prev = null;
+  const keepMain = mainV !== 'auto' && svp.counts.has(+mainV);
+  setMain(keepMain ? +mainV : svp.counts.has(base.main) ? base.main : svp.auto);
+  fillMainSelect();
+  if (keepMain) mainSel.value = mainV;
+  scoreCardSoon();
+  return true;
+}
+
+/* (1.0.29, studio) A score with no notes yet has no lowest and highest note: its rows are C3 to C6, around middle C. */
+function edRows(sc) { if (sc && !sc.notes.length) { sc.min = 48; sc.max = 84; sc.maxLen = 0; sc.end = 0; } return sc; }
+/* (1.0.29, studio) The editor's OWN score: every vocal track's part in one score (vocaleditui.js makes it — the edited
+   part as it is now, the others as their singers hold them), shown in place of the page's while a singer's part is
+   edited — and, with no score loaded and only singers that have no notes yet, as the empty roll the Edit button sits
+   on. sc: finishScore's shape (vocaledit.js session.score), or { notes, names, grid }; t: the part being edited (its
+   words are the main lyrics). The score it takes the place of is kept (veBefore) and comes back with edBack; a
+   project saves THAT one (projectOfNow). For pluginui.js it carries a singer's mark that names no track (edMark): a
+   singer's notes may take its place, as they take a singer's. false: not now (files are loading). */
+function edMark() { if (!edMark.f) { try { edMark.f = new File([], 'Vocal tracks'); } catch (e) { edMark.f = { name: 'Vocal tracks', size: 0 }; } edMark.f.mapFrom = { v: 1, track: '', plugin: '', sig: '', editor: true }; } return edMark.f; }
+function edOwn(sc, t) {
+  if (!sc || !Array.isArray(sc.notes) || !Array.isArray(sc.names) || !sc.names.length || isLoading()) return false;
+  const base = svp, own = !!(base && base.veOwn);
+  const fin = sc.lyr instanceof Map && sc.counts instanceof Map ? sc : Object.assign(finishScore(sc.notes, sc.names.slice(), Array.isArray(sc.singers) ? sc.singers.slice() : null, sc.grid || null), Array.isArray(sc.pitch) ? { pitch: sc.pitch } : {});
+  Object.assign(fin, { fileName: 'Vocal tracks', srcFile: edMark(), srcFiles: null, edited: true, raw: null, veOwn: true, veBefore: own ? base.veBefore || null : base || null, veMain: own ? base.veMain : mainSel.value });
+  if (own && base._plugs) fin._plugs = base._plugs;
+  svp = edRows(fin);
+  stopVoices();
+  parts.length = 0;
+  glow.prev = null;
+  setMain(svp.counts.has(t) ? t : svp.auto);
+  fillMainSelect();
+  if (own) scoreCardSoon(); else applyRoll(); // (a score where there was none, or another: the roll, the Score section and Settings follow)
+  return true;
+}
+/* (1.0.29, studio) … and back: the score the editor's own took the place of is the score again (none: no score). */
+function edBack() {
+  if (!svp || !svp.veOwn) return false;
+  const own = svp, mv = own.veMain;
+  svp = own.veBefore || null;
+  stopVoices();
+  parts.length = 0;
+  glow.prev = null;
+  if (svp) { const keep = mv != null && mv !== 'auto' && svp.counts.has(+mv); setMain(keep ? +mv : svp.counts.has(svp.main) ? svp.main : svp.auto); fillMainSelect(); if (keep) mainSel.value = mv; }
+  else fillMainSelect();
+  applyRoll();
+  retimeScore(false);
+  return true;
+}
+/* (1.0.29, studio) A new score made in the editor, with one part and no notes yet (a browser, or no singer: drawn by
+   hand, saved with Save edited score…): 120 beats a minute, 4/4. It is the user's own score from then on — only one
+   left with no notes at all goes again when the editing ends (edDrop). → false: there is a score already. */
+function edNew(name) {
+  if ((svp && !svp.veOwn) || isLoading()) return false;
+  if (svp) edBack();
+  if (svp) return false;
+  svp = edRows(Object.assign(finishScore([], [String(name || 'Vocal 1')], null, { tempo: [{ q: 0, bpm: 120 }], meter: [{ bar: 0, num: 4, den: 4 }] }), { fileName: 'New score', srcFile: null, srcFiles: null, edited: true, veNew: true }));
+  SCK.on = false; SCK.pos = 0;
+  parts.length = 0;
+  glow.prev = null;
+  setMain(svp.auto);
+  fillMainSelect();
+  applyRoll();
+  return true;
+}
+function edDrop() { // (the new score was left with no notes: no score)
+  if (!svp || !svp.veNew || svp.notes.length) return false;
+  svp = null; stopVoices(); applyRoll(); fillMainSelect(); retimeScore();
+  return true;
+}
+/* (1.0.29, studio) One more part, with no notes yet, at the end of the loaded score (the editor's New part) → its
+   number, or -1. The score object stays the same one (vocaledit.js's sessions of its other parts, and their undo
+   steps, go on: their group's own copy of the score gets the part too). */
+function edAddPart(name) {
+  if (!svp || svp.lrcOnly || svp.veOwn || isLoading()) return -1;
+  const t = svp.names.length, nm = String(name || 'Part ' + (t + 1)), seen = new Set();
+  for (const sc of [svp, svp.veGroup && svp.veGroup.root]) {
+    if (!sc || seen.has(sc) || !Array.isArray(sc.names) || sc.names.length !== t) continue;
+    seen.add(sc);
+    sc.names.push(nm);
+    if (Array.isArray(sc.singers)) sc.singers.push(singerOf('', null, nm));
+    if (Array.isArray(sc.pitch)) while (sc.pitch.length <= t) sc.pitch.push(null);
+  }
+  if (svp.veGroup && Array.isArray(svp.veGroup.parts)) while (svp.veGroup.parts.length <= t) svp.veGroup.parts.push(null);
+  if (svp.names.length !== t + 1) return -1;
+  svp.edited = true;
+  try { portUI(); } catch (e) {}
+  scoreCardSoon();
+  return t;
 }
 
 /* =====================================================================
@@ -18359,7 +18869,7 @@ function newsBig(p, from) {
 function newsBigFit() {
   const d = $('newsPicDlg'), img = $('newsPicImg'), w = img.naturalWidth, h = img.naturalHeight;
   if (!w || !h) return;
-  const vw = rot.deg ? innerHeight : innerWidth, vh = rot.deg ? innerWidth : innerHeight;
+  const vw = rot.deg ? innerHeight : innerWidth - 2 * TB.x, vh = rot.deg ? innerWidth : innerHeight - TB.h - TB.x; // ((1.0.29) less the app's top bar and the dev ring's band)
   const fw = (vw - 32) / w, fh = (vh - 32 - ($('newsPicCap').hidden ? 0 : 44)) / h;
   let k = Math.min(2, fw, fh);
   const pan = fw < 1.2 && Math.min(2, fh) > k * 1.3;
@@ -18419,8 +18929,9 @@ function disarmReset() {
   resetBtn.classList.remove('armed');
   resetBtn.textContent = 'Reset everything';
 }
-function resetSettings(keepDevice) {
+function resetSettings(keepDevice, all) { // (keepDevice: a project is opening — all: one saved with all settings)
   document.querySelectorAll('#viewSettings input[id], #viewSettings select[id]').forEach(el => {
+    if (keepDevice && !all && !projectOwn(el.id)) return; // (1.0.29: … every global setting stays as it is; only the project's own go back to their defaults, for the project to fill)
     if (keepDevice && deviceSetting(el.id)) return; // opening a project keeps this device's own settings
     if (keepDevice && el.id === 'stopTo') return; // (1.0.23: and When playback stops as you chose it — a project saved with it brings its own, applySettings; one saved before has none, and leaves yours alone)
     if (el.type === 'checkbox') el.checked = el.defaultChecked;
@@ -18451,7 +18962,7 @@ function dropFiles() {
   parts.length = 0;
   fillMainSelect();
 }
-function resetAll(keepDevice) {
+function resetAll(keepDevice, all) {
   if (!keepDevice && BGM.on) bgmStop(); // (Reset everything ends background mode; its songs loading reset the rest)
   if (!keepDevice && COVER.on) coverStop();
   if (!keepDevice && ND.want) ndSwitch(false); // (No-delay AirPlay is this device's too, like Speaker delay)
@@ -18460,7 +18971,7 @@ function resetAll(keepDevice) {
   vsync.lead = 0.15; vsync.go = 0.05;
   glow.prev = null;
   glow.flash = 0;
-  resetSettings(keepDevice);
+  resetSettings(keepDevice, all);
   applyAmbient();
   applyRoll();
   const compact = BGM.on && !mobileMode(); // (background mode's compact player keeps the controls and tabs away)
@@ -18547,7 +19058,7 @@ setInterval(filesUI, 300);
 
 /* =====================================================================
    Projects: save & reopen combinations (IndexedDB). A project = the audio tracks (volume,
-   loop, mute, visibility, hand-picked colours), the video, the score, every setting and the
+   loop, mute, visibility, hand-picked colours), the video, the score, the project's own settings (or every setting: collectSettings) and the
    speed / volume / visuals / tabs state. Copies of the files are stored too (each file once,
    even if used by several projects; files no project needs any more are cleaned up).
    Graphics, playback-engine and Debug options belong to the device, not to a project.
@@ -18559,6 +19070,7 @@ const deviceSetting = id => id.startsWith('dbg') || DEVICE_SETTINGS.includes(id)
 function clearCurrentProject() {
   currentProject = null;
   projName.value = '';
+  projSetAll(false); // (1.0.29: Save all settings shows the open project's choice; none open: off)
   renderProjects();
 }
 let dbPromise = null;
@@ -18641,10 +19153,36 @@ async function renameProject(id, name) {
   if (currentProject && currentProject.id === id) { currentProject.name = name; projName.value = name; }
   renderProjects();
 }
-function collectSettings() {
+/* @pure:scope begin */
+/* (1.0.29) Which settings are a project's own. Every setting is global — remembered on this device, and left alone when
+   a project opens — except these, which a project keeps and brings back:
+   - PROJECT_LOOK, the user's list: Tab colors (with its First tab / Last tab), Karaoke style, Lyrics font, Lyrics weight,
+     Italic lyrics, the piano roll's Theme, Part colors and Note opacity. (The track colors and the parts' own note
+     colors and opacities are not controls with an id: the project keeps them with its tracks and in rollParts.)
+   - SONG_OWN: what lines this song's files up — the Sync numbers, VoiSona timing, Main lyrics, Separate track speeds,
+     Loop a section. Never remembered on the device either (PREF_SKIP): they would put the next song out of step.
+   To move a setting between global and the project's own, change these two lists and nothing else.
+   A project saved with "Save all settings" (settingsAll: true) keeps every setting, and opening it applies them all.
+   One saved before 1.0.29 has every setting but no mark: only its own ones are applied. */
+const PROJECT_LOOK = ['tabColors', 'gradFrom', 'gradTo', 'lyricKara', 'lyricFont', 'lyricWeight', 'lyricItalic', 'rlTheme', 'rlPartCols', 'rlNoteOp'];
+const SONG_OWN = ['vidOffset', 'audioOffset', 'scoreOffset', 'scoreTpq', 'mainLyrics', 'freeSpeed', 'audioTrim', 'loopOn', 'loopA', 'loopB'];
+const PROJECT_OWN = [...PROJECT_LOOK, ...SONG_OWN];
+const projectOwn = id => PROJECT_OWN.includes(id);
+/* The settings of a project that count: all of them when it was saved with all settings, else only its own. */
+function projectSettings(settings, all) {
+  const out = {};
+  for (const [id, v] of Object.entries(settings && typeof settings === 'object' ? settings : {})) if (all || projectOwn(id)) out[id] = v;
+  return out;
+}
+/* @pure:scope end */
+const projSaveAll = () => { const c = $('projAll'); return !!(c && c.checked); }; // (Projects → Save all settings, as it stands)
+const projSetAll = on => { const c = $('projAll'); if (c) c.checked = !!on; };
+/* What a project saves: its own settings — or every one (all: Save all settings). projectOfNow's callers mark the
+   record (projMark) with the same answer. */
+function collectSettings(all = projSaveAll()) {
   const out = {};
   document.querySelectorAll('#viewSettings input[id], #viewSettings select[id]').forEach(el => {
-    if (deviceSetting(el.id)) return;
+    if (deviceSetting(el.id) || !(all || projectOwn(el.id))) return;
     out[el.id] = el.type === 'checkbox' ? el.checked : el.value;
   });
   return out;
@@ -18660,13 +19198,15 @@ function applySettings(s) {
   syncDeps();
   savePrefs();
 }
+function projMark(p) { if (projSaveAll()) p.settingsAll = true; return p; } // (1.0.29: saved with every setting — loadProject then applies them all)
 /* Settings are remembered on this device between sessions (localStorage — every desktop and phone
    browser, home-screen web apps and the desktop app; not in private / incognito windows, which
    forget by design). Not remembered: Graphics quality (it has its own key, 'map-gfx'), Debug, and
    the settings that belong to the files you load — video start, score start, VoiSona timing, main
-   lyrics — which would misalign the next song (projects keep those). Projects still apply their
-   own settings when opened, and those then become the remembered ones. */
-const PREF_KEY = 'map-settings', PREF_SKIP = ['gfxQuality', 'vidOffset', 'audioOffset', 'scoreOffset', 'scoreTpq', 'mainLyrics', 'freeSpeed', 'audioTrim', 'loopOn', 'loopA', 'loopB']; // ((1.0.28) Loop a section: the song's too)
+   lyrics — which would misalign the next song (projects keep those). A project opening applies its
+   own settings (PROJECT_OWN; every setting if it was saved with all of them), and those then become
+   the remembered ones. */
+const PREF_KEY = 'map-settings', PREF_SKIP = ['gfxQuality', ...SONG_OWN]; // ((1.0.28) Loop a section: the song's too)
 const prefSetting = id => !id.startsWith('dbg') && !PREF_SKIP.includes(id);
 let prefTimer = 0;
 function writePrefs() {
@@ -23470,6 +24010,7 @@ async function exportCurrent() {
     const name = (projName.value.trim() || (currentProject && currentProject.name) || String(first || '').replace(/\.[^.]+$/, '') || 'Project').slice(0, 80);
     if (window.MAPPluginUI) await MAPPluginUI.flush(); // (plugins, desktop app: each one's settings as they are now go into it)
     const now = Date.now(), { p, files } = projectOfNow({ id: currentProject ? currentProject.id : newId(), name, created: now, updated: now });
+    projMark(p); // (1.0.29: Save all settings, as for Save)
     say('Exporting…');
     if (currentProject) { const q = await getProject(currentProject.id).catch(() => null); if (q && q.dances) p.dances = q.dances; } // (the dances made for this song go with it, as its saved project has them)
     const ok = await Promise.all(files.map(f => f.file.slice(0, 1).arrayBuffer().then(() => true, () => false)));
@@ -23635,7 +24176,7 @@ async function editProject(id) {
     });
   }
   // settings: the Settings view's own rows, filled with the project's values (inert copies)
-  const S = p.settings || {};
+  const S = projectSettings(p.settings, p.settingsAll === true); // (1.0.29: the settings that count for it — its own, or all of them if it was saved with all settings)
   // Sync: the numbers as they mean now, for what the project has (they're stored as ever: saveProjectEdits)
   const au = syncRead(+S.audioOffset || 0, +S.audioTrim || 0);
   const nums = [...(p.tracks.length ? [['S', 'Audio (seconds)', au.S], ['C', 'Cut the start of the audio (seconds)', au.C]] : []),
@@ -23763,10 +24304,16 @@ function saveProject() {
   saveQ = run.catch(() => {});
   return run;
 }
-/* What's loaded right now as a project record — the tracks with their mix, the video, the score, every setting and the
+/* What's loaded right now as a project record — the tracks with their mix, the video, the score, the project's own settings (or every setting: collectSettings) and the
    speed / volume / visuals / tabs state — with its files as the store keeps them ({ key, name, file }, each once). head:
    its id, name, created and updated. Save stores it; Export current… packs it and stores nothing. */
-function projectOfNow(head) {
+function projectOfNow(head) { // ((1.0.29, studio) while the editor's own score shows — every vocal track's part, made from the singers, which the tracks keep —, the project keeps the score it took the place of)
+  const own = svp && svp.veOwn ? svp : null;
+  if (!own) return projectOfNow0(head);
+  svp = own.veBefore || null;
+  try { return projectOfNow0(head); } finally { svp = own; }
+}
+function projectOfNow0(head) {
   const files = new Map();
   const keep = f => { const k = fileKey(f); files.set(k, { key: k, name: f.name, file: f }); return k; };
   const p = {
@@ -23820,6 +24367,7 @@ async function saveProjectNow() {
       created: existing ? existing.created : now,
       updated: now,
     });
+    projMark(p); // (1.0.29: Save all settings — the box as it stands, also when another project of this name is updated)
     say('Saving…');
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     if (existing && existing.dances) p.dances = existing.dances; // (the dances made for this song in the pet editor stay with it: petSongDances keeps them in the record, not in what's loaded)
@@ -23835,7 +24383,8 @@ async function saveProjectNow() {
   }
 }
 let projGen = 0; // the latest "open project": an earlier one still loading stops at its next step
-async function loadProject(id, pre) { // pre: { p, recs } already read (background mode's next song)
+async function loadProject(id, pre) {
+  if (window.MAPVocalUI && MAPVocalUI.active) MAPVocalUI.leave(); // (1.0.29, editor) another project: the editing ends // pre: { p, recs } already read (background mode's next song)
   const my = ++projGen;
   try {
     const p = pre ? pre.p : await getProject(id);
@@ -23846,7 +24395,12 @@ async function loadProject(id, pre) { // pre: { p, recs } already read (backgrou
     const recs = pre ? pre.recs : await getFiles(projKeys(p));
     if (my !== projGen) return;
     const fileOf = k => (k && recs.get(k)) ? recs.get(k).file : null;
-    resetAll(true);
+    const all = p.settingsAll === true, own = projectSettings(p.settings, all); // (1.0.29: what it brings — its own settings, or every one if it was saved with all settings; one from before 1.0.29 has them all but no mark: its own only)
+    resetAll(true, all);
+    if (!all && typeof own.rlTheme === 'string') { // (its piano roll theme before its score comes: the score's arrival gives the roll the look of the theme in effect — rlSync — and that has to be this one, not the default the reset left)
+      const th = $('rlTheme');
+      if ([...th.options].some(o => o.value === own.rlTheme)) { th.value = own.rlTheme; th.dispatchEvent(new Event('change')); }
+    }
     let missing = 0;
     const props = [];
     for (const t of p.tracks) {
@@ -23857,7 +24411,7 @@ async function loadProject(id, pre) { // pre: { p, recs } already read (backgrou
     }
     if (p.video && !PET) { const f = fileOf(p.video); if (f) loadVideo(f); else missing++; } // (the pets' strip shows no video)
     if (p.cover) { const f = fileOf(p.cover); if (f) artOwn(f, true); else missing++; } // (1.0.25: the song's cover picture of your own)
-    if (p.settings && typeof p.settings.utauClean === 'boolean') { $('utauClean').checked = p.settings.utauClean; } // (1.0.28: its UTAU lyrics read the way the project has them — before the score, so it isn't read twice)
+    if (all && p.settings && typeof p.settings.utauClean === 'boolean') { $('utauClean').checked = p.settings.utauClean; } // (1.0.28: its UTAU lyrics read the way the project has them — before the score, so it isn't read twice)
     if (p.scores && p.scores.length) { // .ust parts
       const fs = p.scores.map(fileOf).filter(Boolean);
       missing += p.scores.length - fs.length;
@@ -23883,7 +24437,8 @@ async function loadProject(id, pre) { // pre: { p, recs } already read (backgrou
     if (svp && p.lyrics && typeof p.lyrics.text === 'string') setLyricsTxt({ name: String(p.lyrics.name || 'lyrics.txt'), text: p.lyrics.text }, true); // (its lyrics file, matched to the notes again)
     lxRestore(p); // (1.0.28: its .lrc file and what was edited in the lyrics)
     if (svp && svp.raw && p.state && p.state.tpqAuto) svp.raw.saved = p.state.tpqAuto; // (the Auto tempo decided before, so the moved numbers don't decide again. Before the settings: they re-time)
-    applySettings(p.settings); // after the score, so the "Main lyrics" choice exists
+    applySettings(own); // after the score, so the "Main lyrics" choice exists
+    if (!all) { try { rlSync(); } catch (e) {} } // (1.0.29: the theme is the project's and the look options under it are global — a theme other than the one they were last given brings its look, as picking it by hand does; the same theme: they stay as you have them. A project with all settings brings its own look and rlApplied)
     props.forEach((t, i) => restoreTrack(tracks[i], t));
     tracks.forEach(a => { const w = a._ptrack && a._ptrack.from; if (w && Array.isArray(w.keys)) { const fs = w.keys.map(fileOf); Object.defineProperty(a._ptrack, 'files', { value: fs.every(Boolean) ? fs : [], writable: true, configurable: true }); } }); // (1.0.21: a plugin track made by Open in… gets the score file(s) it was opened from back — beside its mark, out of what is written: projectOfNow keeps them by their keys)
     if (svp && Array.isArray(p.scorePlugins) && p.scorePlugins.length) svp._plugs = p.scorePlugins; // (the plugins that play the score: kept on it, as the tracks' are)
@@ -23908,6 +24463,7 @@ async function loadProject(id, pre) { // pre: { p, recs } already read (backgrou
     paintAllRanges();
     currentProject = { id: p.id, name: p.name };
     projName.value = p.name;
+    projSetAll(all); // (1.0.29: the box shows this project's choice, so Save / Ctrl+S keeps it as it was saved)
     updateMediaSession();
     renderProjects();
     syncNotify();
@@ -24759,6 +25315,16 @@ gqAuto = gfxSel.value === 'auto';
 updateMobileMode();
 applyGq(gqAuto ? (LOW_POWER ? 1 : 0) : GQ_VALUES.indexOf(gfxSel.value));
 if (window.MAPPluginUI) MAPPluginUI.init(); // (desktop app: Settings → Plugins and the score's Play with a plugin, before the settings are put back — pluginui.js)
+if (window.MAPPlugDock) MAPPlugDock.init({ stage: plugStageWin, say, toggle: togglePlay, layout: plugDockLayout }); // (1.0.29, Windows: plugins docked on the stage — plugindock.js)
+if (window.MAPVocalUI && !MOBILE_BUILD) MAPVocalUI.init({ app: $('app'), lpoint, say, saveBlob, getScore: () => svp, install: edScore, color: t => scoreCol(t), // (1.0.29, editor) the Edit mode on the piano roll — vocaleditui.js
+  // (1.0.29, studio) the editor's own score of every vocal track (own / back), the score it stands in for (base), a new score and a new part,
+  // the piano roll shown, a track's M and S as its row's buttons do them
+  own: edOwn, back: edBack, base: () => (svp && svp.veOwn ? svp.veBefore || null : svp), newScore: edNew, drop: edDrop, addPart: edAddPart, idle: () => !isLoading(),
+  showRoll: () => { if (!showRoll.checked) { showRoll.checked = true; applyRoll(); } },
+  mute: a => { if (!a || !tracks.includes(a)) return; a._muted = !a._muted; if (a._li) a._li.classList.toggle('muted', a._muted); applyGain(a); soloPaint(); updateAllCard(); },
+  solo: a => { if (!a || !tracks.includes(a)) return; a._solo = !a._solo; soloRefresh(); },
+  seek: t => { const T = total(); if (T > 0) seekTo(clamp01((t + scoreOffset) / T)); },
+  can: () => !mobileMode() && !BGM.on && !COVER.on && !SUBWIN && !inFs() && !isLoading() && !!svp && !svp.lrcOnly });
 if (window.MAPOpenUtau) MAPOpenUtau.init(); // (desktop app: the link with OpenUtau in Settings → Plugins, after the plugin screens — openutauui.js)
 setUpTips();
 loadPrefs(); // the settings from last time
