@@ -96,6 +96,8 @@ input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offse
 input[type=range]{-webkit-appearance:none;appearance:none;width:100px;height:24px;margin:0;background:transparent;cursor:pointer;--rt:color-mix(in srgb,var(--fg) 20%,transparent)}
 @supports selector(::-webkit-slider-thumb){
   input[type=range]{background:linear-gradient(var(--accent),var(--accent)) 0 50% / var(--fill,50%) 5px no-repeat,linear-gradient(var(--rt),var(--rt)) 0 50% / 100% 5px no-repeat}
+  /* (1.1.1, arrange) a slider with 0 in the middle (a track's volume in dB): lit from the middle to its value, a tick at the middle */
+  input[type=range][data-mid]{background:linear-gradient(to right,transparent var(--fa,50%),var(--accent) var(--fa,50%),var(--accent) var(--fb,50%),transparent var(--fb,50%)) 0 50% / 100% 5px no-repeat,linear-gradient(var(--rt),var(--rt)) 50% 50% / 2px 11px no-repeat,linear-gradient(var(--rt),var(--rt)) 0 50% / 100% 5px no-repeat}
 }
 input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:999px;background:transparent}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-5.5px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
@@ -218,9 +220,12 @@ body.no-seek #seek{transform:translateY(100%);visibility:hidden;transition:trans
 #sbar{position:relative;height:18px;cursor:pointer;touch-action:none}
 #sbar::before,#fill{content:"";position:absolute;left:0;bottom:0;height:4px;transition:height .1s}
 #sbar::before{right:0;background:color-mix(in srgb,var(--fg) 25%,transparent)}
-/* Progress moves with transforms only (no layout work every frame) */
-#fill{right:0;background:#f03;transform:scaleX(0);transform-origin:0 50%}
-#thumbPos{position:absolute;left:0;right:0;bottom:0;height:0;pointer-events:none}
+/* Progress moves with transforms only (no layout work every frame). (1.1.1) will-change: each on a layer of its own, which the
+   compositor moves — without it, the whole bar was painted and rasterized again every frame of a song (on the graphics
+   process's busiest thread: a quarter of its work while a song played). Looks the same (its moving edge pixel may differ
+   by 1 in 255). */
+#fill{right:0;background:#f03;transform:scaleX(0);transform-origin:0 50%;will-change:transform}
+#thumbPos{position:absolute;left:0;right:0;bottom:0;height:0;pointer-events:none;will-change:transform}
 #thumb{position:absolute;left:0;bottom:-5px;margin-left:-7px;width:14px;height:14px;border-radius:50%;background:#f03;transform:scale(0);transition:transform .1s,bottom .1s}
 #sbar:hover::before,#sbar:hover #fill,#sbar.drag::before,#sbar.drag #fill{height:8px}
 #sbar:hover #thumb,#sbar.drag #thumb{transform:scale(1);bottom:-3px}
@@ -319,6 +324,7 @@ main,#tabs,#rail{text-shadow:0 0 3px var(--halo,transparent),0 0 8px var(--halo,
 /* Track card: name + remove · play/pause + mute + volume · loop switch */
 .trow1{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.trename{flex:1;min-width:0;font:inherit;font-weight:500;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:2px 6px} /* (1.1.1, arrange) a track's name typed anew */
 .warnIco{color:#d39b00;cursor:help;flex:none}
 .trow2{display:flex;align-items:center;gap:10px;margin-bottom:10px}
 .trow2 input[type=range]{flex:1;width:auto;min-width:60px}
@@ -2543,7 +2549,7 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
       <label class="op" id="petVaryRow" hidden><span>Variety <span class="rv" id="petVaryTxt">40%</span></span><input autocomplete="off" type="range" id="petVary" min="0" max="100" step="5" value="40" title="0%: every time exactly the same · 100%: every time clearly different"></label>
       <p class="hint" id="petVaryHint" hidden>How much a pet's moves differ from one time to the next. Above 0%, no fall, landing, hop or wave is quite like the last: it takes a little longer or less long, goes a little further or less far, leans one way or the other. A landing also goes by how far the pet fell: a short drop is a small dip, a long one a deeper squash with one more small bounce, and now and then it takes a step to catch its balance. 0%: every time exactly the same, as before. Dances and animations you made yourself are not changed. Double-click the slider for 40%.</p>
       <div class="dbg-row"><button id="petCharsBtn" aria-expanded="false">Characters…</button><button type="button" id="petSheetBtn" aria-haspopup="dialog" title="Settings for singers whose picture is a pet sheet: a puppet that sings, blinks, gestures and hops" hidden>Animated pets…</button></div>
-      <div id="petPanel" hidden><p class="hint">The singers of the songs in the playlist above: only singers with a picture come on. Choose picture… or Change… gives one its picture (the pets on screen take it at once); Remove takes it away — that singer isn't shown any more. The list goes song by song, in the playlist's order. To change several singers at once, select their cards (click one; Ctrl+click adds one or takes it out; Shift+click takes all in between), then Choose picture… on any of them: one file goes to all of them, several files are handed out down the list, in the order of their names.</p><p class="pet-sum" id="petSum" role="status" hidden></p><div class="pet-tools" id="petTools" hidden><button type="button" id="petBankBtn">Voicebank pictures</button><button type="button" id="petKitBtn" title="Choose a folder: a new folder with the template, a finished sample and the guide is put there" hidden>Pet sheet kit…</button></div><p class="hint" id="petBankHint" hidden>Voicebank pictures gives each singer the picture that comes with its voicebank, if that voicebank is installed on this computer (OpenUtau, UTAU, Synthesizer V, VOCALOID or VoiSona). Singers who have a picture keep it unless you press again; with cards selected, only those change.</p><p class="hint" id="petKitHint" hidden>A pet sheet is a picture that moves: one PNG with the singer's parts on a grid (head, hair, body, eyes, mouths, arms and legs), which the player puts together as a puppet — its mouth follows the words it sings, it blinks, hops when you click it and swings when you pick it up. Pet sheet kit… puts a folder where you choose, with the template to draw over, a finished sample to try and a guide. Save your sheet as a PNG with a name that ends in .petsheet.png and give it to a singer with Choose picture…, like any picture; its card then says Animated.</p><div class="pet-tools" id="petSelBar" hidden><span id="petSelN"></span><button type="button" id="petSelPick" title="One file for all of them, or several files: one each, down the list, in the order of their names">Choose picture for all…</button><button type="button" id="petSelDel" title="Remove the selected singers' pictures: they aren't shown any more">Remove pictures</button><button type="button" id="petSelNone" title="Select nothing (Esc)">Clear selection</button></div><p class="pet-note" id="petNote" role="status" hidden></p><ul id="petList"></ul><input type="file" id="petPick" accept="image/*,.json" multiple hidden></div>
+      <div id="petPanel" hidden><p class="hint">The singers of the songs in the playlist above: only singers with a picture come on. Choose picture… or Change… gives one its picture (the pets on screen take it at once); Remove takes it away — that singer isn't shown any more. The list goes song by song, in the playlist's order. To change several singers at once, select their cards (click one; Ctrl+click adds one or takes it out; Shift+click takes all in between), then Choose picture… on any of them: one file goes to all of them, several files are handed out down the list, in the order of their names.</p><p class="pet-sum" id="petSum" role="status" hidden></p><div class="pet-tools" id="petTools" hidden><button type="button" id="petBankBtn">Voicebank pictures</button><button type="button" id="petKitBtn" title="Choose a folder: a new folder with the template, a finished sample and the guide is put there" hidden>Pet sheet kit…</button></div><p class="hint" id="petBankHint" hidden>Voicebank pictures gives each singer the portrait that comes with its voicebank, if that voicebank is installed on this computer (OpenUtau, UTAU, Synthesizer V, VOCALOID or VoiSona) and has a real portrait — never its square icon. Singers who have a picture keep it unless you press again; with cards selected, only those change. Portrait… on a card (a Synthesizer V, VOCALOID or VoiSona voice installed here) shows that voice's portrait and lets you give it a picture of your own, cropped to that program's portrait shape; the singer takes it at once, and the vocal editor shows it too.</p><p class="hint" id="petKitHint" hidden>A pet sheet is a picture that moves: one PNG with the singer's parts on a grid (head, hair, body, eyes, mouths, arms and legs), which the player puts together as a puppet — its mouth follows the words it sings, it blinks, hops when you click it and swings when you pick it up. Pet sheet kit… puts a folder where you choose, with the template to draw over, a finished sample to try and a guide. Save your sheet as a PNG with a name that ends in .petsheet.png and give it to a singer with Choose picture…, like any picture; its card then says Animated.</p><div class="pet-tools" id="petSelBar" hidden><span id="petSelN"></span><button type="button" id="petSelPick" title="One file for all of them, or several files: one each, down the list, in the order of their names">Choose picture for all…</button><button type="button" id="petSelDel" title="Remove the selected singers' pictures: they aren't shown any more">Remove pictures</button><button type="button" id="petSelNone" title="Select nothing (Esc)">Clear selection</button></div><p class="pet-note" id="petNote" role="status" hidden></p><ul id="petList"></ul><input type="file" id="petPick" accept="image/*,.json" multiple hidden></div>
       <p class="pet-sum" id="petWarn" role="status" hidden></p>
     </div>
     <p class="hint" id="plCoverHint" hidden>Cover the screen: instead of the small window, the visualizer and the piano roll play over your whole screen, with nothing behind them — your other windows show through, and the mouse goes straight through to them. The player waits in the taskbar as the remote control. The controls are in a little window in the bottom-right corner of the screen (the song, previous, play / pause and next, and ✕ to stop), and these keys work from any app while it plays: Ctrl+Alt+Space play / pause, Ctrl+Alt+Page Down next song, Ctrl+Alt+Page Up previous song, Ctrl+Alt+End stop — and the media keys on your keyboard.</p>
@@ -2573,7 +2579,7 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
 </nav>
 
 <div id="pet" aria-hidden="true"><svg class="pet-bubs"></svg></div>
-<dialog id="petPicDlg" aria-labelledby="petPicT" aria-describedby="petPicP"><h3 id="petPicT">Pictures for the singers</h3><p class="pp-intro" id="petPicP">Choose a picture of your own for each singer: it stands on your taskbar and sings their lines. A picture with see-through parts is trimmed, a plain background is cleared; other pictures become a sticker card. A pet sheet (a PNG named ….petsheet.png: see Pet sheet kit… in Characters…) is kept as it is and moves as a puppet. Singers left without a picture aren't shown. To change them later: Characters… in the Desktop pet settings.</p><ul id="petPicList"></ul><p class="pp-none" id="petPicNone" role="alert" hidden>None of the singers has a picture yet — choose at least one.</p><div class="pp-foot"><button type="button" id="petPicBank" title="Give each of these singers the picture that comes with its voicebank, if that voicebank is installed on this computer (OpenUtau, UTAU, Synthesizer V, VOCALOID or VoiSona)" hidden>Voicebank pictures</button><button type="button" id="petPicNo">Cancel</button><button type="button" id="petPicGo" class="primary">Start</button></div><input type="file" id="petPicFile" accept="image/*,.json" multiple hidden></dialog>
+<dialog id="petPicDlg" aria-labelledby="petPicT" aria-describedby="petPicP"><h3 id="petPicT">Pictures for the singers</h3><p class="pp-intro" id="petPicP">Choose a picture of your own for each singer: it stands on your taskbar and sings their lines. A picture with see-through parts is trimmed, a plain background is cleared; other pictures become a sticker card. A pet sheet (a PNG named ….petsheet.png: see Pet sheet kit… in Characters…) is kept as it is and moves as a puppet. Singers left without a picture aren't shown. To change them later: Characters… in the Desktop pet settings.</p><ul id="petPicList"></ul><p class="pp-none" id="petPicNone" role="alert" hidden>None of the singers has a picture yet — choose at least one.</p><div class="pp-foot"><button type="button" id="petPicBank" title="Give each of these singers the portrait that comes with its voicebank, if that voicebank is installed on this computer (OpenUtau, UTAU, Synthesizer V, VOCALOID or VoiSona) and has a real portrait — never its square icon" hidden>Voicebank pictures</button><button type="button" id="petPicNo">Cancel</button><button type="button" id="petPicGo" class="primary">Start</button></div><input type="file" id="petPicFile" accept="image/*,.json" multiple hidden></dialog>
 <dialog id="petSheetDlg" aria-labelledby="petSheetT" aria-describedby="petSheetP"><h3 id="petSheetT">Animated pets</h3><div class="ps-body">
   <p class="hint" id="petSheetP">Only for singers whose picture is a pet sheet: a puppet that sings, blinks, gestures and hops. Singers with a plain picture stay as they are. Pet sheet kit… in Characters… has what you need to draw one. Every change here shows at once on the pets on screen.</p>
   <label class="op">Mouth follows the words <input type="checkbox" id="petShWords" autocomplete="off" checked></label>
@@ -3038,7 +3044,7 @@ loadBox.addEventListener('transitionend', e => { if (e.target === loadBox && !lo
 
 /* Layout positions are read from the page only when something may have moved (resize, class
    changes, panel transitions), not every frame: reading them can force the browser to redo layout. */
-const lay = { dirty: true, liveUntil: 0, v: null };
+const lay = { dirty: true, liveUntil: 0, v: null, at: 0 };
 function markLayout(ms) {
   lay.dirty = true;
   if (ms) lay.liveUntil = Math.max(lay.liveUntil, performance.now() + ms);
@@ -3118,7 +3124,7 @@ if (TB.on) {
   for (const b of $('tbBtns').children) { b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('dblclick', e => e.stopPropagation()); } // (the page keeps the keyboard: a click on them takes no focus)
 }
 /* #app's own size (CSS px). Swapped while it is turned. */
-const appW = () => rot.deg ? rot.vh : innerWidth;
+const appW = () => rot.deg ? rot.vh : innerWidth - 2 * TB.x; // ((1.1.1) less the dev ring's band at both sides, as newsBigFit has it: #app is inset at the left and the right)
 const appH = () => rot.deg ? rot.vw : innerHeight - TB.h - TB.x; // ((1.0.29) less the bar, and the dev ring's band at the bottom — as wide as at the left)
 /* Rect of an element in #app's own (unturned) coordinates. */
 function lrect(el) {
@@ -3302,6 +3308,73 @@ function applyGain(a) {
   if (a._fixing) return; // a sync fade is running; it restores the right volume when done
   a._gain.gain.setTargetAtTime(heard(a) && a._on !== false ? a._vol : 0, actx.currentTime, 0.01);
 }
+/* (1.1.1, arrange) A track's volume as Synthesizer V Studio 2's knob has it: −24 dB … +24 dB, 0 dB (the file as it is) in
+   the middle — the track's slider, All tracks', the editor's Arrangement knob and the project editor's. _vol is still the
+   gain itself (1 = 0 dB, 2 = +6 dB), as the audio graph, the mixes made ahead (No-delay AirPlay, Save the mix…) and the
+   projects take it: a project saved before keeps its volumes exactly (0.5 = −6 dB), and one under −24 dB (0: silent) stays
+   so until its slider is moved. Over 0 dB nothing clips: the limiter at the end of the mix (LimiterCore, −1 dBFS) holds a
+   loud moment down instead — a track pushed far up is held there. Double-click a slider: back to 0 dB. */
+const VOL_DB = 24;
+function volDb(g) { return g > 0 && isFinite(g) ? 20 * Math.log10(g) : -Infinity; }
+function dbGain(db) { db = Math.max(-VOL_DB, Math.min(VOL_DB, +db || 0)); return db ? Math.round(Math.pow(10, db / 20) * 1e6) / 1e6 : 1; }
+function volWords(g) { const d = volDb(g); if (!isFinite(d)) return '−∞ dB'; const r = Math.round(d * 10) / 10; return r ? (r > 0 ? '+' : '−') + Math.abs(r).toFixed(1) + ' dB' : '0 dB'; }
+function volSlide(r, g) { // (a slider's place and words for gain g)
+  if (!r || !r.setAttribute) return;
+  const d = volDb(g), v = String(isFinite(d) ? Math.max(-VOL_DB, Math.min(VOL_DB, Math.round(d * 10) / 10)) : -VOL_DB);
+  if (r.value !== v) r.value = v;
+  r.title = 'Volume: ' + volWords(g) + ' · double-click: 0 dB';
+  r.setAttribute('aria-valuetext', volWords(g));
+  paintRange(r);
+}
+function setTrackVol(a, g) {
+  a._vol = g > 0 && isFinite(g) ? Math.round(Math.max(dbGain(-VOL_DB), Math.min(dbGain(VOL_DB), g)) * 1e6) / 1e6 : 0;
+  volSlide(a._li && a._li.querySelector('input.tvol'), a._vol);
+  applyGain(a);
+  updateAllCard();
+}
+/* (1.1.1, arrange) A track's own name. Double-click its name — on its card, or in the editor's Arrangement — and type one:
+   kept in projects ("title"), shown wherever the track's name is (its tab, its card, Settings → Track colors, the editor's
+   rows, part strip and menus, the plugin windows, the top bar). The file's name (_name) stays the track's key — what finds
+   a track's singer, its files in a project, Open in… — so nothing of that changes, and the name stays when the track's
+   voice changes. None of its own ('' — or the file's name typed back): the file's name, as before. */
+function trackTitle(a) { const t = a && typeof a._title === 'string' ? a._title.trim() : ''; return t || String((a && a._name) || '').replace(/\.[^.]+$/, ''); }
+function titlePaint(a) {
+  if (!a || !a._li) return;
+  const t = trackTitle(a), own = !!(a._title && a._title.trim()), card = own ? t : a._name, tip = (own ? t + ' (' + a._name + ')' : a._name) + ' — double-click to rename';
+  const put = (el, s) => { if (el && el.textContent !== s) el.textContent = s; };
+  const nm = a._li.querySelector('.name');
+  put(nm, card);
+  if (nm) nm.title = tip;
+  if (a._tab) { put(a._tab.querySelector('.tname'), t); a._tab.title = own ? t + ' (' + a._name + ')' : ''; }
+  if (a._crow) put(a._crow.querySelector('.cname'), t);
+}
+function setTrackTitle(a, name) {
+  if (!a || !tracks.includes(a)) return false;
+  const nm = String(name == null ? '' : name).replace(/\s+/g, ' ').trim().slice(0, 80), file = String(a._name || '').replace(/\.[^.]+$/, '');
+  const was = a._title || '';
+  a._title = nm && nm !== file && nm !== a._name ? nm : '';
+  if (a._title === was) return true;
+  titlePaint(a);
+  updateMediaSession(); // (the top bar's and the lock screen's name, where it is the first track's)
+  try { if (window.MAPVocalUI && typeof MAPVocalUI.redraw === 'function') MAPVocalUI.redraw(); } catch (e) {}
+  return true;
+}
+/* the name typed over the card's own (Enter or a click elsewhere keeps it, Esc: as it was) */
+function renameTrackUI(a) {
+  const nm = a && a._li && a._li.querySelector('.name');
+  if (!nm || nm.hidden) return;
+  const inp = document.createElement('input');
+  inp.type = 'text'; inp.className = 'trename'; inp.value = trackTitle(a); inp.maxLength = 80; inp.spellcheck = false;
+  inp.setAttribute('aria-label', 'The track’s name');
+  let done = false;
+  const end = keep => { if (done) return; done = true; const v = inp.value; inp.remove(); nm.hidden = false; if (keep) setTrackTitle(a, v); };
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); end(true); } else if (e.key === 'Escape') { e.preventDefault(); end(false); } });
+  inp.addEventListener('blur', () => end(true));
+  nm.hidden = true;
+  nm.after(inp);
+  inp.focus(); inp.select();
+}
+window.MAPTrackTitle = trackTitle;
 /* (1.0.25) M and S. A track is heard when it is shown, not muted, and — while any track is soloed — soloed itself.
    soloRefresh: after a solo changed, every track's level and every card's look (a solo changes the others). */
 function heard(a) { return a._show && !a._muted && (!a._solo ? !tracks.some(t => t._solo) : true); }
@@ -3317,6 +3390,8 @@ function soloPaint() {
   });
 }
 function soloRefresh() { tracks.forEach(t => { if (t._gain) applyGain(t); }); soloPaint(); updateAllCard(); }
+/* ((1.1.1) S: one track soloed at a time (the user's "only one at a time") — soloing one takes it off the others */
+function soloToggle(a) { const on = !a._solo; for (const t of tracks) t._solo = false; a._solo = on; soloRefresh(); }
 /* (1.0.25) Pan: where a track sits, −1 (all left) … 0 (the middle) … 1 (all right), in steps of 1%. Its knob, its sound
    (a StereoPanner after its volume: the meters and the visualizer see the track as it was) and the mix made ahead
    (No-delay AirPlay, Save the mix: ndAdd). tell: a hand moved it — say where it is now. */
@@ -3335,7 +3410,7 @@ function setTrackPan(a, p, tell) {
     k.setAttribute('aria-valuetext', panWords(p));
     k.title = 'Pan: ' + panWords(p) + PAN_TIP;
   }
-  if (tell && p !== was) say(a._name + ': ' + panWords(p), 900);
+  if (tell && p !== was) say(trackTitle(a) + ': ' + panWords(p), 900);
 }
 /* The knob's hands: a drag (up or right = right, 100 px from all left to the middle; it rests in the middle on the way
    past), the wheel (5% a notch), the arrow keys (5%; Home / End: all left / right), a double-click: the middle. */
@@ -3420,7 +3495,7 @@ allCard.innerHTML =
   '<button class="allMix" data-a="mix" title="Add a track first" disabled>Save the mix…</button><button class="allMix" data-a="video" title="Add a track or a score first" aria-label="Save the video…" disabled>Video…</button></div>' + // (1.0.25)
   '<div class="trow2"><button class="ibtn tplay" data-a="play" aria-label="Play / pause" title="Play / pause (Space)">' + ICON_PLAY + ICON_PAUSE + '</button>' +
   '<button class="ibtn tmute" data-a="mute" aria-label="Mute / unmute all tracks" title="Mute / unmute all tracks">' + ICON_VOL + ICON_MUTED + '</button>' +
-  '<input type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume of all tracks"></div>' +
+  '<input type="range" min="-24" max="24" step="0.1" value="0" data-mid="" aria-label="Volume of all tracks" title="Volume of all tracks · double-click: 0 dB"></div>' + // ((1.1.1, arrange) in dB, as each track's)
   '<label class="tloop"><input type="checkbox" data-a="loop"> Loop all</label>';
 const allVol = allCard.querySelector('input[type=range]'), allLoop = allCard.querySelector('[data-a=loop]');
 allCard.querySelector('[data-a=play]').onclick = () => togglePlay();
@@ -3431,15 +3506,15 @@ allCard.querySelector('[data-a=mute]').onclick = () => {
   updateAllCard();
 };
 allVol.oninput = () => {
-  const v = +allVol.value;
+  const v = dbGain(+allVol.value); // ((1.1.1, arrange) dB: every track at that level)
   tracks.forEach(a => {
     a._vol = v;
-    const r = a._li.querySelector('input.tvol');
-    r.value = v;
-    paintRange(r);
+    volSlide(a._li.querySelector('input.tvol'), v);
     applyGain(a);
   });
+  allVol.setAttribute('aria-valuetext', volWords(v));
 };
+allVol.addEventListener('dblclick', () => { allVol.value = '0'; allVol.oninput(); paintRange(allVol); });
 allLoop.onchange = () => {
   tracks.forEach(a => { a.loop = allLoop.checked; a._li.querySelector('[data-a=loop]').checked = allLoop.checked; });
   allLoop.indeterminate = false;
@@ -3453,7 +3528,9 @@ function updateAllCard() {
   allCard.classList.toggle('muted', tracks.every(a => a._muted));
   allCard.classList.toggle('playing', playOn());
   if (document.activeElement !== allVol) { // not while it's being dragged
-    allVol.value = tracks.reduce((sum, a) => sum + a._vol, 0) / tracks.length;
+    const db = tracks.reduce((sum, a) => { const d = volDb(a._vol); return sum + (isFinite(d) ? Math.max(-VOL_DB, Math.min(VOL_DB, d)) : -VOL_DB); }, 0) / tracks.length; // ((1.1.1, arrange) their average in dB)
+    allVol.value = String(Math.round(db * 10) / 10);
+    allVol.setAttribute('aria-valuetext', volWords(dbGain(db)));
     paintRange(allVol);
   }
   const loops = tracks.filter(a => a.loop).length;
@@ -3592,7 +3669,7 @@ function addTrack(file) {
     '<button class="tms" data-a="mute" aria-label="Mute this track" title="Mute (M)" aria-pressed="false">M</button>' + // (1.0.25: M and S, as a DAW has them)
     '<button class="tms" data-a="solo" aria-label="Solo this track" title="Solo (S): only the soloed tracks are heard" aria-pressed="false">S</button>' +
     '<div class="tpan" role="slider" tabindex="0" aria-label="Pan" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Center"></div>' + // (1.0.25: Pan)
-    '<input type="range" class="tvol" min="0" max="1" step="0.01" value="1" aria-label="Volume"></div>' +
+    '<input type="range" class="tvol" min="-24" max="24" step="0.1" value="0" data-mid="" aria-label="Volume" title="Volume: 0 dB · double-click: 0 dB"></div>' + // ((1.1.1, arrange) in dB, 0 in the middle: setTrackVol)
     '<div class="tspeed"><span>Speed</span><input type="range" class="tspd" min="0.25" max="3" step="0.05" value="1" aria-label="Speed of this track" title="Double-click: back to 1×"><span class="tspdv">1.00×</span></div>' +
     '<label class="tloop"><input type="checkbox" data-a="loop"> Loop</label>';
   li.querySelector('.name').textContent = file.name;
@@ -3611,10 +3688,12 @@ function addTrack(file) {
     soloPaint(); // (1.0.25: M's own look)
     updateAllCard();
   };
-  li.querySelector('[data-a=solo]').onclick = () => { audio._solo = !audio._solo; soloRefresh(); }; // (1.0.25)
+  li.querySelector('[data-a=solo]').onclick = () => soloToggle(audio); // (1.0.25; (1.1.1) one at a time)
   panKnob(audio, li.querySelector('.tpan'));
   li.querySelector('[data-a=loop]').onchange = e => { audio.loop = e.target.checked; updateAllCard(); };
-  li.querySelector('input.tvol').oninput = e => { audio._vol = +e.target.value; applyGain(audio); updateAllCard(); };
+  li.querySelector('input.tvol').oninput = e => setTrackVol(audio, dbGain(+e.target.value)); // ((1.1.1, arrange) the slider is in dB; _vol the gain)
+  li.querySelector('input.tvol').addEventListener('dblclick', () => setTrackVol(audio, 1));
+  li.querySelector('.name').addEventListener('dblclick', () => renameTrackUI(audio)); // ((1.1.1, arrange) the track's own name)
   const spd = li.querySelector('input.tspd');
   spd.oninput = () => setTrackSpeed(audio, +spd.value);
   spd.addEventListener('dblclick', () => setTrackSpeed(audio, 1));
@@ -3669,6 +3748,7 @@ function addTrack(file) {
 
   Object.assign(audio, { _li: li, _tab: tab, _crow: crow, _cin: cin, _warn: li.querySelector('.warnIco') });
   setTrackPan(audio, 0); // (1.0.25: the knob's look and words, now that the track has its card)
+  titlePaint(audio); // ((1.1.1, arrange) its name's tooltips: double-click to rename)
   list.appendChild(li);
   if (window.MAPPluginUI) MAPPluginUI.card(audio); // (desktop app: the card's Plugins button, pluginui.js)
   // Slide in once — only where it can be seen (a hidden panel would replay it every time it's opened)
@@ -3729,13 +3809,13 @@ function armRemove(a, byKey) {
     const next = document.activeElement === tab ? (tab.nextElementSibling || tab.previousElementSibling) : null;
     removeTrack(a);
     if (next) next.focus(); // keyboard users stay in the tab row
-    say('Removed ' + a._name);
+    say('Removed ' + trackTitle(a));
     return;
   }
   document.querySelectorAll('#tabs .tab.arm').forEach(disarmTab); // only one armed at a time
   tab.classList.add('arm');
   tab._armT = setTimeout(() => disarmTab(tab), 3000);
-  say((byKey ? 'Press Delete' : touchUI() ? 'Tap ×' : 'Click ×') + ' again to remove ' + a._name);
+  say((byKey ? 'Press Delete' : touchUI() ? 'Tap ×' : 'Click ×') + ' again to remove ' + trackTitle(a));
 }
 function slideIn(el, now) {
   if (!now) return;
@@ -3771,11 +3851,106 @@ $('allTab').onclick = () => {
   tracks.forEach(a => { a._show = true; applyGain(a); a._tab.setAttribute('aria-pressed', 'true'); });
 };
 
+/* (1.1.1) A canvas's frame written down instead of drawn, while nothing plays (canvasTape(ctx) → tape; tape.ctx stands in
+   for ctx). The same as the frame on the screen → nothing is drawn, and the graphics card has nothing to do (all through a
+   pause both canvases were drawn afresh every frame, the same picture each time, at nearly the card's playing cost); not
+   the same → it is drawn as written, exactly as it would have been. The same: every call and setting, in the same order
+   (numbers within a billionth — far below anything that can change a pixel). What can't be compared safely — a canvas
+   drawn in that doesn't say its version (_v), a video, a Path2D or an object as an argument — makes the frame drawn; a call
+   that reads (getImageData, getTransform…) draws what was written so far and goes on drawing directly. measureText
+   measures on a canvas of its own with the same text settings. tape.begin(key): from now on calls are written down;
+   tape.end(key) → true when nothing had to be drawn (key: what else the picture depends on — the canvas's size and
+   _ep, which goes up whenever its size is set: that clears it; another key, at the start or the end, → drawn);
+   tape.drop(): the canvas was drawn some other way. tape.ready(): false for a few frames after one that changed (a picture
+   that moves — a note dragged, a level falling — is drawn straight, not written down first, until it stands still again).
+   Between frames tape.ctx passes everything straight through. */
+const TAPE_DRAW = new Set(['save', 'restore', 'scale', 'rotate', 'translate', 'transform', 'setTransform', 'resetTransform', 'beginPath', 'closePath', 'moveTo',
+  'lineTo', 'bezierCurveTo', 'quadraticCurveTo', 'arc', 'arcTo', 'ellipse', 'rect', 'roundRect', 'fill', 'stroke', 'clip', 'fillRect', 'strokeRect', 'clearRect',
+  'fillText', 'strokeText', 'drawImage', 'setLineDash']);
+const TAPE_TEXT = ['font', 'letterSpacing', 'wordSpacing', 'fontKerning', 'fontStretch', 'fontVariantCaps', 'textRendering', 'direction', 'textAlign', 'textBaseline', 'lang'];
+function canvasTape(ctx) {
+  const T = { rec: false, live: false, must: false, ops: [], last: null, lastKey: null, key: null, st: {}, stack: [], mc: null, cool: 0 };
+  const P = Object.getPrototypeOf(ctx), o = {}, props = [];
+  const real = v => { // (a gradient written down → the canvas's own, made once)
+    if (!v || !v._g) return v;
+    if (!v._r || v._rn !== v.s.length) { v._r = ctx[v._g](...v.a); for (let i = 0; i < v.s.length; i += 2) v._r.addColorStop(v.s[i], v.s[i + 1]); v._rn = v.s.length; }
+    return v._r;
+  };
+  const play = ops => { for (const op of ops) { if (op[0] === '=') ctx[op[1][0]] = real(op[1][1]); else ctx[op[0]].apply(ctx, op[1]); } };
+  const live = () => { if (!T.rec) return; T.rec = false; T.live = true; play(T.ops); T.ops = []; }; // (from here on: straight to the canvas)
+  const plain = x => x === null || typeof x !== 'object' || Array.isArray(x) || !!x._g;
+  const keep = x => (Array.isArray(x) ? x.slice() : x);
+  for (const n of Object.getOwnPropertyNames(P)) {
+    if (n === 'constructor') continue;
+    const d = Object.getOwnPropertyDescriptor(P, n);
+    if (d.get || d.set) {
+      if (d.set) props.push(n);
+      Object.defineProperty(o, n, { enumerable: true, get: () => (T.rec && d.set ? T.st[n] : ctx[n]), set: v => { if (T.rec) { T.st[n] = v; T.ops.push(['=', [n, v]]); } else ctx[n] = real(v); } });
+    } else if (typeof d.value === 'function') {
+      if (/^create(Linear|Radial|Conic)Gradient$/.test(n)) o[n] = (...a) => (T.rec ? { _g: n, a, s: [], addColorStop(k, col) { this.s.push(k, String(col)); } } : ctx[n](...a));
+      else if (n === 'measureText') o[n] = t => {
+        if (!T.rec) return ctx.measureText(t);
+        const m = T.mc || (T.mc = document.createElement('canvas').getContext('2d'));
+        for (const k of TAPE_TEXT) if (k in m && T.st[k] !== undefined && m[k] !== T.st[k]) m[k] = T.st[k];
+        return m.measureText(t);
+      };
+      else if (TAPE_DRAW.has(n)) o[n] = (...a) => {
+        if (!T.rec) return ctx[n](...a.map(real));
+        const op = [n, a.map(keep), null];
+        if (n === 'drawImage') {
+          const im = a[0];
+          if (typeof HTMLImageElement !== 'undefined' && im instanceof HTMLImageElement) op[2] = im.currentSrc + '|' + im.complete;
+          else if (typeof HTMLVideoElement !== 'undefined' && im instanceof HTMLVideoElement) T.must = true;
+          else if ((typeof HTMLCanvasElement !== 'undefined' && im instanceof HTMLCanvasElement) || (typeof OffscreenCanvas !== 'undefined' && im instanceof OffscreenCanvas)) { if (typeof im._v === 'number') op[2] = im._v; else T.must = true; }
+          if (!a.slice(1).every(plain)) T.must = true;
+        } else if (!a.every(plain)) T.must = true; // (a Path2D, a DOMMatrix…)
+        if (n === 'save') T.stack.push(Object.assign({}, T.st));
+        else if (n === 'restore' && T.stack.length) T.st = T.stack.pop();
+        T.ops.push(op);
+      };
+      else o[n] = (...a) => { live(); return ctx[n](...a); };
+    }
+  }
+  const num = (x, y) => x === y || (typeof x === 'number' && typeof y === 'number' && (Math.abs(x - y) <= 1e-9 * Math.max(1, Math.abs(x), Math.abs(y)) || (x !== x && y !== y)));
+  const eq = (x, y) => {
+    if (num(x, y)) return true;
+    if (Array.isArray(x)) return Array.isArray(y) && x.length === y.length && x.every((v, i) => eq(v, y[i]));
+    return !!(x && y && x._g && x._g === y._g && eq(x.a, y.a) && eq(x.s, y.s));
+  };
+  const same = (A, B) => {
+    if (A.length !== B.length) return false;
+    for (let i = 0; i < A.length; i++) { const a = A[i], b = B[i]; if (a[0] !== b[0] || a[2] !== b[2] || !eq(a[1], b[1])) return false; }
+    return true;
+  };
+  return {
+    ctx: o,
+    begin(key) {
+      T.rec = true; T.live = false; T.must = false; T.ops = []; T.stack = []; T.key = key;
+      for (const n of props) T.st[n] = ctx[n];
+    },
+    end(key) {
+      if (!T.rec) { T.last = null; return false; } // (it went straight to the canvas)
+      T.rec = false;
+      const ops = T.ops;
+      T.ops = [];
+      if (!T.must && T.last && key === T.key && key === T.lastKey && same(ops, T.last)) return true;
+      if (T.last) T.cool = 8; // (it changed: the next frames are drawn straight)
+      play(ops);
+      T.last = T.must ? null : ops;
+      T.lastKey = key;
+      return false;
+    },
+    drop() { T.last = null; },
+    ready() { if (T.cool > 0) { T.cool--; T.last = null; return false; } return true; },
+  };
+}
+
 /* =====================================================================
    Visualizer
    Styles: Settings → Visualizer style, click the visualizer, or press C.
    ===================================================================== */
-const cv = $('viz'), c = cv.getContext('2d');
+const cv = $('viz'), vizC = cv.getContext('2d');
+let c = vizC, vizTape = null; // ((1.1.1) let: while nothing plays, the visualizer's tape stands in for it — canvasTape)
 const am = $('amb'), ac = am.getContext('2d');
 const ambBox = $('ambient');
 let hasVideo = false;
@@ -3794,6 +3969,43 @@ function fit() {
   if (cv.width === w && cv.height === h) return false;
   cv.width = w;
   cv.height = h;
+  cv._ep = (cv._ep || 0) + 1; // ((1.1.1) the canvas was cleared: its tape draws the next frame — canvasTape)
+  return true;
+}
+/* (1.1.1) Small pictures read off the page's thread. getImageData on a picture the graphics card holds makes the page
+   wait until the card has finished EVERYTHING queued before it (the visualizer, the piano roll, the video): 3–4 ms of the
+   page's thread each time on a fast computer, many more on a slow card — and 20 times a second for the glow. Here the
+   picture is handed to a worker (createImageBitmap: nothing is read back on the page), which draws it into a canvas of
+   its own kept in memory, at the size asked, and reads that: the same numbers the page's own canvas gave (checked frame
+   by frame against sampleGlow's), a few ms later. pxRead(src, w, h, fn) → false: not here (no Worker, OffscreenCanvas
+   or createImageBitmap, or it failed or went quiet) — the caller reads it itself, as before. fn(data) or fn(null):
+   it couldn't be read this time. */
+const PXR = { w: null, ok: typeof Worker === 'function' && typeof OffscreenCanvas === 'function' && typeof createImageBitmap === 'function', id: 0, wait: new Map(), gen: 0 };
+const PXR_CODE = 'const cs = new Map(); onmessage = e => { const m = e.data; let d = null; try { const k = m.w + "x" + m.h; let c = cs.get(k); if (!c) { c = new OffscreenCanvas(m.w, m.h).getContext("2d", { willReadFrequently: true }); cs.set(k, c); } c.clearRect(0, 0, m.w, m.h); c.drawImage(m.bm, 0, 0, m.w, m.h); d = c.getImageData(0, 0, m.w, m.h).data; } catch (err) { d = null; } try { m.bm.close(); } catch (err) {} postMessage({ id: m.id, d }, d ? [d.buffer] : []); };';
+function pxGone() { // (the worker can't do it, or went quiet: everything is read on the page again, as before)
+  PXR.ok = false;
+  if (PXR.w) { try { PXR.w.terminate(); } catch (e) {} PXR.w = null; }
+  const ws = [...PXR.wait.values()];
+  PXR.wait.clear();
+  for (const q of ws) try { q.fn(null); } catch (e) {}
+}
+function pxRead(src, w, h, fn) {
+  if (!PXR.ok) return false;
+  const old = PXR.wait.values().next().value;
+  if (old && performance.now() - old.at > 2000) { pxGone(); return false; } // (asked 2 s ago and never answered)
+  if (!PXR.w) {
+    try {
+      PXR.w = new Worker(URL.createObjectURL(new Blob([PXR_CODE], { type: 'text/javascript' })));
+      PXR.w.onmessage = e => { const m = e.data || {}, q = PXR.wait.get(m.id); if (!q) return; PXR.wait.delete(m.id); if (!m.d) { pxGone(); q.fn(null); return; } q.fn(m.d); };
+      PXR.w.onerror = ev => { try { ev.preventDefault(); } catch (x) {} pxGone(); };
+    } catch (e) { PXR.ok = false; PXR.w = null; return false; }
+  }
+  const id = ++PXR.id;
+  let bm;
+  try { bm = createImageBitmap(src); } catch (e) { return false; }
+  PXR.wait.set(id, { fn, at: performance.now() });
+  bm.then(b => { if (PXR.w && PXR.wait.has(id)) PXR.w.postMessage({ id, bm: b, w, h }, [b]); else { try { b.close(); } catch (e) {} } },
+    () => { const q = PXR.wait.get(id); PXR.wait.delete(id); if (q) q.fn(null); });
   return true;
 }
 function applyAmbient() {
@@ -3803,6 +4015,7 @@ function applyAmbient() {
     ambNow.fill(0);
     ambA.fill(0);
     ac.clearRect(0, 0, am.width, am.height);
+    PXR.gen++; // ((1.1.1) a sample still on its way from before is not taken)
   }
   am.style.display = show ? '' : 'none';
 }
@@ -3851,6 +4064,43 @@ function sampleGlow() {
     ambTinyC.drawImage(ambMid, 0, 0, AGW, AGH);
     d = ambTinyC.getImageData(0, 0, AGW, AGH).data;
   } catch (e) { return false; }
+  glowTake(d);
+  return true;
+}
+/* (1.1.1) The same, its reading off the page's thread (pxRead): ambMid and the grid are made on the graphics card as ever
+   (ambTinyG: a canvas there, where ambTiny's drawing was in fact done — the same numbers, checked frame by frame), and
+   the worker reads the grid as it is. then: once it is in (Light: blend it in). Taken at the same moments as before (a
+   picture is made of the grid at once; they come back in order, a few ms later). Before the first, glowCheck makes sure this browser gives the very same numbers both ways (a test
+   picture with half-see-through edges): if not, or no worker, sampleGlow — read on the page at once, as before. */
+const glowAsk = { ok: null }; // (ok: null — not checked yet · true · false — read on the page, as before)
+const ambTinyG = document.createElement('canvas');
+ambTinyG.width = AGW;
+ambTinyG.height = AGH;
+const ambTinyGC = ambTinyG.getContext('2d');
+function glowCheck() {
+  glowAsk.ok = false; // (until the check says otherwise)
+  try {
+    const p = document.createElement('canvas'); p.width = 64; p.height = 16;
+    const g = p.getContext('2d'), gr = g.createLinearGradient(0, 0, 64, 0);
+    gr.addColorStop(0, 'rgba(255,40,90,0.05)'); gr.addColorStop(0.5, 'rgba(40,200,255,0.6)'); gr.addColorStop(1, 'rgba(250,250,40,0.2)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(0, 16); for (let x = 0; x <= 64; x += 3) g.lineTo(x, 9 + 6 * Math.sin(x / 5)); g.lineTo(64, 16); g.fill();
+    g.lineWidth = 0.7; g.strokeStyle = 'rgba(255,255,255,0.8)'; g.shadowColor = '#f0f'; g.shadowBlur = 3; g.beginPath(); g.moveTo(0, 5.3); g.lineTo(64, 11.7); g.stroke();
+    ambTinyC.clearRect(0, 0, AGW, AGH); ambTinyC.drawImage(p, 0, 0, AGW, AGH);
+    const want = ambTinyC.getImageData(0, 0, AGW, AGH).data;
+    ambTinyGC.clearRect(0, 0, AGW, AGH); ambTinyGC.drawImage(p, 0, 0, AGW, AGH);
+    pxRead(ambTinyG, AGW, AGH, d => { glowAsk.ok = !!d && d.length === want.length && want.every((v, i) => v === d[i]); }); // (meanwhile the samples are read on the page)
+  } catch (e) {}
+}
+function glowSample(then) {
+  if (glowAsk.ok === null && PXR.ok) glowCheck();
+  if (glowAsk.ok && PXR.ok) {
+    try { ambMidC.clearRect(0, 0, 64, 16); ambMidC.drawImage(cv, 0, 0, 64, 16); ambTinyGC.clearRect(0, 0, AGW, AGH); ambTinyGC.drawImage(ambMid, 0, 0, AGW, AGH); } catch (e) { return; }
+    const gen = PXR.gen;
+    if (pxRead(ambTinyG, AGW, AGH, d => { if (d && gen === PXR.gen && glowOn()) { glowTake(d); if (then) then(); } })) return;
+  }
+  if (sampleGlow() && then) then();
+}
+function glowTake(d) { // (a grid's pixels, as getImageData gives them → the target)
   for (let i = 0; i < d.length; i += 4) {
     const A = Math.min(1, d[i + 3] / 255 * 1.6);
     const R = d[i], G = d[i + 1], B = d[i + 2], L = 0.2126 * R + 0.7152 * G + 0.0722 * B;
@@ -3860,7 +4110,6 @@ function sampleGlow() {
   glowBlur(ambA, ambB, 1, 0);
   glowBlur(ambB, ambA, 0, 1);
   glowFresh = true;
-  return true;
 }
 /* Move the shown glow (ambNow) a fraction k toward the target and draw it — only if it changed. */
 function renderGlow(k) {
@@ -3901,12 +4150,12 @@ function renderGlow(k) {
   ac.drawImage(ambPad, -cw, -ch, W + 2 * cw, H + 2 * ch);
   ac.filter = 'none';
 }
-function updateGlow() { // Light: sample and blend it in at once
-  if (glowOn() && sampleGlow()) renderGlow(0.5);
+function updateGlow() { // Light: sample and blend it in at once ((1.1.1) as it comes in: glowSample)
+  if (glowOn()) glowSample(() => { if (gq) renderGlow(0.5); });
 }
 function glowLoop() {
   if (gq) updateGlow();
-  else if (glowOn()) sampleGlow(); // Full: glowFrame does the drawing
+  else if (glowOn()) glowSample(); // Full: glowFrame does the drawing
   setTimeout(glowLoop, gq ? 250 : 50);
 }
 let glowAt = 0;
@@ -3929,6 +4178,7 @@ const blendW = new WeakMap();  // Blend: smoothed dominance per track
 // Analyser dB window (see addTrack). DB_K turns a difference on the 0…1 scale into a power ratio (exp).
 const AN_MIN_DB = -95, AN_MAX_DB = -8, DB_K = (AN_MAX_DB - AN_MIN_DB) / 10 * Math.LN10;
 const specCv = document.createElement('canvas'), specCtx = specCv.getContext('2d');
+specCv._v = 0; // ((1.1.1) up by one whenever its picture changes: the visualizer's tape compares it — canvasTape)
 function setViz(s) {
   vizStyle = VIZ_NAMES[s] ? s : 'area';
   if (vizSel.value !== vizStyle) savePrefs(); // (C cycles the style from the keyboard)
@@ -3936,6 +4186,7 @@ function setViz(s) {
   vizSel.value = vizStyle;
   caps = null;
   specCtx.clearRect(0, 0, specCv.width, specCv.height);
+  specCv._v++;
 }
 vizSel.onchange = () => setViz(vizSel.value);
 function cycleViz() {
@@ -4323,9 +4574,10 @@ const VIZ_DRAW = {
 
   // Scrolling history: low notes at the bottom, colour = loudest track, brightness = level.
   spectro(vis, w, h, r) {
-    if (specCv.width !== w || specCv.height !== h) { specCv.width = w; specCv.height = h; specX = 0; }
+    if (specCv.width !== w || specCv.height !== h) { specCv.width = w; specCv.height = h; specX = 0; specCv._v++; }
     const dx = Math.max(1, Math.round(2 * r));
     if (tracks.some(a => !a.paused)) { // freeze while paused
+      specCv._v++;
       specX = (specX + dx) % w;
       specCtx.clearRect(specX, 0, dx, h);
       const n = Math.max(24, Math.floor(h / (3 * r))), bh = h / n;
@@ -4358,7 +4610,7 @@ function drawViz(now) {
   // visuals hidden (V): nothing to draw — every track's analysis is an FFT on the main thread
   if (document.body.classList.contains('no-visuals') && !document.body.classList.contains('m-portrait')) {
     // (hidden for a while: its picture's memory goes — it's made again when it shows)
-    if (cv.width > 1 && performance.now() - (vizShownAt || 0) > 1500) { cv.width = cv.height = 1; }
+    if (cv.width > 1 && performance.now() - (vizShownAt || 0) > 1500) { cv.width = cv.height = 1; cv._ep = (cv._ep || 0) + 1; }
     return;
   }
   vizShownAt = performance.now();
@@ -4376,8 +4628,15 @@ function drawViz(now) {
   vizPeak += (fp - vizPeak) * (1 - Math.exp(-dt / (fp > vizPeak ? 0.05 : 3)));
   vizGain = vizSens * 0.8 / Math.max(0.45, vizPeak); // quiet parts are lifted at most ~1.8× (was 2.7×: noise filled the screen)
   const vis = tracks.filter(a => a._show);
-  if (vizStyle !== 'spectro') c.clearRect(0, 0, w, h);
-  (VIZ_DRAW[vizStyle] || VIZ_DRAW.area)(vis, w, h, r, dt);
+  // ((1.1.1) nothing playing: written down first, and drawn only if it isn't the picture already on the screen — canvasTape.
+  // Everything above and in the style's own drawing still runs: its levels and its smoothing go on as before)
+  const tp = !now && !playOn() && !tracks.some(a => !a.paused) && (vizTape || (vizTape = canvasTape(vizC))).ready() ? vizTape : null;
+  if (!tp && vizTape) vizTape.drop();
+  if (tp) { tp.begin(w + 'x' + h + '#' + (cv._ep || 0)); c = tp.ctx; }
+  try {
+    if (vizStyle !== 'spectro') c.clearRect(0, 0, w, h);
+    (VIZ_DRAW[vizStyle] || VIZ_DRAW.area)(vis, w, h, r, dt);
+  } finally { if (tp) { c = vizC; tp.end(cv.width + 'x' + cv.height + '#' + (cv._ep || 0)); } }
 }
 
 /* =====================================================================
@@ -4502,7 +4761,7 @@ setTip.hidden = true;
 setTip.setAttribute('role', 'tooltip');
 $('app').appendChild(setTip); // (inside #app, so it turns with the phone layouts; a dialog's tips are the dialog's own: showTip)
 const tipS = { for: null, timer: 0, warmUntil: 0, n: 0, pinned: false, all: [] };
-const TIP_STAY = new Set(['prefHint', 'syncSum', 'updStatus', 'updGetHint', 'dcStatus', 'syEmpty', 'syProjLine', 'syAuto', 'syWasText', 'projStatus', 'plPetOld', 'updDlgHint']);
+const TIP_STAY = new Set(['prefHint', 'syncSum', 'updStatus', 'updGetHint', 'dcStatus', 'syEmpty', 'syProjLine', 'syAuto', 'syWasText', 'projStatus', 'plPetOld', 'updDlgHint', 'vdHint', 'vdLeft', 'vdWho']); // ((1.1.1) Save the video's lines: what the choices make, the time left, the player waiting)
 /* Explanations whose "i" isn't on the row, heading or row of buttons just before them: [the explanation, what it explains].
    Two on one thing share its "i" (the one that applies shows: Plays in, Characters…). */
 const TIP_ON = [
@@ -5641,14 +5900,16 @@ function freePost(cmd, pos, at, keep, xf) {
 /* Switch engines: the same files, volumes and settings, re-added under the other engine. */
 function restoreTrack(a, k) {
   setTrackShift(a, syncNum(k.shift));
-  a._vol = k.vol;
-  a._li.querySelector('input.tvol').value = k.vol;
+  a._vol = typeof k.vol === 'number' && isFinite(k.vol) && k.vol >= 0 ? k.vol : 1; // ((1.1.1, arrange) the gain, as ever: its slider shows it in dB)
+  if (typeof volSlide === 'function') volSlide(a._li.querySelector('input.tvol'), a._vol); else a._li.querySelector('input.tvol').value = a._vol;
+  a._title = typeof k.title === 'string' ? k.title.trim().slice(0, 80) : ''; // ((1.1.1, arrange) the track's own name)
+  if (typeof titlePaint === 'function') titlePaint(a);
   if (FREE.on) setTrackSpeed(a, k.spd || 1);
   a.loop = !!k.loop;
   a._li.querySelector('[data-a=loop]').checked = !!k.loop;
   a._muted = !!k.muted;
   a._li.classList.toggle('muted', a._muted);
-  a._solo = !!k.solo; // (1.0.25: S)
+  a._solo = !!k.solo && !tracks.some(t => t !== a && t._solo); // (1.0.25: S; (1.1.1) one at a time — an older project with several: the first)
   setTrackPan(a, +k.pan || 0); // (1.0.25: Pan)
   a._show = k.show !== false;
   a._tab.setAttribute('aria-pressed', a._show);
@@ -5661,7 +5922,7 @@ function restoreTrack(a, k) {
   updateAllCard();
 }
 function rebuildTracks(useEng) {
-  const keep = tracks.map(a => ({ file: a._file, ouTrack: a._ou, vol: a._vol, loop: a.loop, muted: a._muted, solo: !!a._solo, pan: a._pan, show: a._show, color: a._color, custom: a._custom, spd: a._spd, shift: a._shift, plugins: a._plugs, plugTrack: a._ptrack }));
+  const keep = tracks.map(a => ({ file: a._file, ouTrack: a._ou, vol: a._vol, loop: a.loop, muted: a._muted, solo: !!a._solo, pan: a._pan, show: a._show, color: a._color, custom: a._custom, title: a._title, spd: a._spd, shift: a._shift, plugins: a._plugs, plugTrack: a._ptrack }));
   const at = nowT;
   pauseAll();
   ENG.rebuilding = true;
@@ -6906,7 +7167,7 @@ const sckLen = () => (svp && svp.end > 0 ? svp.end + Math.max(0, scoreOffset) + 
 function sckTime() { const t = SCK.on ? SCK.pos + (performance.now() - SCK.t0) / 1000 * rate : SCK.pos; return Math.max(0, Math.min(t, sckLen())); }
 function sckSet(t) { SCK.pos = Math.max(0, Math.min(t, sckLen())); SCK.t0 = performance.now(); }
 function sckRun(on) { SCK.pos = sckTime(); SCK.t0 = performance.now(); SCK.on = !!on; }
-const playOn = () => wantPlay || OUT.again || (SCK.on && scoreOnly()); // ((1.0.28) SCK: a score on its own, playing)
+const playOn = () => wantPlay || OUT.again || OUT.hold || (SCK.on && scoreOnly()); // ((1.0.28) SCK: a score on its own, playing)
 const RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 function mediaList() {
   if (tracks.length) return tracks.slice();
@@ -7300,6 +7561,7 @@ function pauseAll() {
   clearTimeout(pre.timer);
   wantPlay = false;
   OUT.again = false; // (a pause that isn't outRestart's own takes back the start it meant to make: it sets this after its own)
+  OUT.hold = false; // ((1.1.1, r5 play) … and ends a hold (MAPVocalHost.hold: the song held for a singer that still renders), paused: the hold sets this after its own pause)
   LOAD.resume = false;
   stopVoices(); // synth notes
   playToken++;
@@ -7684,11 +7946,13 @@ function rollWheel(e) {
 $('app').addEventListener('wheel', rollWheel, { passive: true });
 /* (1.0.29, sv2 input) The vocal editor's part of the page (vocaleditui.js: window.MAPVocalHost). edPan(s): the song
    goes by s seconds the way the wheel moves it (the picture at once, the sound once it has been still) — the
-   middle-button drag (2D scroll), Shift+wheel, the playhead's keys (Left / Right, Ctrl+End) and Stop's way back. */
-function edPan(s) {
-  if (!s || !isFinite(s) || !svp || !(total() > 0) || isLoading() || dragging || SY.drag) return;
+   playhead's keys (Left / Right, Ctrl+End) and Stop's way back; ((1.1.1, roll) and to a place: a press or a drag on the
+   editor's ruler, MAPVocalUI.view.seek. Shift+wheel and the middle button move the editor's own view now, not the song.) */
+function edPan(s, at) { // ((1.1.1, roll) at: a place instead (score seconds) — the editor's playhead put exactly where its ruler was clicked
+  if ((at == null ? !s || !isFinite(s) : !isFinite(at)) || !svp || !(total() > 0) || isLoading() || dragging || SY.drag) return;
   if (!WHL.on) Object.assign(WHL, { on: true, t: songNow(), at: performance.now(), svp, play: wantPlay });
-  WHL.t = Math.max(0, Math.min(total(), wheelNow() + s));
+  const base = wheelNow(); // (the scroll's own clock goes on from now either way)
+  WHL.t = Math.max(0, Math.min(total(), at == null ? base + s : at + scoreOffset));
   if (!wantPlay && !launching && !WHL.play && !ND.el) {
     if (ENG.on) { ENG.pausedAt = WHL.t - audioOffset; if (FREE.on) freeReset(ENG.pausedAt); videoAt(WHL.t); }
     else placeSong(WHL.t);
@@ -7699,8 +7963,61 @@ function edPan(s) {
 }
 window.MAPVocalHost = {
   pan: edPan, toggle: () => togglePlay(), playing: () => playOn(),
+  to: t => edPan(0, t), end: () => Math.max(0, total() - scoreOffset), // ((1.1.1, roll) the playhead to a place (score seconds); the song's end, as the editor's view counts
   loop: () => { const c = $('loopOn'); if (!c) return; c.checked = !c.checked; loopRead(); savePrefs(); loopSay(); }, // (Loop Mode, Alt+L: the section's switch)
 };
+/* (1.1.1, r5 play) The song HELD for a singer that has not rendered where the song is (vocalpipe.js; the user's "auto
+   pauses the playhead when it reaches an un-rendered part", as Synthesizer V Studio 2 waits there): the app's own pause
+   — every track, the video, the plugins stand still — that still counts as playing (playOn: the play button, Space and
+   the remote pause it; pauseAll then ends the hold, paused), and plays on from there by itself. hold(true) → whether the
+   song is held now; hold(false): it plays on; held() → whether it is. */
+Object.assign(window.MAPVocalHost, {
+  hold: on => {
+    if (!on) {
+      if (!OUT.hold) return false;
+      OUT.hold = false;
+      if (WHL.on) { WHL.play = false; wheelLand(); } // (a scroll over the roll still to land: it lands first, as before Play)
+      if (!wantPlay && tracks.length && !isLoading()) startAll(null);
+      return wantPlay;
+    }
+    if (OUT.hold && !wantPlay) return true;
+    if (!wantPlay || !tracks.length || dragging || WHL.on || OUT.busy || COVER.on || ND.el || ND.pend) return false; // (a seek bar being dragged, a scroll over the roll still to land, the sound device being opened, No-delay AirPlay: not held)
+    airPause(pauseAll);
+    OUT.hold = true; // (kept with OUT.again, the page's other "stopped only to be started again": playOn and pauseAll know both)
+    return true;
+  },
+  held: () => { if (OUT.hold && wantPlay) OUT.hold = false; return !!OUT.hold; }, // (something started the song during a hold — From start, a track's own button: it plays, the hold is over)
+});
+/* (1.1.1, arrange) … and the editor's Arrangement (vocalarrange.js): the app's tracks (its rows), where a track's sound
+   lies (score seconds), a track's volume and pan as its card's slider and knob set them, its M and S as its buttons do,
+   a score's part named anew. */
+Object.assign(window.MAPVocalHost, {
+  tracks: () => tracks.slice(),
+  span: a => { const d = a && a.duration; if (!(d > 0) || !isFinite(d)) return null; const from = audioOffset + (a._shift || 0) - scoreOffset; return { from, to: from + d / (a._spd > 0 ? a._spd : 1) }; },
+  trackVol: (a, v) => { if (a && tracks.includes(a)) setTrackVol(a, +v); }, // ((1.1.1, arrange) v: the gain, −24 … +24 dB)
+  volDb: VOL_DB, // (the knob's span either way, dB)
+  trackName: (a, name) => setTrackTitle(a, name), // ((1.1.1, arrange) the track's own name ('': the file's again) → done?
+  trackTitle: a => trackTitle(a),
+  trackPan: (a, p) => { if (a && tracks.includes(a)) setTrackPan(a, p, true); },
+  trackMute: a => { if (!a || !tracks.includes(a)) return; a._muted = !a._muted; if (a._li) a._li.classList.toggle('muted', a._muted); applyGain(a); soloPaint(); updateAllCard(); },
+  trackSolo: a => { if (!a || !tracks.includes(a)) return; soloToggle(a); },
+  // a part of the loaded score named anew (the Arrangement's double-click): its name in the score, in the editor's copy of
+  // it and on its part (what Save edited score… and a project write); the score counts as edited from then on
+  partName: (t, name) => {
+    const nm = String(name == null ? '' : name).trim().slice(0, 80), base = svp && svp.veOwn ? svp.veBefore || null : svp;
+    if (!nm || !base || base.lrcOnly || !Array.isArray(base.names) || !(t >= 0 && t < base.names.length)) return false;
+    const was = base.names[t], seen = new Set();
+    for (const sc of [base, base.veGroup && base.veGroup.root]) {
+      if (!sc || seen.has(sc) || !Array.isArray(sc.names) || sc.names[t] !== was) continue;
+      seen.add(sc); sc.names[t] = nm;
+      if (Array.isArray(sc.singers) && sc.singers[t] && sc.singers[t].label === was) sc.singers[t] = Object.assign({}, sc.singers[t], { label: nm });
+    }
+    try { const S = window.MAPVocalEdit && MAPVocalEdit.scoreSession ? MAPVocalEdit.scoreSession({ part: t, score: base }) : null; if (S && S.part) S.part.name = nm; } catch (e) {}
+    base.edited = true;
+    fillMainSelect(); scoreCardSoon();
+    return true;
+  },
+});
 /* Progress bar: transforms only, and the page is touched only when something changed. */
 let seekF = -1, seekTxt = '', lastPlayUI = null;
 function tickSeek() {
@@ -8050,7 +8367,7 @@ function afterHidden() {
 function tbTitle() {
   if (!TB.on) return;
   const bare = n => String(n || '').replace(/\.[^.]+$/, '');
-  const t = (currentProject && currentProject.name) || (tracks[0] ? bare(tracks[0]._name) : '') || (svp && svp.fileName ? bare(svp.fileName) : '');
+  const t = (currentProject && currentProject.name) || (tracks[0] ? trackTitle(tracks[0]) : '') || (svp && svp.fileName ? bare(svp.fileName) : ''); // ((1.1.1, arrange) the track's own name, where it has one)
   const el = $('tbSong');
   if (el.textContent !== t) el.textContent = t;
 }
@@ -8060,7 +8377,7 @@ function updateMediaSession() {
   try { tbTitle(); } catch (e) {}
   if (!('mediaSession' in navigator) || !window.MediaMetadata) return;
   const title = (currentProject && currentProject.name) ||
-    (tracks[0] ? tracks[0]._name.replace(/\.[^.]+$/, '') : 'Multi Audio Player');
+    (tracks[0] ? trackTitle(tracks[0]) : 'Multi Audio Player'); // ((1.1.1, arrange) its own name, where it has one)
   // (artwork: what an AirPlay TV, the lock screen and Control Center show while the sound plays — the song's cover where it
   // has one, 1.0.25; else the app's icon where there is one)
   try { navigator.mediaSession.metadata = new MediaMetadata({ title, artist: 'Multi Audio Player', artwork: mediaArt() }); } catch (e) {}
@@ -8194,9 +8511,13 @@ if (window.mapApp && typeof window.mapApp.onIslandCmd === 'function') {
 }
 
 // How each control got focus: from a click / tap (pointer) or from the keyboard (see the shortcuts)
-let lastPointerDown = 0;
-document.addEventListener('pointerdown', () => { lastPointerDown = performance.now(); }, true);
-document.addEventListener('focusin', e => { e.target._byPointer = performance.now() - lastPointerDown < 1000; }, true);
+let lastPointerDown = 0, lastByKeys = false;
+document.addEventListener('pointerdown', () => { lastPointerDown = performance.now(); lastByKeys = false; }, true);
+// ((1.1.1) the way the user last moved around — the mouse or the Tab key — not only the last second: focus that comes
+// back after a file dialog (the "+" button), another window or a menu is the mouse's still, so Space no longer presses
+// it again. A control reached with Tab keeps Space and Enter as before.)
+document.addEventListener('keydown', e => { if (e.key === 'Tab' || e.key === 'F6') lastByKeys = true; }, true);
+document.addEventListener('focusin', e => { e.target._byPointer = performance.now() - lastPointerDown < 1000 || !lastByKeys; }, true);
 addEventListener('keydown', e => {
   if (MOBILE_BUILD) return; // (the mobile version has no keyboard shortcuts)
   if (document.querySelector('dialog[open]')) return; // (a dialog is up: the player behind it leaves every key alone, and Space and Enter reach its buttons)
@@ -8314,6 +8635,7 @@ function fitRoll() { // (as fit(): only when the size really changed)
   if (rollEl.width === w && rollEl.height === h) return false;
   rollEl.width = w;
   rollEl.height = h;
+  rollEl._ep = (rollEl._ep || 0) + 1; // ((1.1.1) the canvas was cleared: its tape draws the next frame — canvasTape)
   if (svp) for (const Ls of svp.lyr.values()) Ls.forEach(L => { L._lay = null; });
   return true;
 }
@@ -8443,8 +8765,15 @@ mainSel.onchange = () => {
 
 function parseSVP(text) {
   const j = JSON.parse(text.replace(/^\uFEFF/, '').replace(/\0+$/, ''));
-  const tempos = ((j.time && j.time.tempo) || []).slice().sort((a, b) => a.position - b.position);
-  if (!tempos.length) tempos.push({ position: 0, bpm: 120 });
+  if (!j || typeof j !== 'object') throw new Error('not an .svp');
+  // ((1.1.1) the tempo marks as the other readers take them \u2014 scoreOfTicks, the .ustx reader: one with no tempo (0, not a
+  // number) or no place is passed over, and the one in force at the start holds from blick 0 (or the first one, when it
+  // comes later). A tempo of 0 made every note's time NaN; a first mark after the start put the notes before it at
+  // negative times.)
+  let tempos = ((j.time && Array.isArray(j.time.tempo) && j.time.tempo) || []).filter(t => t && Number.isFinite(+t.position) && +t.bpm > 0 && Number.isFinite(+t.bpm))
+    .map(t => ({ position: +t.position, bpm: +t.bpm })).sort((a, b) => a.position - b.position);
+  const before = tempos.filter(t => t.position <= 0).pop();
+  tempos = [{ position: 0, bpm: before ? before.bpm : tempos.length ? tempos[0].bpm : 120 }].concat(tempos.filter(t => t.position > 0));
   let acc = 0;
   const segs = tempos.map((t, i) => {
     const seg = { pos: t.position, sec: acc, spb: 60 / (t.bpm * BLICK) };
@@ -8471,9 +8800,10 @@ function parseSVP(text) {
     };
     const refs = [];
     if (t.mainGroup) refs.push({ g: t.mainGroup, off: (t.mainRef && t.mainRef.blickOffset) || 0, po: (t.mainRef && t.mainRef.pitchOffset) || 0, sg: who(t.mainRef), voice: t.mainRef && t.mainRef.voice, sys: t.mainRef && t.mainRef.systemPitchDelta });
-    (t.groups || []).forEach(r => { const g = lib[r.groupID]; if (g) refs.push({ g, off: r.blickOffset || 0, po: r.pitchOffset || 0, sg: who(r), voice: r.voice, sys: r.systemPitchDelta }); });
+    (t.groups || []).forEach(r => { const g = lib[r.groupID]; if (g) refs.push({ g, off: r.blickOffset || 0, po: r.pitchOffset || 0, sg: who(r), voice: r.voice, sys: r.systemPitchDelta, lo: r.blickAbsoluteBegin != null ? r.blickAbsoluteBegin : -Infinity, hi: r.blickAbsoluteEnd > 0 ? r.blickAbsoluteEnd : Infinity }); }); // ((1.1.1, arrange) lo / hi: the group's stretch — a note that starts outside it is hidden and not sung (Studio 2's manual), as svpUtaLines and the editor have it
     const ns = [], sgs = [], bends = [];
-    refs.forEach(({ g, off, po, sg, voice, sys }) => { let B = null; try { B = svpBend(g, off, po, toSec, sys); bends.push(B); } catch (e) {} const k0 = ns.length, pbo = { ai: !!(B && B.ai), v2: Array.isArray(g.pitchControls) || j.version >= 180 }; (g.notes || []).forEach((n, i, all) => {
+    refs.forEach(({ g, off, po, sg, voice, sys, lo, hi }) => { let B = null; try { B = svpBend(g, off, po, toSec, sys); bends.push(B); } catch (e) {} const k0 = ns.length, pbo = { ai: !!(B && B.ai), v2: Array.isArray(g.pitchControls) || j.version >= 180 }; (g.notes || []).forEach((n, i, all) => {
+      if (lo != null && !(off + n.onset >= lo && off + n.onset < hi)) return; // ((1.1.1, arrange) outside its group's stretch: hidden
       // (ph: the phonemes the user set on the note, which a pet sheet's mouth goes by — not on a "-" / "+" note, which only
       // goes on with the word before it)
       const l = (n.lyrics || '').trim(), ph = typeof n.phonemes === 'string' ? n.phonemes.trim() : '';
@@ -12812,11 +13142,11 @@ function petSolo(cast, pet, has) {
   notes.set(g.key, vs.length === 1 ? vs[0].notes : [].concat(...vs.map(V => V.notes)).sort((a, b) => a.s - b.s));
   return { cast: [{ ...g, tracks: [...new Set([].concat(...cast.map(o => o.tracks || [])))], n: cast.reduce((a, o) => a + (o.n || 0), 0), also: cast.filter(o => o !== g).map(o => o.key), all: true }], lines, notes };
 }
-/* A line cut into bubble-wide pieces. splitLine measures with '600 <base>px system-ui, sans-serif':
-   the bubble must use that font. Kept on the line until the width or size changes. */
+/* A line cut into bubble-wide pieces. splitLine measures with '600 <base>px system-ui, sans-serif' (plain: not
+   the lyric style, 1.1.1): the bubble must use that font. Kept on the line until the width or size changes. */
 function petPieces(L, maxW, base) {
   const k = maxW + '|' + base;
-  if (!L._pp || L._pp.k !== k) L._pp = { k, pcs: splitLine(L, maxW, base) };
+  if (!L._pp || L._pp.k !== k) L._pp = { k, pcs: splitLine(L, maxW, base, true) };
   return L._pp.pcs;
 }
 /* The piece a bubble shows now: the next one takes over as it starts, or as the one before's last
@@ -13281,17 +13611,23 @@ function layoutLine(L, maxW, base) {
    and the pieces come out about evenly long. Worked out again when the width, text size or the
    lines change. ---- */
 const canBreak = (toks, j) => toks[j].sp || toks[j].cj || toks[j - 1].cj;
-function splitLine(L, maxW, base) {
+/* (1.1.1) plain: measured as the desktop pets' speech bubbles draw a line — in '600 <base>px system-ui, sans-serif',
+   each word as the file has it — whatever the lyric style says (petPieces; the pet window reads the remembered lyric
+   settings too, and its bubbles came out too wide or cut too short with a font, a case or spacing of their own) */
+function splitLine(L, maxW, base, plain) {
   const T = L.toks;
-  lyFontOn(base);
+  let ls = null;
+  if (!plain) lyFontOn(base);
+  else { rc.font = '600 ' + base + 'px system-ui, sans-serif'; if ('letterSpacing' in rc && rc.letterSpacing !== '0px') { ls = rc.letterSpacing; rc.letterSpacing = '0px'; } }
   const sp = rc.measureText(' ').width * 1.2;
   const groups = []; // runs of tokens that must stay together (one word)
   T.forEach((k, j) => {
-    const tx = lyTx(k), w = tx ? rc.measureText(tx).width : 0; // (1.0.28: as shown; a hidden syllable takes no room)
+    const tx = plain ? k.text : lyTx(k), w = tx ? rc.measureText(tx).width : 0; // (1.0.28: as shown; a hidden syllable takes no room)
     if (!j || canBreak(T, j)) groups.push({ from: j, w, lead: k.sp && tx ? sp : 0 });
     else groups[groups.length - 1].w += w;
   });
-  lyFontOff();
+  if (!plain) lyFontOff();
+  else if (ls !== null) rc.letterSpacing = ls;
   const total = groups.reduce((a, g, i) => a + g.w + (i ? g.lead : 0), 0);
   if (total <= maxW || groups.length < 2) return [L];
   const fill = lim => { // greedy: start a new piece whenever the next word wouldn't fit in `lim`
@@ -13603,8 +13939,12 @@ rollLayout.onchange = () => {
 barPosSel.onchange = () => { view.hidden = false; setBarLabel(); };
 /* Cached layout positions (in #app's coordinates); re-read only while things may be moving. */
 function layoutNow() {
-  if (lay.v && !lay.dirty && performance.now() > lay.liveUntil) return lay.v;
+  const now = performance.now();
+  // ((1.1.1) and twice a second all the same, for whatever moves without a sign — the cache was in fact read afresh every
+  // frame for a month, the body's class being written every 200 ms with nothing changed; something may have come to count on it)
+  if (lay.v && !lay.dirty && now > lay.liveUntil && now - lay.at < 500) return lay.v;
   lay.dirty = false;
+  lay.at = now;
   return (lay.v = { W: appW(), H: appH(), mainRight: lrect(mainEl).right, tabsTop: lrect(tabsEl).top,
                     vizTop: lrect(cv).top, stageBottom: lrect(stageTap).bottom, rowTop: lrect($('stageRow')).top }); // (rowTop: the row of controls of a phone held sideways — it has no box anywhere else)
 }
@@ -13763,6 +14103,7 @@ function sprite(col) {
   if (s) return s;
   s = document.createElement('canvas');
   s.width = s.height = 64;
+  s._v = 0; // ((1.1.1) made once, never changed: canvasTape)
   const g = s.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, 'rgba(255,255,255,1)');
   gr.addColorStop(0.18, col);
@@ -13945,8 +14286,18 @@ function updateAdaptive() {
   try {
     sampleCtx.clearRect(0, 0, SW, SH);
     sampleCtx.drawImage(pic, sx, sy, W / s, H / s, 0, 0, SW, SH);
+    // ((1.1.1) read off the page's thread when it can — pxRead: getImageData here had the page wait for the graphics card
+    // to finish the frame, the video's with it, four times a second; the same numbers come back a few ms later, and are
+    // used only if the same picture is still showing)
+    const src = art ? artImg.src : bg.currentSrc;
+    if (pxRead(sampleCv, SW, SH, px => { if (px && !document.hidden && (art ? !hasVideo && artShown() && artImg.src === src : hasVideo && bg.currentSrc === src)) adaptFrom(px, vb); })) return;
     d = sampleCtx.getImageData(0, 0, SW, SH).data;
   } catch (e) { return; }
+  adaptFrom(d, vb);
+}
+/* (1.1.1) What the sample says (updateAdaptive's second half, as it was): d — the 48 × 27 grid's pixels, vb — where the
+   picture is on the screen. */
+function adaptFrom(d, vb) {
   adapt.ambOn = ambBox.checked; // Ambient mode also controls the video tint
   adapt.ambT = ambientColor(d, { left: vb.left, top: vb.top, right: vb.right, bottom: vb.bottom });
   if (mobileMode() === 'portrait') { // panels sit under the video, not on it: normal theme for them…
@@ -15041,8 +15392,8 @@ function rollOver(G) {
    lines / noteState / view / head); the measures are rollGeo's. Nothing here is Studio 2's own art. ---- */
 function rlSv2P() { // (a theme's shape for what reads G.P while editing — the editor's tools and panels)
   const R = rlS(), L = MAPVocalUI.look();
-  if (!R.sv2P || R.sv2P.of !== L) R.sv2P = { of: L, key: 'sv2', bg1: L.bg, bg2: L.bg, grid: '#8a8a8e', rowW: L.rowW, rowWA: 1, rowB: L.rowB, rowBA: 1, keyW: L.keyW, keyB: L.keyB, fg: L.ink, play: L.play, hi: '#ffffff', act: '#ffffff', actC: '#ffffff',
-    pitch: L.pitch, edge: '', palette: [L.part], isLight: false, keyInk: L.keyInk };
+  if (!R.sv2P || R.sv2P.of !== L) R.sv2P = { of: L, key: 'sv2', bg1: L.bg, bg2: L.bg, grid: L.muted, rowW: L.rowW, rowWA: 1, rowB: L.rowB, rowBA: 1, keyW: L.keyW, keyB: L.keyB, fg: L.ink, play: L.play, hi: L.ink, act: L.ink, actC: L.ink, // ((1.1.1, round 4) the editor's colors are the app's theme's: a light roll in the light theme
+    pitch: L.pitch, edge: '', palette: [L.part], isLight: !!L.isLight, keyInk: L.keyInk };
   return R.sv2P;
 }
 const RL_SV2_FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -15058,8 +15409,10 @@ function rollSv2Under(G, bottom) {
   rc.save();
   rc.beginPath(); rc.rect(x0, y0, aw, h); rc.clip();
   const dark = p => (scale ? !U.inScale(p) : IS_BLACK[((p % 12) + 12) % 12]);
+  const rowAt = p => [Math.round(y0 + (hi - p) * rowH), Math.round(y0 + (hi - p + 1) * rowH) - Math.round(y0 + (hi - p) * rowH)];
   rc.fillStyle = L.rowB;
-  for (let p = loI; p <= hiI; p++) if (dark(p)) rc.fillRect(x0, Math.round(y0 + (hi - p) * rowH), aw, Math.round(y0 + (hi - p + 1) * rowH) - Math.round(y0 + (hi - p) * rowH));
+  for (let p = loI; p <= hiI; p++) if (dark(p)) { const [ry, rh] = rowAt(p); rc.fillRect(x0, ry, aw, rh); }
+  if (scale && U.scaleAt) for (let p = loI; p <= hiI; p++) { const k = U.scaleAt(p); if (k > 0) { const [ry, rh] = rowAt(p); rc.fillStyle = k === 2 ? L.rowTonic : L.rowIn; rc.fillRect(x0, ry, aw, rh); } } // ((1.1.1, roll) Scale Mode: the scale's rows lit, the tonic's in a little of the track's color — in C Major too, where the dark rows alone were the black keys' as ever
   rc.fillStyle = L.rowLine;
   if (rowH > 6 * r) for (let p = loI; p <= hiI; p++) if (dark(p) === dark(p + 1)) rc.fillRect(x0, Math.round(y0 + (hi - p) * rowH), aw, lw); // (two rows alike, one over the other: a thin line between them — E and F, B and C)
   rc.restore();
@@ -15158,7 +15511,15 @@ function rollSv2Over(G) {
   if (curves && curves.s && curves.s.length) {
     const v0 = tL - 0.3, v1 = tR + 0.3;
     rc.lineWidth = Math.max(1, r); rc.strokeStyle = L.pitch;
-    rollRun(G, curves, own, v0, v1, v0, 0.8, 0.8);
+    // ((1.1.1, r5 look) while the singer still renders: the line faint over the notes not rendered yet (Studio 2 draws a
+    // note's pitch only once it is rendered) — MAPVocalUI.rendWait: those stretches in sight, in order; else as ever)
+    const rw = U.rendWait ? U.rendWait(G) : null;
+    if (rw) {
+      rc.save(); rc.beginPath(); let xa = x0; for (const w of rw) { if (w[0] > xa) rc.rect(xa, y0, w[0] - xa, h); xa = w[1]; } if (x0 + aw > xa) rc.rect(xa, y0, x0 + aw - xa, h); rc.clip();
+      rollRun(G, curves, own, v0, v1, v0, 0.8, 0.8); rc.restore();
+      rc.save(); rc.beginPath(); for (const w of rw) rc.rect(w[0], y0, w[1] - w[0], h); rc.clip();
+      rollRun(G, curves, own, v0, v1, v0, 0.22, 0.22); rc.restore();
+    } else rollRun(G, curves, own, v0, v1, v0, 0.8, 0.8);
     rc.globalAlpha = 1;
   }
   rc.restore();
@@ -15177,36 +15538,44 @@ function rollSv2Over(G) {
     rc.fill();
   }
   rc.restore();
-  // the keyboard: light white keys with their piano proportions, short dark black keys, each C named
+  // the keyboard: light white keys with their piano proportions, short dark black keys, each C named. ((1.1.1, roll)
+  // Rounded, as the roll's keyboard is outside Edit mode (1.0.29 dev 89): a small gap between the white keys, their
+  // free ends rounded, the black keys rounded at theirs — in Studio 2's colors. Scale Mode: the keys off the scale
+  // grayed, the black keys on it lighter, and a mark in the track's color at the keyboard's edge on each row of the
+  // scale (the tonic's stronger).)
   const kw = G.keysW;
   if (kw) {
     const kx = G.bx, loI = Math.floor(G.lo) - 1, hiI = Math.ceil(hi) + 1, bw = Math.round(kw * 0.6), rowTop = p => y0 + (hi - p) * rowH;
+    const gap = Math.max(1, Math.round(r)), rk = Math.max(1, Math.min(4 * r, rowH * 0.5)), mark = scale && U.scaleAt ? Math.max(2, Math.round(3 * r)) : 0;
     const WK = [0, -1, 1, -1, 2, 0, -1, 1, -1, 2, -1, 3]; // (a white key's place in its group: C D E | F G A B)
     const whiteKey = p => { const o = Math.floor(p / 12) * 12, m = p - o, g1 = m <= 4, nk = g1 ? 3 : 4, rows = g1 ? 5 : 7, base = rowTop(o + (g1 ? 0 : 5)) + rowH, kh = rows * rowH / nk, bot = base - WK[m] * kh; return [bot - kh, bot]; };
     rc.save();
     rc.fillStyle = L.panel; rc.fillRect(kx, hd.y, kw, y0 - hd.y); // (over the keys: the header's ground)
     rc.beginPath(); rc.rect(kx, y0, kw, h); rc.clip();
-    rc.fillStyle = L.keyBed; rc.fillRect(kx, y0, kw, h);
+    rc.fillStyle = L.keyGap || L.keyBed; rc.fillRect(kx, y0, kw, h);
+    const kr = kw - lw - mark; // (the keys' length: the line at the edge, and Scale Mode's marks, beside them)
     for (let p = loI; p <= hiI; p++) {
       if (IS_BLACK[((p % 12) + 12) % 12]) continue;
-      const [t, b] = whiteKey(p), ta = Math.round(t), ba = Math.round(b);
-      if (ba < y0 - rowH * 2 || ta > y1 + rowH * 2) continue;
-      rc.fillStyle = scale && !U.inScale(p) ? '#8c8b92' : L.keyW;
-      rc.fillRect(kx, ta + lw, kw - lw, ba - ta - lw);
+      const [t, b] = whiteKey(p);
+      if (b < y0 - rowH * 2 || t > y1 + rowH * 2) continue;
+      rc.fillStyle = scale && !U.inScale(p) ? L.keyOff || '#8c8b92' : L.keyW;
+      rc.beginPath(); rc.roundRect(kx, t + gap / 2, kr - gap, b - t - gap, [0, rk, rk, 0]); rc.fill();
     }
     for (let p = loI; p <= hiI; p++) {
       if (!IS_BLACK[((p % 12) + 12) % 12]) continue;
-      const ta = Math.round(rowTop(p)), ba = Math.round(rowTop(p) + rowH);
-      rc.fillStyle = scale && U.inScale(p) ? '#4a4b50' : L.keyB;
-      rc.beginPath(); rc.roundRect(kx, ta + lw, bw, ba - ta - lw, [0, 2 * r, 2 * r, 0]); rc.fill();
+      const t = rowTop(p), inset = rowH * 0.08;
+      rc.fillStyle = scale && U.inScale(p) ? L.keyBIn || '#5a5b61' : L.keyB;
+      rc.beginPath(); rc.roundRect(kx, t + inset, bw, rowH - inset * 2, [0, rk, rk, 0]); rc.fill();
     }
+    if (mark) for (let p = loI; p <= hiI; p++) { const k = U.scaleAt(p); if (k > 0) { rc.globalAlpha = k === 2 ? 1 : 0.55; rc.fillStyle = L.part; rc.beginPath(); rc.roundRect(kx + kw - lw - mark, rowTop(p) + rowH * 0.15, mark, rowH * 0.7, mark / 2); rc.fill(); } }
+    rc.globalAlpha = 1;
     if (rowH > 8 * r) {
       rc.font = '500 ' + (Math.round(Math.min(rowH * 0.6, 9.5 * r) * 10) / 10) + 'px ' + RL_SV2_FONT;
       rc.fillStyle = L.keyInk; rc.textAlign = 'right'; rc.textBaseline = 'middle';
-      for (let p = loI; p <= hiI; p++) if (((p % 12) + 12) % 12 === 0) rc.fillText(RL_C[Math.floor(p / 12) + 1] || '', kx + kw - 4 * r, y0 + (hi - p + 0.5) * rowH + 0.5 * r);
+      for (let p = loI; p <= hiI; p++) if (((p % 12) + 12) % 12 === 0) rc.fillText(RL_C[Math.floor(p / 12) + 1] || '', kx + kr - gap - 3 * r, y0 + (hi - p + 0.5) * rowH + 0.5 * r);
       rc.textAlign = 'left';
     }
-    rc.fillStyle = L.status; rc.fillRect(kx + kw - lw, y0, lw, h);
+    rc.fillStyle = L.line; rc.fillRect(kx + kw - lw, y0, lw, h);
     rc.restore();
   }
 }
@@ -15219,16 +15588,24 @@ for (const [id] of rlS().ctl) { const el = $(id); if (el) { el.addEventListener(
 for (const id of ['rlTheme', 'rlMatchEd', 'rlShade']) $(id).addEventListener('change', e => { if (e.isTrusted) rlSync(); });
 $('rlReset').onclick = () => { rlSync(true); say("The theme's look is back"); };
 rlRead();
-let rollSkip = false;
+let rollSkip = false, rollTape = null;
 const ROLL_BG = 0.25; // piano roll panel opacity at full UI background opacity
 function drawRoll() {
   requestAnimationFrame(drawRoll);
   if (gq >= 2 && (rollSkip = !rollSkip)) return; // Minimal graphics: 30 fps
-  paintRoll();
+  // (1.1.1) Nothing playing, no scroll or drag of the song going on: the frame is written down first (paintRoll runs in full —
+  // the editor's buttons and layers are placed, the clocks step, as ever) and drawn only if it isn't the picture already on
+  // the screen: canvasTape. While it plays: drawn straight, as before.
+  const idle = !rollTarget && !playOn() && !pre.on && !SCK.on && !WHL.on && !dragging && !mediaList().some(m => !m.paused);
+  if (!idle || !(rollTape || (rollTape = canvasTape(rollEl.getContext('2d')))).ready()) { if (rollTape) rollTape.drop(); paintRoll(); return; }
+  const tp = rollTape, was = rc, key = () => rollEl.width + 'x' + rollEl.height + '#' + (rollEl._ep || 0);
+  tp.begin(key());
+  rc = tp.ctx;
+  try { paintRoll(); } finally { rc = was; tp.end(key()); }
 }
 /* No piano roll on screen for a moment (after its fade): its full-window picture's memory goes —
    tens of MB on a big, sharp screen. It's made again when the roll comes back. */
-function rollIdle(now) { if (rollEl.width > 1 && now - (view.onAt || 0) > 1500) { rollEl.width = rollEl.height = 1; } }
+function rollIdle(now) { if (rollEl.width > 1 && now - (view.onAt || 0) > 1500) { rollEl.width = rollEl.height = 1; rollEl._ep = (rollEl._ep || 0) + 1; } }
 /* =====================================================================
    Portraits (1.0.28): a picture of each part's singer behind the notes of the piano roll (as UtaViewer has them),
    chosen in Settings → Score → Portraits — a picture file, or, in the desktop app, the picture that singer has as a
@@ -15516,7 +15893,7 @@ function paintRoll() {
   const tNow = RT ? RT.clock : performance.now();
   const dt = RT ? RT.dt : Math.min(0.1, (tNow - (view.at || tNow)) / 1000);
   if (!RT) view.at = tNow;
-  if (!svp) { if (RT) return; barBtn.classList.remove('on'); document.body.classList.remove('roll-full'); placeLyrGrip(null); rollIdle(tNow); return; }
+  if (!svp) { if (RT) return; barBtn.classList.remove('on'); if (document.body.classList.contains('roll-full')) document.body.classList.remove('roll-full'); placeLyrGrip(null); rollIdle(tNow); return; } // ((1.1.1) only when it is there: remove() wrote the body's class every frame even when it had none, and each write had the layout read again: markLayout)
   const playing = RT ? true : mediaList().some(m => !m.paused) || pre.on || SCK.on;
   const now = (RT ? RT.t : smoothTime(nowT, playing)) - scoreOffset;
   if (!RT) synthStep(now, tracks.some(a => !a.paused) || pre.on || SCK.on);
@@ -15633,6 +16010,7 @@ function paintRoll() {
     if (window.MAPVocalUI && !RT) MAPVocalUI.frame(G); // (1.0.29, editor) Edit mode: its toolbar above the notes, its panels below
     rollGeo(G);
     if (G.sv2) rollSv2Under(G, ry1); else rollUnder(G);
+    if (G.sv2 && window.MAPVocalUI && MAPVocalUI.under) MAPVocalUI.under(rc, G); // ((1.1.1) Edit mode: what other files draw under the notes — the singer's portrait)
   }
   if (!(rollOn && G.sv2)) drawPortraits(rc, now, rollOn ? G.x0 : bx, rollOn ? G.aw : bw, ry0, ry1); // (1.0.28: over the panel and the roll's background, clear of the lyrics and of the piano keys; (1.0.29, sv2 look) not while editing)
   if (rollOn) { if (G.sv2) rollSv2Over(G); else rollOver(G); }
@@ -15760,6 +16138,23 @@ function edAddPart(name) {
   try { portUI(); } catch (e) {}
   scoreCardSoon();
   return t;
+}
+/* (1.1.1, voice) Part t taken out of the loaded score: a voice picked for it in the editor sings it now, on a vocal track
+   of its own (vocaleditui.js singPart), so the score doesn't hold those notes twice. The other parts keep their notes,
+   names, singers and pitch lines (numbered on from 0); the score is a new one, edited (a project saves it as such).
+   false: no such part, the only one, lyrics alone, the editor's own score, files loading. */
+function edDropPart(t) {
+  if (!svp || svp.lrcOnly || svp.veOwn || isLoading()) return false;
+  const base = svp, n = base.names.length, mainV = mainSel.value, re = k => (k > t ? k - 1 : k);
+  if (!(t >= 0 && t < n) || n < 2) return false;
+  const notes = base.notes.filter(x => x.t !== t).map(x => ({ ...x, t: re(x.t) })), keep = (_, k) => k !== t;
+  const fin = finishScore(notes, base.names.filter(keep), Array.isArray(base.singers) ? base.singers.filter(keep) : null, base.grid);
+  const pitch = Array.isArray(base.pitch) ? base.pitch.filter(keep) : fin.pitch;
+  svp = Object.assign({}, base, fin, { lyr0: null, txt: null, txtInfo: null, chunkKey: null, pet: null, raw: null, edited: true, pitch, imp: null }); // (imp: Import tracks' part numbers are no longer these — the edited score is one of its own now)
+  const mv = mainV !== 'auto' && +mainV !== t ? String(re(+mainV)) : 'auto';
+  const ok = edScoreIn(Object.assign({}, base, { main: base.main === t ? -1 : re(base.main) }), mv);
+  try { portUI(); } catch (e) {}
+  return ok;
 }
 
 /* =====================================================================
@@ -19880,7 +20275,7 @@ setInterval(() => {
   if (!SUBWIN && BGM.on && BGM.note && (playOn() || (BGM.note.includes('carries on') && !OUT.busy && !outOwed()))) { BGM.note = ''; bgmUI(); } // (the compact player outside the app's own windows: nothing else paints it again when the song plays on, or when the start it promised is no longer owed)
   // nothing else on screen in the compact player (no video showing, no piano roll): the visualizer fills it
   // (only once a song has loaded, so it doesn't jump up and down while songs change)
-  if (!BGM.on) document.body.classList.remove('bgm-fill');
+  if (!BGM.on) document.body.classList.toggle('bgm-fill', false); // ((1.1.1) toggle: remove() wrote the body's class every 200 ms even when it had none — and each write had the layout read again for the next 600 ms, every frame: markLayout)
   else if (!BGM.busy && !isLoading() && tracks.length) {
     const vid = (bg.classList.contains('on') || artShown()) && !document.body.classList.contains('bgm-visual'); // (1.0.25: the song's cover, in the video's place, counts as one)
     document.body.classList.toggle('bgm-fill', !OVERLAY && !mobileMode() && !vid && !rollEl.classList.contains('on'));
@@ -23362,6 +23757,7 @@ function petRow(c) {
   const btn = (label, title, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.title = title; b.onclick = () => fn(b); bt.appendChild(b); return b; };
   const pick = btn(c.url ? 'Change…' : 'Choose picture…', c.url ? 'Use another picture for ' + who : 'Use a picture of your own for ' + who, b => petChoose(c.key, b));
   pick.setAttribute('aria-label', (c.url ? 'Change the picture for ' : 'Choose a picture for ') + c.label);
+  { const pv = petPortraitVoice(c); if (pv) btn('Portrait…', "This voice's portrait: its own (never its square icon), or a picture of yours cropped to the portrait shape of " + ((window.MAPVoiceCatalog && MAPVoiceCatalog.LABEL && MAPVoiceCatalog.LABEL[pv.engine]) || 'its program') + ' — this singer takes it, and the vocal editor shows it', b => petPortrait(c, pv, b)).setAttribute('aria-label', 'Portrait of ' + c.label); } // ((1.1.1, portraits))
   if (c.url && c.sheet && CAN_EDIT_CARD) btn('Edit…', 'Open this pet in the pet editor: set how each of its animations goes', () => PetEditor.open({ key: c.key })).setAttribute('aria-label', 'Edit the pet of ' + c.label);
   if (c.url) btn('Remove', c.chorus ? "Remove this picture: the Chorus isn't shown any more" : "Remove this picture: the singer isn't shown any more", () => petCharDo('remove', c.key)).setAttribute('aria-label', 'Remove the picture for ' + c.label);
   th.title = (c.url ? 'Change the picture for ' : 'Choose a picture for ') + c.label;
@@ -23725,6 +24121,41 @@ if (CAN_BANKS) {
   $('petTools').hidden = $('petBankHint').hidden = false;
   $('petBankBtn').onclick = petBankRun;
 } else $('petBankBtn').hidden = true; // (the row it is in may still show: for the kit)
+/* ---- (1.1.1, portraits) Characters…: Portrait… ----
+   A card whose singer is a voice installed here (Synthesizer V Studio 2 / 1, VOCALOID, VoiSona — vocalportrait.js
+   forSinger, from the voice catalog) has Portrait…: the voice's portrait as the vocal editor shows it — its real one
+   (voicecatalog.js: never its square icon) or a picture of the user's own, cropped to that program's portrait shape
+   (MAPVoiceCatalog.setPortrait: the app keeps it, for the editor and the pets). The singer takes the portrait at once,
+   the way Voicebank pictures gives one. The catalog's list comes in a moment after the first look: the cards are
+   painted again then. */
+function petPortraitVoice(c) {
+  const VPT = window.MAPVocalPortrait, C = window.MAPVoiceCatalog;
+  if (!CAN_PET || c.chorus || !VPT || typeof VPT.forSinger !== 'function' || !C || typeof C.setPortrait !== 'function') return null;
+  if (PETR.whoOf !== PETR.songs) { PETR.whoOf = PETR.songs; PETR.who = petBankWho(PETR.songs); }
+  const s = PETR.who.get(c.key);
+  return s ? VPT.forSinger(s) : null;
+}
+async function petPortrait(c, v, b) {
+  if (PETR.busy) return;
+  if (b && b.blur) b.blur(); // (no button stays pressed: Space is play / pause again after the dialog)
+  let r = null;
+  try { r = await MAPVoiceCatalog.setPortrait(v, { title: 'Portrait of ' + c.label }); } catch (e) { r = null; }
+  if (!r) return; // (cancelled)
+  if (!r.ok) { say(r.why === 'shape' ? "That picture isn't the portrait's shape" : "Couldn't keep that picture", 3000); return; }
+  let p = null;
+  try { p = await MAPVoiceCatalog.portrait(v); } catch (e) { p = null; }
+  const f = p && p.url ? MAPVocalPortrait.fileOf(p.url, (v.name || c.label) + ' portrait') : null;
+  if (!f) { say(r.cleared ? 'Your picture is removed — this voice has no portrait of its own, so the singer keeps the picture it has' : 'Portrait kept', 4000); PETR.painted = ''; petPanel(); return; }
+  petBusy(true);
+  let u = { ok: false, url: '' };
+  try { u = await petUsePicture(c.key, f); } catch (e) {}
+  petBusy(false);
+  if (u.url) URL.revokeObjectURL(u.url);
+  say(u.ok ? (r.cleared ? "Your picture is removed: the voice's own portrait is back" : 'Portrait set') : "Couldn't use that portrait", 2600);
+  PETR.painted = '';
+  petPanel();
+}
+if (window.MAPVocalPortrait && typeof MAPVocalPortrait.onVoices === 'function') MAPVocalPortrait.onVoices(() => { PETR.painted = ''; if (!$('petPanel').hidden) petPanel(); });
 /* ---- Characters…: Pet sheet kit… ----
    Beside Voicebank pictures: the app asks for a folder (its own dialog) and puts a new folder "Pet sheet kit"
    there — the template to draw over, a finished sample with its settings and a picture of it put together, and
@@ -24151,11 +24582,11 @@ async function editProject(id) {
       row.className = 'pe-track';
       row.dataset.i = i;
       row.innerHTML = '<input type="color" aria-label="Track color"><span class="pe-name"></span><button class="pe-auto" type="button" title="Back to the automatic color">Auto</button>' +
-        '<div class="pe-row"><span aria-hidden="true">Vol</span><input type="range" class="pe-vol" min="0" max="1" step="0.01" aria-label="Volume">' +
+        '<div class="pe-row"><span aria-hidden="true">Vol</span><input type="range" class="pe-vol" min="-24" max="24" step="0.1" data-mid="" aria-label="Volume">' + // ((1.1.1, arrange) dB, as the track's)
         '<label><input type="checkbox" class="pe-mute"> Muted</label><label><input type="checkbox" class="pe-show"> Shown</label><label><input type="checkbox" class="pe-loop"> Loop</label>' +
         '<label title="This track on its own, on top of Audio in Sync below: + later, − earlier">Own shift (s) <input type="number" class="pe-shift" step="0.001" style="width:5.5em"></label>' +
         (p.settings && p.settings.freeSpeed ? '<label>Speed <input type="number" class="pe-spd" min="0.25" max="3" step="0.05" style="width:4.5em"></label>' : '') + '</div>';
-      row.querySelector('.pe-name').textContent = t.name;
+      row.querySelector('.pe-name').textContent = t.title ? t.title + ' (' + t.name + ')' : t.name; // ((1.1.1, arrange) its own name, and its file's)
       const col = row.querySelector('input[type=color]');
       col.value = /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '#888888';
       row.dataset.custom = t.custom ? '1' : '';
@@ -24164,8 +24595,10 @@ async function editProject(id) {
       auto.hidden = !t.custom;
       auto.onclick = () => { row.dataset.custom = ''; auto.hidden = true; };
       const vol = row.querySelector('.pe-vol');
-      vol.value = t.vol != null ? t.vol : 1;
-      paintRange(vol);
+      volSlide(vol, typeof t.vol === 'number' ? t.vol : 1);
+      vol.dataset.v0 = vol.value; // ((1.1.1, arrange) not moved: its volume stays exactly as kept — under −24 dB too)
+      vol.addEventListener('input', () => volSlide(vol, dbGain(+vol.value)));
+      vol.addEventListener('dblclick', () => volSlide(vol, 1));
       row.querySelector('.pe-mute').checked = !!t.muted;
       row.querySelector('.pe-show').checked = t.show !== false;
       row.querySelector('.pe-loop').checked = !!t.loop;
@@ -24259,7 +24692,8 @@ async function saveProjectEdits() {
     if (!t) return;
     t.custom = !!row.dataset.custom;
     if (t.custom) t.color = row.querySelector('input[type=color]').value;
-    t.vol = +row.querySelector('.pe-vol').value;
+    const pv = row.querySelector('.pe-vol');
+    if (pv.value !== pv.dataset.v0) t.vol = dbGain(+pv.value); // ((1.1.1, arrange) dB on the slider, the gain in the project)
     t.muted = row.querySelector('.pe-mute').checked;
     t.show = row.querySelector('.pe-show').checked;
     t.loop = row.querySelector('.pe-loop').checked;
@@ -24313,29 +24747,48 @@ function projectOfNow(head) { // ((1.0.29, studio) while the editor's own score 
   svp = own.veBefore || null;
   try { return projectOfNow0(head); } finally { svp = own; }
 }
+/* (1.1.1) A score edited in the vocal editor (a score with no singer, or one made there: edNew) goes into a project as it
+   is now — what Save edited score… writes (vocaledit.js exportSVP: a Synthesizer V project, every part, words, pitch and
+   parameters). Its source file alone lost every edit on the next open, and a score made in the editor (no source file)
+   wasn't kept at all. null: not edited, or the editor isn't here. */
+function edProjFile(sc) {
+  if (!sc || !sc.edited || sc.veOwn || !window.MAPVocalEdit || typeof MAPVocalEdit.exportSVP !== 'function' || typeof MAPVocalEdit.scoreParts !== 'function') return null;
+  try {
+    const base = String(sc.fileName || 'score').replace(/\.[a-z0-9]+$/i, '').replace(/\s*\(edited\)$/i, '') || 'score';
+    let text = MAPVocalEdit.exportSVP(MAPVocalEdit.scoreParts(sc), { name: base });
+    if (!text) return null;
+    try { // (the parts' singers, as the score named them — exportSVP names no voice — so that the project's score has the same singers: the Score card, the pets)
+      const j = JSON.parse(text), sg = Array.isArray(sc.singers) ? sc.singers : [];
+      (j.tracks || []).forEach((tr, i) => { const s = sg[i], db = tr && tr.mainRef && tr.mainRef.database; if (s && db && s.label) { db.name = String(s.label); if (s.lang) db.language = String(s.lang); } });
+      text = JSON.stringify(j);
+    } catch (e) {}
+    return new File([text], base + ' (edited).svp', { type: 'application/json' });
+  } catch (e) { return null; }
+}
 function projectOfNow0(head) {
   const files = new Map();
   const keep = f => { const k = fileKey(f); files.set(k, { key: k, name: f.name, file: f }); return k; };
+  const edF = edProjFile(svp); // (1.1.1: an edited score is kept as edited — then its own file, the parts' other files and the files parts were added from are in it already)
   const p = {
     ...head,
     tracks: tracks.map(a => ({ key: keep(a._file), name: a._name, vol: a._vol, loop: a.loop, muted: !!a._muted, ...(a._solo ? { solo: true } : {}), ...(a._pan ? { pan: a._pan } : {}), // (1.0.25: S, Pan)
-                               show: a._show, color: a._color, custom: !!a._custom, ...(a._spd !== 1 ? { spd: a._spd } : {}), ...(a._shift ? { shift: a._shift } : {}),
+                               show: a._show, color: a._color, custom: !!a._custom, ...(a._spd !== 1 ? { spd: a._spd } : {}), ...(a._shift ? { shift: a._shift } : {}), ...(a._title ? { title: a._title } : {}), // ((1.1.1, arrange) its own name)
                                ...(a._plugs ? { plugins: a._plugs } : {}), ...(a._ptrack ? { plugTrack: a._ptrack } : {}) })), // (its plugins: pluginui.js's flush brings them up to date first. plugTrack: a plugin track's mark)
     video: bgFile ? keep(bgFile) : null,
     videoName: bgFile ? bgFile.name : null,
     ...(ART.own ? { cover: keep(ART.own), coverName: ART.own.name } : {}), // (1.0.25: the song's cover picture of your own — the audio files' own is in them)
-    score: svp && svp.srcFile ? keep(svp.srcFile) : null,
-    scores: svp && svp.srcFiles ? svp.srcFiles.map(keep) : null, // .ust: every part's file
-    scoreName: svp ? svp.fileName : null,
-    scoreNames: svp && svp.srcFiles ? svp.srcFiles.map(f => f.name) : null,
+    score: edF ? keep(edF) : svp && svp.srcFile ? keep(svp.srcFile) : null,
+    scores: !edF && svp && svp.srcFiles ? svp.srcFiles.map(keep) : null, // .ust: every part's file
+    scoreName: edF ? edF.name : svp ? svp.fileName : null,
+    scoreNames: !edF && svp && svp.srcFiles ? svp.srcFiles.map(f => f.name) : null,
     lyrics: svp && svp.txt ? { name: svp.txt.name, text: svp.txt.text } : null, // (the score's lyrics file — its text itself, not a stored file: lyricsOnto)
     ...rlProject(), // (1.0.28, round 3: the parts' own note colours and opacities)
     ...portProject(keep), // (1.0.28: portraits — the parts' pictures, stored files as the cover is, and where each stands)
-    ...(svp && svp.imp && svp.imp.length ? { added: svp.imp.map(m => ({ key: keep(m.file), name: m.file.name, parts: m.parts.slice() })) } : {}), // (1.0.28, Import tracks: the files parts were added from, and which parts)
+    ...(!edF && svp && svp.imp && svp.imp.length ? { added: svp.imp.map(m => ({ key: keep(m.file), name: m.file.name, parts: m.parts.slice() })) } : {}), // (1.0.28, Import tracks: the files parts were added from, and which parts)
     ...(LX.lrc ? { lrc: { name: LX.lrc.name, text: LX.lrc.text } } : {}), // (1.0.28: the timed lyrics file, as its text too)
     ...(lxEdited() ? { lyrEdit: { v: 2, ...JSON.parse(JSON.stringify(LX.ed)) } } : {}), // (1.0.28: Edit the lyrics… — reworded and hidden syllables, romaji of your own, your own second lines; v 2: named by the notes — lxEdClean)
     ...(svp && svp._plugs ? { scorePlugins: svp._plugs } : {}), // (the plugins that play the score, as the tracks' are)
-    ...(svp && svp.srcFile && svp.srcFile.mapFrom ? { scoreFrom: svp.srcFile.mapFrom } : {}), // (1.0.20: the score is a singer track's notes — pluginui.js; kept as it is where there are no plugins)
+    ...(!edF && svp && svp.srcFile && svp.srcFile.mapFrom ? { scoreFrom: svp.srcFile.mapFrom } : {}), // (1.0.20: the score is a singer track's notes — pluginui.js; kept as it is where there are no plugins)
     settings: collectSettings(),
     state: { rate, masterVol, masterMuted, noVisuals: visToggle.on, barHidden: view.hidden,
              noTabs: document.body.classList.contains('no-tabs'), ...(svp && svp.raw && svp.raw.auto ? { tpqAuto: svp.raw.auto } : {}) },
@@ -24563,7 +25016,10 @@ projName.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDe
 function paintRange(el) {
   const min = el.min === '' ? 0 : +el.min, max = el.max === '' ? 100 : +el.max, v = +el.value;
   const f = (max > min ? (v - min) / (max - min) * 100 : 0) + '%';
-  if (el._fill !== f) { el._fill = f; el.style.setProperty('--fill', f); } // only when it changed
+  if (el._fill !== f) { // only when it changed
+    el._fill = f; el.style.setProperty('--fill', f);
+    if (el.dataset && el.dataset.mid != null && max > min) { const m = (0 - min) / (max - min) * 100, x = parseFloat(f); el.style.setProperty('--fa', Math.min(m, x) + '%'); el.style.setProperty('--fb', Math.max(m, x) + '%'); } // ((1.1.1, arrange) a slider with 0 in the middle (dB): lit from the middle to its value
+  }
 }
 function paintAllRanges() { document.querySelectorAll('input[type=range]').forEach(paintRange); }
 document.addEventListener('input', e => { if (e.target.type === 'range') paintRange(e.target); }, true);
@@ -24617,7 +25073,8 @@ function refreshHints() {
   if (currentProject) renderProjects();
 }
 /* Layout cache: anything that can move the panels, tabs or visualizer marks it stale. */
-new MutationObserver(() => markLayout(600)).observe(document.body, { attributes: true, attributeFilter: ['class', 'style'] });
+// ((1.1.1) only a class or style that really changed: classList.remove / add write the attribute even when nothing changes)
+new MutationObserver(list => { if (list.some(m => m.oldValue !== m.target.getAttribute(m.attributeName))) markLayout(600); }).observe(document.body, { attributes: true, attributeOldValue: true, attributeFilter: ['class', 'style'] });
 const LAYOUT_ELS = new Set([mainEl, tabsEl, cv, stageTap, $('panelBg'), $('seek')]);
 document.addEventListener('transitionrun', e => { if (LAYOUT_ELS.has(e.target)) markLayout(700); }, true);
 document.addEventListener('transitionend', e => { if (LAYOUT_ELS.has(e.target)) markLayout(100); }, true);
@@ -25306,7 +25763,7 @@ addEventListener('orientationchange', () => [100, 350, 800].forEach(ms => setTim
 if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', () => setTimeout(updateMobileMode, 50));
 // Re-size the canvases once the new layout has really settled (fixes the stretched piano roll after rotating)
 // (a canvas that was resized is drawn again straight away, before the frame is shown)
-if (window.ResizeObserver) { const ro = new ResizeObserver(() => { const a = fit(), b = fitRoll(); markLayout(300); if (a) drawViz(true); if (b || a) paintRoll(); }); ro.observe(rollEl); ro.observe(cv); }
+if (window.ResizeObserver) { const ro = new ResizeObserver(() => { const a = fit(), b = fitRoll(); markLayout(300); if (a) drawViz(true); if (b || a) { if (rollTape) rollTape.drop(); paintRoll(); } }); ro.observe(rollEl); ro.observe(cv); } // ((1.1.1) drop: canvasTape)
 try {
   const saved = localStorage.getItem('map-gfx');
   if (saved && [...gfxSel.options].some(o => o.value === saved)) gfxSel.value = saved;
@@ -25320,11 +25777,16 @@ if (window.MAPVocalUI && !MOBILE_BUILD) MAPVocalUI.init({ app: $('app'), lpoint,
   // (1.0.29, studio) the editor's own score of every vocal track (own / back), the score it stands in for (base), a new score and a new part,
   // the piano roll shown, a track's M and S as its row's buttons do them
   own: edOwn, back: edBack, base: () => (svp && svp.veOwn ? svp.veBefore || null : svp), newScore: edNew, drop: edDrop, addPart: edAddPart, idle: () => !isLoading(),
+  dropPart: edDropPart, // ((1.1.1, voice) a score's part taken out once a voice picked in the editor sings it)
   showRoll: () => { if (!showRoll.checked) { showRoll.checked = true; applyRoll(); } },
   mute: a => { if (!a || !tracks.includes(a)) return; a._muted = !a._muted; if (a._li) a._li.classList.toggle('muted', a._muted); applyGain(a); soloPaint(); updateAllCard(); },
-  solo: a => { if (!a || !tracks.includes(a)) return; a._solo = !a._solo; soloRefresh(); },
+  solo: a => { if (!a || !tracks.includes(a)) return; soloToggle(a); },
   seek: t => { const T = total(); if (T > 0) seekTo(clamp01((t + scoreOffset) / T)); },
-  can: () => !mobileMode() && !BGM.on && !COVER.on && !SUBWIN && !inFs() && !isLoading() && !!svp && !svp.lrcOnly });
+  can: () => !mobileMode() && !BGM.on && !COVER.on && !SUBWIN && !inFs() && !isLoading() && !!svp && !svp.lrcOnly,
+  // ((1.1.1) whether the editor has ROOM here at all (not the small player, full screen, a phone, Background mode…): a
+  // moment of loading or of no score only hides it — a voice picked for a blank track makes the singer's notes the score,
+  // a load — the user's "it closes the editor and you have to re click on the edit button")
+  room: () => !mobileMode() && !BGM.on && !COVER.on && !SUBWIN && !inFs() });
 if (window.MAPOpenUtau) MAPOpenUtau.init(); // (desktop app: the link with OpenUtau in Settings → Plugins, after the plugin screens — openutauui.js)
 setUpTips();
 loadPrefs(); // the settings from last time

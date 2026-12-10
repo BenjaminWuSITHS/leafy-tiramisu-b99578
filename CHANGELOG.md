@@ -15,6 +15,11 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.1.1
+<!-- date: 2026-12-09T12:00 -->
+HUGE new updates to the editor and bug fixes :D (thanks claude)
+  <!-- picture: changelog/1.1.1/subway-dunk-on-the-city-court.png |  -->
+
 ## 1.1.0
 <!-- date: 2026-12-08T00:05 -->
 new CRAZY things
