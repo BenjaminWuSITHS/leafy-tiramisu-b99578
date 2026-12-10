@@ -2235,6 +2235,8 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
         </details>
         <details class="rsec"><summary>View</summary>
           <label class="op"><span>Note height <span class="rv" id="rlNoteHTxt">88%</span></span><input autocomplete="off" type="range" id="rlNoteH" min="40" max="100" step="1" value="88"></label>
+          <label class="op">Edit button on the piano roll <input autocomplete="off" type="checkbox" id="rlEditBtn" checked></label>
+          <p class="hint">Off: the Edit button over the piano roll is hidden. The vocal editor still opens from a singer track's Open in Editor, Open in… → Open in Editor, or Add track → New vocal track.</p>
           <label class="op"><span>Note opacity <span class="rv" id="rlNoteOpTxt">100%</span></span><input autocomplete="off" type="range" id="rlNoteOp" min="5" max="100" step="5" value="100"></label>
           <p class="hint">How solid the notes are: lower, and what is behind them shows through (the rows, a video or picture). Every note, on top of a part's own opacity; the words on them and the pitch line stay as they are.</p>
           <label class="op"><span>Rounding <span class="rv" id="rlRoundTxt">12%</span></span><input autocomplete="off" type="range" id="rlRound" min="0" max="50" step="1" value="12"></label>
@@ -7988,11 +7990,48 @@ Object.assign(window.MAPVocalHost, {
   },
   held: () => { if (OUT.hold && wantPlay) OUT.hold = false; return !!OUT.hold; }, // (something started the song during a hold — From start, a track's own button: it plays, the hold is over)
 });
+/* (1.1.2) A track's WAVEFORM for the editor's Arrangement — the user's "in an audio track in the editor, it shows the waveform
+   of the audio instead of it being blank". Nothing of it was kept: the precise engine hands its decoded sound to its
+   player, the standard one never decodes. So, the first time the Arrangement asks for a track, its file is decoded once
+   in the background (one track at a time, at 11 025 samples a second: a few MB for a song, let go at once) and only its
+   PEAKS are kept: the loudest sample of each 1/100 s, of either channel, as one byte (0 … 255 = silence … full scale) —
+   24 KB for four minutes. → { peaks, rate } once there, null meanwhile (waveVer() goes up when one comes, so the
+   Arrangement draws it). A file over 30 minutes or 400 MB, or one that can't be decoded: none (the block stays plain). */
+const WAVE = { map: new WeakMap(), queue: Promise.resolve(), ver: 0 }, WAVE_RATE = 100, WAVE_SR = 11025;
+function trackWave(a) {
+  const f = a && a._file;
+  if (!f || typeof f.arrayBuffer !== 'function') return null;
+  let w = WAVE.map.get(f);
+  if (w) return w.peaks ? w : null;
+  w = { peaks: null, rate: WAVE_RATE };
+  WAVE.map.set(f, w);
+  if ((a.duration > 1800) || f.size > 400 * 1024 * 1024 || typeof OfflineAudioContext !== 'function') return null;
+  WAVE.queue = WAVE.queue.then(async () => {
+    if (a._gone) return;
+    try {
+      const ab = await new OfflineAudioContext(1, 1, WAVE_SR).decodeAudioData(await f.arrayBuffer());
+      const n = ab.length, per = WAVE_SR / WAVE_RATE, out = new Uint8Array(Math.ceil(n / per)), chs = [];
+      for (let c = 0; c < Math.min(2, ab.numberOfChannels); c++) chs.push(ab.getChannelData(c));
+      for (let k = 0; k < out.length; k++) {
+        let m = 0;
+        const s0 = Math.floor(k * per), s1 = Math.min(n, Math.floor((k + 1) * per));
+        for (const d of chs) for (let i = s0; i < s1; i++) { const v = d[i] < 0 ? -d[i] : d[i]; if (v > m) m = v; }
+        out[k] = Math.min(255, Math.round(m * 255));
+        if (k % 6000 === 5999) await sleep(0); // (a minute of it at a time: the page stays smooth)
+      }
+      w.peaks = out;
+      WAVE.ver++;
+    } catch (e) {} // (not decodable here: no waveform)
+    await sleep(30);
+  });
+  return null;
+}
 /* (1.1.1, arrange) … and the editor's Arrangement (vocalarrange.js): the app's tracks (its rows), where a track's sound
    lies (score seconds), a track's volume and pan as its card's slider and knob set them, its M and S as its buttons do,
    a score's part named anew. */
 Object.assign(window.MAPVocalHost, {
   tracks: () => tracks.slice(),
+  wave: a => (a && tracks.includes(a) ? trackWave(a) : null), waveVer: () => WAVE.ver, // ((1.1.2) a track's waveform: above
   span: a => { const d = a && a.duration; if (!(d > 0) || !isFinite(d)) return null; const from = audioOffset + (a._shift || 0) - scoreOffset; return { from, to: from + d / (a._spd > 0 ? a._spd : 1) }; },
   trackVol: (a, v) => { if (a && tracks.includes(a)) setTrackVol(a, +v); }, // ((1.1.1, arrange) v: the gain, −24 … +24 dB)
   volDb: VOL_DB, // (the knob's span either way, dB)
@@ -19552,14 +19591,14 @@ async function renameProject(id, name) {
 /* (1.0.29) Which settings are a project's own. Every setting is global — remembered on this device, and left alone when
    a project opens — except these, which a project keeps and brings back:
    - PROJECT_LOOK, the user's list: Tab colors (with its First tab / Last tab), Karaoke style, Lyrics font, Lyrics weight,
-     Italic lyrics, the piano roll's Theme, Part colors and Note opacity. (The track colors and the parts' own note
+     Italic lyrics, the piano roll's Theme and Part colors. ((1.1.2) Note opacity was one: global since.) (The track colors and the parts' own note
      colors and opacities are not controls with an id: the project keeps them with its tracks and in rollParts.)
    - SONG_OWN: what lines this song's files up — the Sync numbers, VoiSona timing, Main lyrics, Separate track speeds,
      Loop a section. Never remembered on the device either (PREF_SKIP): they would put the next song out of step.
    To move a setting between global and the project's own, change these two lists and nothing else.
    A project saved with "Save all settings" (settingsAll: true) keeps every setting, and opening it applies them all.
    One saved before 1.0.29 has every setting but no mark: only its own ones are applied. */
-const PROJECT_LOOK = ['tabColors', 'gradFrom', 'gradTo', 'lyricKara', 'lyricFont', 'lyricWeight', 'lyricItalic', 'rlTheme', 'rlPartCols', 'rlNoteOp'];
+const PROJECT_LOOK = ['tabColors', 'gradFrom', 'gradTo', 'lyricKara', 'lyricFont', 'lyricWeight', 'lyricItalic', 'rlTheme', 'rlPartCols']; // ((1.1.2) Note opacity is global now: the user's "make note opacity save globally")
 const SONG_OWN = ['vidOffset', 'audioOffset', 'scoreOffset', 'scoreTpq', 'mainLyrics', 'freeSpeed', 'audioTrim', 'loopOn', 'loopA', 'loopB'];
 const PROJECT_OWN = [...PROJECT_LOOK, ...SONG_OWN];
 const projectOwn = id => PROJECT_OWN.includes(id);
@@ -25783,6 +25822,7 @@ if (window.MAPVocalUI && !MOBILE_BUILD) MAPVocalUI.init({ app: $('app'), lpoint,
   solo: a => { if (!a || !tracks.includes(a)) return; soloToggle(a); },
   seek: t => { const T = total(); if (T > 0) seekTo(clamp01((t + scoreOffset) / T)); },
   can: () => !mobileMode() && !BGM.on && !COVER.on && !SUBWIN && !inFs() && !isLoading() && !!svp && !svp.lrcOnly,
+  editButton: () => { const c = $('rlEditBtn'); return !c || c.checked; }, // ((1.1.2) Settings → Piano roll → View: Edit button on the piano roll — the user's "make it so that the edit button on the piano roll can be hidden")
   // ((1.1.1) whether the editor has ROOM here at all (not the small player, full screen, a phone, Background mode…): a
   // moment of loading or of no score only hides it — a voice picked for a blank track makes the singer's notes the score,
   // a load — the user's "it closes the editor and you have to re click on the edit button")

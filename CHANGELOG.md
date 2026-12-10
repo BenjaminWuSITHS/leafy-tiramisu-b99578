@@ -15,6 +15,13 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.1.2
+<!-- date: 2026-12-10T12:00 -->
+small lil update:
+- Settings → Piano roll: the Edit button on the piano roll can be hidden.
+- Note opacity is now one setting for every project, instead of each project keeping its own.
+- The editor's Arrangement shows each audio track's waveform instead of an empty block.
+
 ## 1.1.1
 <!-- date: 2026-12-09T12:00 -->
 HUGE new updates to the editor and bug fixes :D (thanks claude)
