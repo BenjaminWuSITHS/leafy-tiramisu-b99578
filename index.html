@@ -406,12 +406,14 @@ body.free-speed .tspeed{display:flex}
 .h2sub{font-weight:400;font-size:.8rem;color:var(--muted);margin-left:6px}
 h3{font-size:.9rem;margin:16px 0 6px}
 .dep{margin:-4px 0 10px 4px;padding-left:12px;border-left:2px solid var(--line)}
-/* (1.0.28) Settings → Score → Piano roll look: its sections open and close */
+/* (1.0.28) Settings → Piano roll look's parts open and close — (1.1.3) and Appearance's */
 .rsec{margin:0 0 10px;border:1px solid var(--line);border-radius:8px;padding:0 10px}
 .rsec>summary{cursor:pointer;padding:9px 0;font-size:.9rem;font-weight:600}
 .rsec>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
 .rsec[open]>summary{margin-bottom:6px}
-/* (1.0.28) Settings → Score → Portraits: a card for each part of the score, with its buttons and its sliders */
+/* (1.1.3) Settings → Video: only Remove video is left there (its look is in Appearance) - the section shows while there is a video */
+#vidSet:not(:has(#bgClear:not([hidden]))){display:none}
+/* (1.0.28) Settings → Appearance → Portraits (Score's until 1.1.3): a card for each part of the score, with its buttons and its sliders */
 .port-row{margin:0 0 10px;padding:8px 10px 4px;border:1px solid var(--line);border-radius:8px}
 .port-row .op{margin-bottom:6px}
 .port-row .port-head{flex-wrap:wrap}
@@ -2067,7 +2069,7 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
     <div id="scoreCard" hidden>
       <div class="trow1"><svg class="scIco" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span class="name" id="scoreName"></span><button type="button" class="x" id="scoreX" aria-label="Remove score" title="Remove score"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span class="lbl">Remove?</span></button></div>
       <div class="scMeta"><span class="scLab">Score</span><span id="scoreWhat"></span></div>
-      <p class="hint" id="scoreHint">The song's notes and words, from the score file you added<span class="desk-say"> or from a singer plugin on a track</span>. They show in the piano roll and the lyrics. More settings for it are in Settings → Score.</p>
+      <p class="hint" id="scoreHint">The song's notes and words, from the score file you added<span class="desk-say"> or from a singer plugin on a track</span>. They show in the piano roll and the lyrics. More settings for it are in Settings → Score, and how it looks in Settings → Appearance.</p>
       <div class="scLyr" id="scoreLyr" hidden></div>
       <div class="scFoot" id="scoreFoot" hidden><span class="scHeld" id="scoreHeld" hidden></span><button type="button" id="scoreShow" hidden>Show window</button><span class="scOpen" id="scoreOpen"></span></div>
     </div>
@@ -2086,87 +2088,111 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
       <div class="dbg-row"><button id="syncOpen">Open Sync…</button></div>
     </div>
 
-    <div class="sgroup">
+    <!-- (1.1.3) Appearance: every setting of how the player looks, in parts that open and close as Piano roll look's do
+         (the user's "make every visual-based setting under Appearance"); what the app does stays in its own sections -->
+    <div class="sgroup" id="lookSet">
       <h2>Appearance</h2>
-      <label class="op">Graphics quality <select autocomplete="off" id="gfxQuality">
-        <option value="auto" selected>Auto</option>
-        <option value="full">Full</option>
-        <option value="light">Light</option>
-        <option value="minimal">Minimal</option>
-      </select></label>
-      <label class="op">UI background opacity <input autocomplete="off" type="range" id="uiBg" min="0" max="1" step="0.05" value="1"></label>
-      <label class="op">Ambient mode <input autocomplete="off" type="checkbox" id="ambient" checked></label>
-      <p class="hint">A soft glow from what's playing: from the visualizer without a video; with a video, the controls pick up the picture's colors. (The glow in the video's bars: Settings → Video → Video bars.)</p>
-      <div class="dep" data-needs="ambient">
-        <label class="op">Ambient glow strength <input autocomplete="off" type="range" id="ambStrength" min="0.2" max="1" step="0.05" value="0.75"></label>
-      </div>
-      <label class="op">Visualizer style <select autocomplete="off" id="vizStyle">
-        <option value="area" selected>Area</option>
-        <option value="blend">Blend</option>
-        <option value="blendArea">Blend + Area</option>
-        <option value="bars">Bars</option>
-        <option value="mirror">Mirror</option>
-        <option value="wave">Waveform</option>
-        <option value="peaks">Peaks</option>
-        <option value="radial">Radial</option>
-        <option value="spectro">Spectrogram</option>
-      </select></label>
-      <label class="op"><span>Visualizer sensitivity <span class="rv" id="vizSensTxt">100%</span></span><input autocomplete="off" type="range" id="vizSens" min="0.25" max="1.75" step="0.05" value="1" title="Double-click: back to 100%"></label>
-      <p class="hint">How far the visualizer moves: lower it if it keeps hitting the top, raise it if it barely moves. 100% is the middle.</p>
-      <label class="op">Visualizer opacity <input autocomplete="off" type="range" id="vizOpacity" min="0.1" max="1" step="0.05" value="1"></label>
-      <label class="op">Show progress bar <input autocomplete="off" type="checkbox" id="showSeek" checked></label>
-    </div>
-
-    <div class="sgroup">
-      <h2>Customization</h2>
-      <label class="op">Tab colors <select autocomplete="off" id="tabColors"><option value="rainbow" selected>Rainbow</option><option value="gradient">Gradient (first → last)</option></select></label>
-      <div class="dep" id="gradOpts" data-needs="tabColors=gradient">
-        <label class="op">First tab <input autocomplete="off" type="color" id="gradFrom" value="#3d7bff"></label>
-        <label class="op">Last tab <input autocomplete="off" type="color" id="gradTo" value="#ff4fa3"></label>
-        <div id="gradPreview" aria-hidden="true"></div>
-      </div>
-      <label class="op">All lyrics one color <input autocomplete="off" type="checkbox" id="lyricOne"></label>
-      <div class="dep" data-needs="lyricOne">
-        <label class="op">Lyric color <input autocomplete="off" type="color" id="lyricCol" value="#4f8dff"></label>
-      </div>
-      <h3>Track colors</h3>
-      <p class="hint">Pick a color to give one track its own.</p>
-      <div id="colorList"></div>
-    </div>
-
-    <div class="sgroup">
-      <h2>Score <span class="h2sub">SVP / MIDI / VOCALOID / VoiSona / UST…</span></h2>
-      <p class="hint">A score is a song's own project file: the player shows its notes and lyrics<span class="desk-say">, and the desktop pets sing and dance by it</span>. It reads Synthesizer V (.svp, .s5p), MIDI (.mid, .kar), VOCALOID 1 to 7 (.mid, .vsq, .vsqx, .vpr, .vprx), VoiSona and CeVIO (.tssln, .ccs), UTAU and OpenUtau (.ust, .ustx), MusicXML (.musicxml, .xml, .mxl), Piapro Studio (.ppsf, the newer kind only), UtaFormatix (.ufdata) and NEUTRINO (zip the whole project folder — the one with the .ntpj file and the edit folder, or NEUTRINO's own score and output folders — and add the zip). Only the notes, words, singers and tempo are read: a project's own audio is not played — but a NEUTRINO project that has been rendered comes with its sound, added as one track.</p>
+      <p class="hint">How the player looks: the app, the visualizer, colors, the video, the lyrics and the piano roll. Open a part to see its settings. Settings that change what the app does are in the other sections.</p>
+      <details class="rsec" open><summary>General</summary>
+        <label class="op">Graphics quality <select autocomplete="off" id="gfxQuality">
+          <option value="auto" selected>Auto</option>
+          <option value="full">Full</option>
+          <option value="light">Light</option>
+          <option value="minimal">Minimal</option>
+        </select></label>
+        <label class="op">UI background opacity <input autocomplete="off" type="range" id="uiBg" min="0" max="1" step="0.05" value="1"></label>
+        <label class="op">Show progress bar <input autocomplete="off" type="checkbox" id="showSeek" checked></label>
+      </details>
+      <details class="rsec"><summary>Visualizer and glow</summary>
+        <label class="op">Visualizer style <select autocomplete="off" id="vizStyle">
+          <option value="area" selected>Area</option>
+          <option value="blend">Blend</option>
+          <option value="blendArea">Blend + Area</option>
+          <option value="bars">Bars</option>
+          <option value="mirror">Mirror</option>
+          <option value="wave">Waveform</option>
+          <option value="peaks">Peaks</option>
+          <option value="radial">Radial</option>
+          <option value="spectro">Spectrogram</option>
+        </select></label>
+        <label class="op"><span>Visualizer sensitivity <span class="rv" id="vizSensTxt">100%</span></span><input autocomplete="off" type="range" id="vizSens" min="0.25" max="1.75" step="0.05" value="1" title="Double-click: back to 100%"></label>
+        <p class="hint">How far the visualizer moves: lower it if it keeps hitting the top, raise it if it barely moves. 100% is the middle.</p>
+        <label class="op">Visualizer opacity <input autocomplete="off" type="range" id="vizOpacity" min="0.1" max="1" step="0.05" value="1"></label>
+        <label class="op">Ambient mode <input autocomplete="off" type="checkbox" id="ambient" checked></label>
+        <p class="hint">A soft glow from what's playing: from the visualizer without a video; with a video, the controls pick up the picture's colors. (The glow in the video's bars: Video bars, under Video and cover picture.)</p>
+        <div class="dep" data-needs="ambient">
+          <label class="op">Ambient glow strength <input autocomplete="off" type="range" id="ambStrength" min="0.2" max="1" step="0.05" value="0.75"></label>
+        </div>
+      </details>
+      <details class="rsec"><summary>Colors</summary>
+        <label class="op">Tab colors <select autocomplete="off" id="tabColors"><option value="rainbow" selected>Rainbow</option><option value="gradient">Gradient (first → last)</option></select></label>
+        <div class="dep" id="gradOpts" data-needs="tabColors=gradient">
+          <label class="op">First tab <input autocomplete="off" type="color" id="gradFrom" value="#3d7bff"></label>
+          <label class="op">Last tab <input autocomplete="off" type="color" id="gradTo" value="#ff4fa3"></label>
+          <div id="gradPreview" aria-hidden="true"></div>
+        </div>
+        <h3>Track colors</h3>
+        <p class="hint">Pick a color to give one track its own.</p>
+        <div id="colorList"></div>
+      </details>
+      <details class="rsec"><summary>Video and cover picture</summary>
+        <label class="op">Video fit <select autocomplete="off" id="vidFit"><option value="contain" selected>Whole video (bars)</option><option value="inset">Beside the controls</option><option value="cover">Fill the screen</option></select></label>
+        <p class="hint">Whole video: the picture fits on the screen behind everything (under the controls and the visualizer), with bars where its shape differs from the screen's. Beside the controls: the picture fits in the space the controls, the track tabs, the visualizer and the lyrics bar leave free — nothing is on it — and they all sit on the bars around it. (The full-screen piano roll still draws over it; its Bar layout doesn't.) Fill the screen: no bars, but the edges that don't fit are cut off.</p>
+        <label class="op">Video bars <select autocomplete="off" id="vidBars"><option value="ambient" selected>Ambient glow</option><option value="black">Black</option></select></label>
+        <p class="hint">Ambient glow: the bars around the video glow softly with its colors (like YouTube's ambient mode) — also black bars that are part of the video itself, which are found by watching the edges that never show anything. Black: plain black bars.</p>
+        <label class="op">Show the song's cover picture <input autocomplete="off" type="checkbox" id="artOn" checked></label>
+        <p class="hint">While there's no video, the song's cover picture shows where the video goes: the whole picture, with a soft glow of itself around it (with Video bars on Black: plain black). It's the picture saved inside the tracks' audio files (MP3, M4A or FLAC) — of the first track in the list that has one —, or one of your own, below. A video always takes its place, and in background mode Visuals only shows no picture. It's also the picture beside the song's name in your system's media controls (the lock screen, Now Playing) and, on a Mac, in the Dynamic Island.</p>
+        <div class="dep" data-needs="artOn">
+          <div class="op"><span>Cover picture <span class="rv" id="artName">none</span></span><button type="button" id="artPick">Choose…</button></div>
+          <p class="hint">Choose… puts a picture of your own (JPEG, PNG, WebP…) in place of the song's own — so does dropping a picture on the player. It's saved with the project, and goes with it when you export it. Taking yours off again (the button under this) goes back to the picture in the audio files, or to none if they have none.</p>
+          <button type="button" id="artOff" hidden>Remove my picture</button>
+        </div>
+      </details>
+      <h3>Lyrics and piano roll</h3>
       <label class="op">Show piano roll <input autocomplete="off" type="checkbox" id="showRoll" checked></label>
       <div class="dep" data-needs="showRoll">
-        <label class="op">Main lyrics <select autocomplete="off" id="mainLyrics"><option value="auto">Auto (most notes)</option></select></label>
-        <label class="op">Lyrics position <select autocomplete="off" id="lyricPos"><option value="top" selected>Above the piano roll</option><option value="bottom">Below the piano roll</option></select></label>
-        <label class="op"><span>Lyrics size <span class="rv" id="lyricSizeTxt">100%</span></span><input autocomplete="off" type="range" id="lyricSize" min="0.5" max="2.5" step="0.05" value="1" title="Double-click: back to 100%"></label>
-        <p class="hint">How big the lyrics are (the piano roll gets the rest of the space). You can also drag the line between the lyrics and the piano roll; double-click it for 100%.</p>
-        <label class="op">Caption box behind lyrics <input autocomplete="off" type="checkbox" id="lyricBox"></label>
-        <p class="hint">A dark box behind the lyrics, like video captions, so they read over any video. In background mode the box is always on, at least 60% opaque. The words on the piano roll's notes never get a box: each is drawn in a color that reads on its note.</p>
-        <div class="dep" data-needs="lyricBox">
-          <label class="op">Caption box opacity <input autocomplete="off" type="range" id="lyricBoxAlpha" min="0.2" max="1" step="0.05" value="0.75"></label>
-        </div>
-        <label class="op">Second line under the lyrics <select autocomplete="off" id="lyricSecond"><option value="off" selected>Off</option><option value="romaji">Romaji</option><option value="own">My own text</option></select></label>
-        <p class="hint">A smaller line under each main lyric line. Romaji: made by the app from the kana, syllable by syllable (kanji and Latin letters get none; は is always "ha"). My own text: what you type for each line in Edit the lyrics… (a translation, for one).</p>
-        <div class="op"><span>Reword or hide syllables, type second lines</span><button type="button" id="lyrEditOpen">Edit the lyrics…</button></div>
-        <label class="op">Karaoke style <select autocomplete="off" id="lyricKara"><option value="sweep" selected>Sweep</option><option value="underline">Underline</option><option value="pop">Pop</option></select></label>
-        <p class="hint">How the words being sung are shown. Sweep: the lyric color moves through them. Underline: a bar grows under them. Pop: each syllable takes the color and jumps as it starts.</p>
-        <label class="op"><span>Words not sung yet <span class="rv" id="lyricFaintTxt">100%</span></span><input autocomplete="off" type="range" id="lyricFaint" min="0.15" max="1" step="0.05" value="1" title="How faint the words not sung yet are · double-click: back to 100%"></label>
-        <label class="op">Lyrics font <select autocomplete="off" id="lyricFont"><option value="system" selected>System font</option><option value="sans">Sans-serif (Arial)</option><option value="round">Friendly (Trebuchet)</option><option value="serif">Serif (Georgia)</option><option value="mono">Typewriter (Courier)</option><option value="narrow">Poster (Impact)</option></select></label>
-        <label class="op">Lyrics weight <select autocomplete="off" id="lyricWeight"><option value="300">Light</option><option value="400">Regular</option><option value="600" selected>Semibold</option><option value="700">Bold</option><option value="900">Heavy</option></select></label>
-        <label class="op">Italic lyrics <input autocomplete="off" type="checkbox" id="lyricItalic"></label>
-        <label class="op">Lyrics letters <select autocomplete="off" id="lyricCase"><option value="asis" selected>As written</option><option value="upper">UPPER CASE</option><option value="lower">lower case</option></select></label>
-        <label class="op"><span>Lyrics letter spacing <span class="rv" id="lyricSpaceTxt">0%</span></span><input autocomplete="off" type="range" id="lyricSpace" min="-0.05" max="0.4" step="0.01" value="0" title="Double-click: back to 0"></label>
-        <label class="op">Outline around the lyrics <input autocomplete="off" type="checkbox" id="lyricOut"></label>
-        <div class="dep" data-needs="lyricOut">
-          <label class="op">Outline color <input autocomplete="off" type="color" id="lyricOutCol" value="#000000"></label>
-          <label class="op">Outline width <input autocomplete="off" type="range" id="lyricOutW" min="0.5" max="3" step="0.1" value="1"></label>
-        </div>
-        <label class="op">Shadow under the lyrics <input autocomplete="off" type="checkbox" id="lyricShadow"></label>
-        <label class="op">Lyrics alignment <select autocomplete="off" id="lyricAlign"><option value="center" selected>Center</option><option value="left">Left</option><option value="right">Right</option></select></label>
-        <p class="hint">The lyrics' look, in the player and in an exported video. Their color is each part's own, or one for all: Customization → All lyrics one color. A font this device doesn't have falls back to one like it; letter spacing needs a recent browser.</p>
+        <details class="rsec"><summary>Lyrics</summary>
+          <label class="op">Main lyrics <select autocomplete="off" id="mainLyrics"><option value="auto">Auto (most notes)</option></select></label>
+          <label class="op">Lyrics position <select autocomplete="off" id="lyricPos"><option value="top" selected>Above the piano roll</option><option value="bottom">Below the piano roll</option></select></label>
+          <label class="op"><span>Lyrics size <span class="rv" id="lyricSizeTxt">100%</span></span><input autocomplete="off" type="range" id="lyricSize" min="0.5" max="2.5" step="0.05" value="1" title="Double-click: back to 100%"></label>
+          <p class="hint">How big the lyrics are (the piano roll gets the rest of the space). You can also drag the line between the lyrics and the piano roll; double-click it for 100%.</p>
+          <label class="op">Caption box behind lyrics <input autocomplete="off" type="checkbox" id="lyricBox"></label>
+          <p class="hint">A dark box behind the lyrics, like video captions, so they read over any video. In background mode the box is always on, at least 60% opaque. The words on the piano roll's notes never get a box: each is drawn in a color that reads on its note.</p>
+          <div class="dep" data-needs="lyricBox">
+            <label class="op">Caption box opacity <input autocomplete="off" type="range" id="lyricBoxAlpha" min="0.2" max="1" step="0.05" value="0.75"></label>
+          </div>
+          <label class="op">Second line under the lyrics <select autocomplete="off" id="lyricSecond"><option value="off" selected>Off</option><option value="romaji">Romaji</option><option value="own">My own text</option></select></label>
+          <p class="hint">A smaller line under each main lyric line. Romaji: made by the app from the kana, syllable by syllable (kanji and Latin letters get none; は is always "ha"). My own text: what you type for each line in Edit the lyrics… (a translation, for one).</p>
+          <div class="op"><span>Reword or hide syllables, type second lines</span><button type="button" id="lyrEditOpen">Edit the lyrics…</button></div>
+          <label class="op">Karaoke style <select autocomplete="off" id="lyricKara"><option value="sweep" selected>Sweep</option><option value="underline">Underline</option><option value="pop">Pop</option></select></label>
+          <p class="hint">How the words being sung are shown. Sweep: the lyric color moves through them. Underline: a bar grows under them. Pop: each syllable takes the color and jumps as it starts.</p>
+          <label class="op"><span>Words not sung yet <span class="rv" id="lyricFaintTxt">100%</span></span><input autocomplete="off" type="range" id="lyricFaint" min="0.15" max="1" step="0.05" value="1" title="How faint the words not sung yet are · double-click: back to 100%"></label>
+          <label class="op">Lyrics font <select autocomplete="off" id="lyricFont"><option value="system" selected>System font</option><option value="sans">Sans-serif (Arial)</option><option value="round">Friendly (Trebuchet)</option><option value="serif">Serif (Georgia)</option><option value="mono">Typewriter (Courier)</option><option value="narrow">Poster (Impact)</option></select></label>
+          <label class="op">Lyrics weight <select autocomplete="off" id="lyricWeight"><option value="300">Light</option><option value="400">Regular</option><option value="600" selected>Semibold</option><option value="700">Bold</option><option value="900">Heavy</option></select></label>
+          <label class="op">Italic lyrics <input autocomplete="off" type="checkbox" id="lyricItalic"></label>
+          <label class="op">Lyrics letters <select autocomplete="off" id="lyricCase"><option value="asis" selected>As written</option><option value="upper">UPPER CASE</option><option value="lower">lower case</option></select></label>
+          <label class="op"><span>Lyrics letter spacing <span class="rv" id="lyricSpaceTxt">0%</span></span><input autocomplete="off" type="range" id="lyricSpace" min="-0.05" max="0.4" step="0.01" value="0" title="Double-click: back to 0"></label>
+          <label class="op">Outline around the lyrics <input autocomplete="off" type="checkbox" id="lyricOut"></label>
+          <div class="dep" data-needs="lyricOut">
+            <label class="op">Outline color <input autocomplete="off" type="color" id="lyricOutCol" value="#000000"></label>
+            <label class="op">Outline width <input autocomplete="off" type="range" id="lyricOutW" min="0.5" max="3" step="0.1" value="1"></label>
+          </div>
+          <label class="op">Shadow under the lyrics <input autocomplete="off" type="checkbox" id="lyricShadow"></label>
+          <label class="op">Lyrics alignment <select autocomplete="off" id="lyricAlign"><option value="center" selected>Center</option><option value="left">Left</option><option value="right">Right</option></select></label>
+          <p class="hint">The lyrics' look, in the player and in an exported video. Their color is each part's own, or one for all: All lyrics one color, below. A font this device doesn't have falls back to one like it; letter spacing needs a recent browser.</p>
+          <label class="op">All lyrics one color <input autocomplete="off" type="checkbox" id="lyricOne"></label>
+          <div class="dep" data-needs="lyricOne">
+            <label class="op">Lyric color <input autocomplete="off" type="color" id="lyricCol" value="#4f8dff"></label>
+          </div>
+        </details>
+        <details class="rsec no-phone"><summary>Layout</summary>
+          <label class="op">Layout <select autocomplete="off" id="rollLayout"><option value="full" selected>Full screen</option><option value="bar">Bar</option></select></label>
+          <p class="hint">Full screen: the lyrics and the piano roll fill the free space. Bar: they sit in a bar you can slide away<span class="desk-say"> (B). In both, scrolling over the lyrics or the piano roll moves through the song: down or right is later (Shift: 5× as far). Not while the window is fullscreen, and not in background mode</span>.</p>
+          <div class="dep" id="barOpts" data-needs="rollLayout=bar">
+            <label class="op">Bar position <select autocomplete="off" id="barPos"><option value="bottom" selected>Bottom</option><option value="top">Top</option></select></label>
+            <label class="op">Bar height <input autocomplete="off" type="range" id="barHeight" min="140" max="720" step="10" value="300"></label>
+          </div>
+        </details>
         <h3>Piano roll look</h3>
         <p class="hint">One piano roll, in the manner of UtaViewer: piano keys, rows shaded by key, a grid on the song's beat, the notes as bars in their part's color with the word on them, and each part's pitch curve — its bends, slides and vibrato as the project file keeps them — drawn through its notes. Open a section to change it. All of it is in an exported video too.</p>
         <input autocomplete="off" type="hidden" id="rlApplied" value="default|dark|2">
@@ -2264,20 +2290,19 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
             <label class="op"><span>Follow range <span class="rv" id="rlFollowRowsTxt">24 rows</span></span><input autocomplete="off" type="range" id="rlFollowRows" min="12" max="48" step="1" value="24"></label>
           </div>
         </details>
-        <div class="op"><span>Portraits <span class="rv" id="portSum">none</span></span></div>
-        <p class="hint">A picture of each singer behind the notes of the piano roll. Each part of the score has its own: Choose… takes a picture file (JPEG, PNG, WebP… — one with a see-through background looks best)<span class="desk-say">, Use the pet's picture takes the one that singer has as a desktop pet</span>, and None takes it away. Opacity says how strongly it shows through, Zoom how big it is, X and Y where it stands (X: left to right, Y: top to bottom); Reset puts those back. The pictures and where they stand are saved with the project, and go with it when you export it.</p>
-        <label class="op">Show portraits <select autocomplete="off" id="portShow"><option value="sing" selected>The one singing</option><option value="all">All</option></select></label>
-        <p class="hint">For a score with several parts. The one singing: a part's portrait comes in a moment before it sings and goes when it has stopped for a while. All: every portrait stays. With one part, its portrait always stays.</p>
-        <div id="portList"></div>
-        <div class="no-phone">
-          <label class="op">Layout <select autocomplete="off" id="rollLayout"><option value="full" selected>Full screen</option><option value="bar">Bar</option></select></label>
-          <p class="hint">Full screen: the lyrics and the piano roll fill the free space. Bar: they sit in a bar you can slide away<span class="desk-say"> (B). In both, scrolling over the lyrics or the piano roll moves through the song: down or right is later (Shift: 5× as far). Not while the window is fullscreen, and not in background mode</span>.</p>
-          <div class="dep" id="barOpts" data-needs="rollLayout=bar">
-            <label class="op">Bar position <select autocomplete="off" id="barPos"><option value="bottom" selected>Bottom</option><option value="top">Top</option></select></label>
-            <label class="op">Bar height <input autocomplete="off" type="range" id="barHeight" min="140" max="720" step="10" value="300"></label>
-          </div>
-        </div>
+        <details class="rsec"><summary>Portraits</summary>
+          <div class="op"><span>Portraits <span class="rv" id="portSum">none</span></span></div>
+          <p class="hint">A picture of each singer behind the notes of the piano roll. Each part of the score has its own: Choose… takes a picture file (JPEG, PNG, WebP… — one with a see-through background looks best)<span class="desk-say">, Use the pet's picture takes the one that singer has as a desktop pet</span>, and None takes it away. Opacity says how strongly it shows through, Zoom how big it is, X and Y where it stands (X: left to right, Y: top to bottom); Reset puts those back. The pictures and where they stand are saved with the project, and go with it when you export it.</p>
+          <label class="op">Show portraits <select autocomplete="off" id="portShow"><option value="sing" selected>The one singing</option><option value="all">All</option></select></label>
+          <p class="hint">For a score with several parts. The one singing: a part's portrait comes in a moment before it sings and goes when it has stopped for a while. All: every portrait stays. With one part, its portrait always stays.</p>
+          <div id="portList"></div>
+        </details>
       </div>
+    </div>
+
+    <div class="sgroup">
+      <h2>Score <span class="h2sub">SVP / MIDI / VOCALOID / VoiSona / UST…</span></h2>
+      <p class="hint">A score is a song's own project file: the player shows its notes and lyrics<span class="desk-say">, and the desktop pets sing and dance by it</span>. It reads Synthesizer V (.svp, .s5p), MIDI (.mid, .kar), VOCALOID 1 to 7 (.mid, .vsq, .vsqx, .vpr, .vprx), VoiSona and CeVIO (.tssln, .ccs), UTAU and OpenUtau (.ust, .ustx), MusicXML (.musicxml, .xml, .mxl), Piapro Studio (.ppsf, the newer kind only), UtaFormatix (.ufdata) and NEUTRINO (zip the whole project folder — the one with the .ntpj file and the edit folder, or NEUTRINO's own score and output folders — and add the zip). Only the notes, words, singers and tempo are read: a project's own audio is not played — but a NEUTRINO project that has been rendered comes with its sound, added as one track.</p>
       <label class="op">Play notes as synth <input autocomplete="off" type="checkbox" id="synthOn"></label>
       <label class="op">VoiSona / CeVIO timing <select autocomplete="off" id="scoreTpq">
         <option value="auto" selected>Auto</option>
@@ -2301,20 +2326,10 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
       <button id="svpClear" hidden>Remove score</button>
     </div>
 
-    <div class="sgroup">
+    <!-- (1.1.3) the video's look went to Appearance; Remove video stays here, the section shown only while there is one -->
+    <div class="sgroup" id="vidSet">
       <h2>Video</h2>
-      <label class="op">Video fit <select autocomplete="off" id="vidFit"><option value="contain" selected>Whole video (bars)</option><option value="inset">Beside the controls</option><option value="cover">Fill the screen</option></select></label>
-      <p class="hint">Whole video: the picture fits on the screen behind everything (under the controls and the visualizer), with bars where its shape differs from the screen's. Beside the controls: the picture fits in the space the controls, the track tabs, the visualizer and the lyrics bar leave free — nothing is on it — and they all sit on the bars around it. (The full-screen piano roll still draws over it; its Bar layout doesn't.) Fill the screen: no bars, but the edges that don't fit are cut off.</p>
-      <label class="op">Video bars <select autocomplete="off" id="vidBars"><option value="ambient" selected>Ambient glow</option><option value="black">Black</option></select></label>
-      <p class="hint">Ambient glow: the bars around the video glow softly with its colors (like YouTube's ambient mode) — also black bars that are part of the video itself, which are found by watching the edges that never show anything. Black: plain black bars.</p>
       <button id="bgClear" hidden>Remove video</button>
-      <label class="op">Show the song's cover picture <input autocomplete="off" type="checkbox" id="artOn" checked></label>
-      <p class="hint">While there's no video, the song's cover picture shows where the video goes: the whole picture, with a soft glow of itself around it (with Video bars on Black: plain black). It's the picture saved inside the tracks' audio files (MP3, M4A or FLAC) — of the first track in the list that has one —, or one of your own, below. A video always takes its place, and in background mode Visuals only shows no picture. It's also the picture beside the song's name in your system's media controls (the lock screen, Now Playing) and, on a Mac, in the Dynamic Island.</p>
-      <div class="dep" data-needs="artOn">
-        <div class="op"><span>Cover picture <span class="rv" id="artName">none</span></span><button type="button" id="artPick">Choose…</button></div>
-        <p class="hint">Choose… puts a picture of your own (JPEG, PNG, WebP…) in place of the song's own — so does dropping a picture on the player. It's saved with the project, and goes with it when you export it. Taking yours off again (the button under this) goes back to the picture in the audio files, or to none if they have none.</p>
-        <button type="button" id="artOff" hidden>Remove my picture</button>
-      </div>
     </div>
 
     <div class="sgroup">
@@ -2570,8 +2585,8 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
   <button class="rbtn keep" id="fsBtn" data-tip="Fullscreen" aria-label="Fullscreen" data-key="F"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
   <span class="sep"></span>
   <button class="rbtn active" id="tabTracks" data-tip="Tracks" aria-label="Tracks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
-  <button class="rbtn" id="tabSettings" data-tip="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></button>
-  <button class="rbtn" id="tabSync" data-tip="Sync" aria-label="Sync"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M2 7h13M9 12h13M4 17h13"/></svg></button>
+  <button class="rbtn" id="tabSettings" data-tip="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+  <button class="rbtn" id="tabSync" data-tip="Sync" aria-label="Sync"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.6 1.8M9.5 2.5h5M12 2.5V6M18 6.8l1.6-1.6"/></svg></button>
   <button class="rbtn" id="tabProjects" data-tip="Projects" aria-label="Projects"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg></button>
   <button class="rbtn" id="tabPlaylist" data-tip="Background mode (playlist)" aria-label="Background mode (playlist)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h12M3 12h12M3 18h7"/><path d="M15 15.5v5l4.5-2.5z" fill="currentColor"/></svg></button>
   <span class="sep"></span>
@@ -6673,7 +6688,7 @@ function artOwn(f, quiet) {
   artShow();
   if (quiet) return;
   if (!f) say(ART.emb ? "Back to the song's own picture" : 'Cover picture removed');
-  else say('Cover picture: ' + f.name + (artOnBox.checked ? '' : ' — switched off in Settings → Video'), 3000);
+  else say('Cover picture: ' + f.name + (artOnBox.checked ? '' : ' — switched off in Settings → Appearance'), 3000);
 }
 $('artPick').onclick = () => {
   if (!ART.input) {
@@ -16293,7 +16308,7 @@ async function handleFiles(files) {
     for (const x of lrcs) skipped.push(x.name);
   }
   if (video) bits.push('video');
-  if (pic) bits.push('cover picture' + (artOnBox.checked ? '' : ' (switched off in Settings → Video)'));
+  if (pic) bits.push('cover picture' + (artOnBox.checked ? '' : ' (switched off in Settings → Appearance)'));
   const ustRead = ust.filter(u => svp && svp.srcFiles && svp.srcFiles.includes(u)), ustBad = scoreOk ? ust.filter(u => !ustRead.includes(u)) : [];
   if (scoreOk) bits.push(ust.length ? ustRead.length + ' UST' : scoreLabel(score.name));
   // (1.0.28) a rendered NEUTRINO project: its phrases' sound, joined into one track, added like a file you dropped (only here — a saved project has that track already)
