@@ -15,6 +15,24 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.1.5
+<!-- date: 2026-12-11T02:30 -->
+- Account: sign in with Google, and your settings, playlists and saved projects stay the same on your PC and phone.
+- Several vocal tracks in one singer: VOCALOID7 and Synthesizer V take new vocal tracks into the running one, each with its own mixer strip.
+- Edit on a Synthesizer V, VOCALOID7 or VoiSona file brings its voices, settings and mix (a missing voice is asked for), and a new voice gets the closest settings.
+- The editor shows every track while you edit, in its color. Delete Track and Change voice can be undone, and each part keeps its undo.
+- VOCALOID7's panels show only its own settings, and Change voice asks about its style. Studio 2 voices get the Expression pad.
+- Studio 2: a vibrato set on an AI voice is sung and stays editable after a restart, and a note group stops at another group's notes.
+- VoiSona: its block is named after its track and can be trimmed.
+- Typing follows the singer: VOCALOID7 and VoiSona spread a word over notes their own way.
+- Imported tracks are translated for every singer, tempo changes kept, and Studio 2 sings a file's pitch line as drawn.
+- Large projects stay smooth: editing many tracks or a long song no longer lags, and Play after a pause doesn't stall.
+- The pitch line shows what each singer really sings, high notes too (View → Show Rendered Pitch).
+- Switching to another singer is quicker the first time, and VOCALOID7 stays out of the taskbar while it loads.
+- Editor fixes: Snap to Grid, Undo while dragging, Insert Lyrics, Merge Notes, pasting between singers, Japanese, Chinese and Korean typing, track names. Grayed commands say why.
+- Closing a plugin's window no longer hides the player behind others.
+- Hovering over maximize shows Windows' snap layouts.
+
 ## 1.1.4
 <!-- date: 2026-12-11T00:50 -->
 fixes
