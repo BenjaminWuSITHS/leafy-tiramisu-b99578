@@ -2427,7 +2427,9 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
 
   /* ---------- (1.1.7, files) the files themselves: pieces, content ids, the map ---------- */
   const MiB = 1048576, PIECE = 4 * MiB, TAG = 16, SPIECE = PIECE + TAG; // a plain piece; GCM's tag; a piece as stored
-  const UP_DIRECT = 8 * MiB, UP_PROXY = 4 * MiB; // (an upload's steps: multiples of 256 KiB, Drive's rule for all but the last)
+  // ((1.1.7) the user: "why is uploading so slow" — fewer, bigger steps: 16 MiB straight to Drive, 8 MiB through the web app
+  // (the most it takes in one call); multiples of 256 KiB, Drive's rule for all but the last)
+  const UP_DIRECT = 16 * MiB, UP_PROXY = 8 * MiB;
   const CID_RE = /^[A-Za-z0-9_-]{43}$/; // (a content id: base64url of a SHA-256)
   const pieceCount = size => Math.ceil(size / PIECE);
   /* A file of `size` bytes as kept in the account: each piece 16 bytes longer (its tag). */
@@ -2646,7 +2648,7 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
       // ((1.1.7, files) the files on their way: up / down { done, total, bytes, totalBytes } (files and bytes; null: none
       // on the way), down.keys the file keys still to come to this device; used: the bytes the account keeps of them
       // (null: not known yet); note: what stops them, in plain words ('' none). null: this page or the web app moves no files)
-      files: filesOn && session && !fOff ? { up: barOut(fv.up), down: fv.down ? Object.assign(barOut(fv.down), { keys: [...fv.down.keys] }) : null, used: fv.used, note: fv.note } : null,
+      files: filesOn && session && !fOff ? { up: fv.up ? Object.assign(barOut(fv.up), { via: fv.webUp ? 'web' : 'direct' }) : null, down: fv.down ? Object.assign(barOut(fv.down), { keys: [...fv.down.keys] }) : null, used: fv.used, note: fv.note } : null,
     });
     function emit() { const s = snapshot(); listeners.forEach(f => { try { f(s); } catch (e) {} }); }
     const setSession = s => { session = s; ls.set(K_SESSION, s); };
@@ -2931,6 +2933,9 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
     let fx = null; // this account's, in memory only (never kept anywhere): { uid, key (CryptoKey), apiKey, list: Map id → { size, drive, done }, at, sig }
     let fm = null; // this device's file map: { uid, map } — the account's as last agreed (kept in the state) and what this device added since (memory only: worked out again after a restart)
     let fRun = null, fAgain = false, fOff = false, fEmitAt = 0, mapDoc = null, docsClean = false;
+    // ((1.1.7) the steps and how many files at once: the defaults above; a test may set its own (env.upDirect, upProxy,
+    // fileLanes — multiples of 256 KiB, the proxy's at most the web app's 8 MiB))
+    const upDirect = env.upDirect > 0 ? env.upDirect : UP_DIRECT, upProxy = env.upProxy > 0 ? env.upProxy : UP_PROXY, fileLanes = env.fileLanes > 0 ? env.fileLanes : 4;
     let directUp = true, directWorked = false, directDown = true, downMiss = 0, noRoomAt = 0;
     const notShared = new Set(); // (Drive ids a direct GET found not shared — the web app recorded them so: through it, this start)
     const cids = new Map(); // file key → content id (a key's bytes never change: worked out once a start)
@@ -3069,7 +3074,7 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
         if (i < ups.length) { const k = ups[i]; tasks.push(() => upOne(ctx, k)); }
         if (i < gs.length) { const g = gs[i]; tasks.push(() => downOne(ctx, g)); }
       }
-      try { await pool(ctx, tasks, 3); }
+      try { await pool(ctx, tasks, fileLanes); } // ((1.1.7) four files at once (was 3): each waits on the web app between its pieces)
       finally { // (what went up so far goes in the map, even when the rest has to wait)
         ctx.stop = null;
         try { await flush(ctx); } catch (e) { if (!stops(e)) ctx.mapNote = String(e.message || e); } // (the map won't go in — too big for the account, say: other devices can't learn of these files, so it is said)
@@ -3201,7 +3206,7 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
     }
     async function upload(ctx, uri, id, enc, total, onAt) {
       let via = directUp && uri ? 'direct' : 'web', refused = false, drops = 0, stall = 0, last = -1;
-      if (via === 'direct' && total <= UP_DIRECT) {
+      if (via === 'direct' && total <= upDirect) {
         const r = await directFrom(ctx, uri, enc, total, 0, onAt);
         if (r === 'done') return;
         if (r === 'cors') refused = true;
@@ -3210,7 +3215,7 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
       for (;;) {
         const at = await whereIs(ctx, id, total);
         // (the web app answers where Drive straight never did: the browser refuses it — through the web app from now on)
-        if (refused) { directUp = false; via = 'web'; refused = false; }
+        if (refused) { directUp = false; fv.webUp = true; via = 'web'; refused = false; } // ((1.1.7) shown: uploads go the slow way)
         if (at >= total) { onAt(total); return; }
         if (at <= last && ++stall > 3) throw fail('server', "Google Drive didn't take the file");
         if (at > last) stall = 0;
@@ -3239,7 +3244,7 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
       let tries = 0;
       while (at < total) {
         ctx.alive();
-        const end = Math.min(total, at + UP_DIRECT), body = await enc(at, end);
+        const end = Math.min(total, at + upDirect), body = await enc(at, end);
         ctx.alive();
         let r;
         try { r = await env.fetch(uri, { method: 'PUT', headers: { 'Content-Range': 'bytes ' + at + '-' + (end - 1) + '/' + total }, body, credentials: 'omit' }); }
@@ -3265,7 +3270,7 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
       let stuck = 0;
       while (at < total) {
         ctx.alive();
-        const end = Math.min(total, at + UP_PROXY), data = toB64(await enc(at, end));
+        const end = Math.min(total, at + upProxy), data = toB64(await enc(at, end));
         ctx.alive();
         const next = (await ctx.fcall('filePut', { id, at, data })).next;
         if (!Number.isSafeInteger(next) || next < 0 || next > total) throw fail('server', SAY.odd);
@@ -28743,12 +28748,35 @@ function acctSize(b) {
   b = Math.max(0, Math.round(+b || 0));
   return b >= 999.95e9 ? (b / 1e12).toFixed(1) + ' TB' : b >= 999.5e6 ? (b / 1e9).toFixed(1) + ' GB' : b >= 999.5e3 ? Math.round(b / 1e6) + ' MB' : b >= 1000 ? Math.round(b / 1e3) + ' KB' : b + ' B';
 }
+/* (1.1.7) The engine's way out for the desktop app: its requests straight to Google Drive (the files' pieces) go out from the
+   app itself (main.js drive:fetch), where no browser rule stops them — fast always. Anything the bridge refuses or can't
+   send fails as a lost connection would, and the engine goes through the web app as before. Elsewhere: the page's own. */
+function acctDriveEnv(how) {
+  const app = window.mapApp;
+  if (!how || how.kind !== 'desk' || !app || typeof app.driveFetch !== 'function') return undefined;
+  const own = (...a) => fetch(...a);
+  return {
+    fetch: async (url, init) => {
+      if (!/^https:\/\/www\.googleapis\.com\//.test(String(url))) return own(url, init);
+      const o = init || {}, h = o.headers || {}, get = k => h[k] || h[k.toLowerCase()] || '';
+      const method = String(o.method || 'GET').toUpperCase();
+      const r = await app.driveFetch(String(url), { method, range: method === 'PUT' ? get('Content-Range') : get('Range'), body: o.body });
+      if (!r || r.error) throw new TypeError('Failed to fetch' + (r && r.error ? ' (' + r.error + ')' : ''));
+      const headers = new Headers();
+      if (r.range) headers.set('Range', r.range);
+      return new Response(r.status === 204 || r.status === 304 ? null : r.body || null, { status: r.status, headers });
+    },
+  };
+}
 /* (1.1.7, files) A files' bar as it reads (kind 'up' | 'down'; p: the engine's { done, total, bytes, totalBytes }):
    "Uploading files: 2 of 5 · 120 MB of 450 MB" — the sizes left out where it gives none. */
 function acctFilesText(kind, p) {
   const n = v => Math.max(0, Math.floor(+v || 0)), total = n(p && p.total), tb = n(p && p.totalBytes);
   const t = (kind === 'up' ? 'Uploading' : 'Downloading') + ' files: ' + Math.min(n(p && p.done), total) + ' of ' + total;
-  return tb > 0 ? t + ' · ' + acctSize(Math.min(n(p.bytes), tb)) + ' of ' + acctSize(tb) : t;
+  const w = tb > 0 ? t + ' · ' + acctSize(Math.min(n(p.bytes), tb)) + ' of ' + acctSize(tb) : t;
+  // ((1.1.7) the user: "why is uploading so slow" — said when Google lets this browser send nothing straight to Drive and
+  // every piece goes through the account's web app)
+  return kind === 'up' && p && p.via === 'web' ? w + ' · through the account server (slower)' : w;
 }
 /* (1.1.7, files) How far a files' bar is, 0 to 100: by the bytes (a big video moves it as it goes), else by the files. */
 function acctFilesPct(p) {
@@ -29657,7 +29685,8 @@ function setUpAccount() {
     readSettings: cloudReadSettings, applySettings: cloudApplySettings,
     readPlaylists: cloudReadPlaylists, applyPlaylists: cloudApplyPlaylists,
     newId, copyName: acctCopyName, changed: cloudChanged,
-  }, ACCT.held ? {} : { fileKeysOf: projKeys, readFile: acctReadFile, storeFile: acctStoreFile, storedFileKeys })); // ((1.1.7, files) the files themselves travel too)
+  }, ACCT.held ? {} : { fileKeysOf: projKeys, readFile: acctReadFile, storeFile: acctStoreFile, storedFileKeys }), // ((1.1.7, files) the files themselves travel too)
+  acctDriveEnv(how)); // ((1.1.7) the desktop app sends the files to Drive itself)
   acctButtons();
   let was = CLOUD.state().signedIn;
   CLOUD.on(s => {

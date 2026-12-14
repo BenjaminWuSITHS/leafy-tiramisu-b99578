@@ -15,6 +15,10 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.1.8
+<!-- date: 2026-12-14T02:13 -->
+- Faster uploads of your files: the desktop app sends them straight to Google Drive itself, in bigger pieces, four files at once. On the website, when the browser isn't let send straight to Drive, the Account page says 'through the account server (slower)'.
+
 ## 1.1.7
 <!-- date: 2026-12-14T00:07 -->
 - An Account page (the person icon under Fullscreen): make an account with your email and a password, and edit your profile: picture, name, bio and more.
