@@ -1,7 +1,7 @@
 // Multi Audio Player — mobile web version. Once opened it also works offline, and it keeps itself
 // up to date: when online, the page always comes fresh from the site (a new upload shows up the
 // next time it's opened); offline (or the network is very slow), the saved copy opens instead.
-const VERSION = '97781a99ca'; // (set by tools/build-mobile.js: a new build replaces the old saved files)
+const VERSION = '51e3795ce3'; // (set by tools/build-mobile.js: a new build replaces the old saved files)
 const CACHE = 'map-' + VERSION;
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'apple-touch-icon-precomposed.png', 'favicon-32.png', 'favicon.ico'];
 
@@ -21,6 +21,9 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const r = e.request;
   if (r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
+  // (1.1.6) only the app's own page is the app: another page of the site (privacy.html, terms.html) goes to the network
+  // as it is, and is never kept as the app's page (it was put in the cache as index.html)
+  if (r.mode === 'navigate' && !/\/(index\.html)?$/.test(new URL(r.url).pathname)) return;
   if (r.mode === 'navigate') { // the page itself: fresh when possible
     const net = fetch(r).then(res => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put('index.html', copy)); }

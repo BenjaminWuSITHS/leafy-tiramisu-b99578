@@ -542,6 +542,35 @@ li.renaming .proj-pen{display:none}
 #acct h2{margin-top:18px}
 .acct-off{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}
 .acct-off[hidden]{display:none}
+/* (1.1.6) The page a sign-in begun in the desktop app ends on (the phone site, in a computer's browser): signed in, and
+   "Open Multi Audio Player" — over everything, nothing else to do here. Drawn as the app's own dialogs are (#updDlg:
+   the surface, a 12px corner, the title row, the buttons at the bottom right; the user: "make it follow the design of
+   the original app"). data-kind: wait · done · bad. */
+.acct-back{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:12px;background:var(--bg);color:var(--fg)}
+.acct-back[hidden]{display:none}
+.acct-back-card{display:flex;flex-direction:column;width:min(460px,calc(100vw - 24px));border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);box-shadow:0 16px 48px rgba(0,0,0,.4)}
+.acct-back-brand{padding:16px 20px 0;color:var(--muted);font-size:.8rem;font-weight:600}
+.acct-back-head{display:flex;align-items:center;gap:10px;padding:8px 20px 8px}
+.acct-back-head h3{margin:0;font-size:1.05rem}
+.acct-back-mark{flex:none;display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+.acct-back-mark svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.acct-back-mark .bad,.acct-back-mark .spin{display:none}
+.acct-back[data-kind=bad] .acct-back-mark{background:color-mix(in srgb,#d0473f 18%,transparent);color:#d0473f}
+.acct-back[data-kind=bad] .acct-back-mark .ok,.acct-back[data-kind=wait] .acct-back-mark .ok{display:none}
+.acct-back[data-kind=bad] .acct-back-mark .bad{display:block}
+.acct-back[data-kind=wait] .acct-back-mark .spin{display:block;animation:acctSpin 1s linear infinite}
+@keyframes acctSpin{to{transform:rotate(360deg)}}
+.acct-back-body{padding:2px 20px 0;font-size:.9rem;line-height:1.45}
+.acct-back-body p{margin:0 0 10px}
+.acct-back-body .hint{margin:0 0 4px;color:var(--muted);font-size:.85rem}
+.acct-back-body .hint:empty{display:none}
+.acct-back-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px 16px}
+.acct-back[data-kind=wait] .acct-back-foot{display:none}
+.acct-back[data-kind=wait] .acct-back-body{padding-bottom:8px}
+.acct-back-open{display:inline-flex;align-items:center;justify-content:center;min-width:96px;font:inherit;background:var(--accent);color:var(--bg);border:1px solid var(--accent);border-radius:6px;padding:8px 14px;text-decoration:none;cursor:pointer}
+.acct-back-open:hover{filter:brightness(1.08)}
+.acct-back-open[hidden]{display:none}
+.acct-back-open:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .acct-sso{display:flex;align-items:center;justify-content:center;gap:10px;min-height:40px;font-weight:500}
 .acct-sso svg{width:18px;height:18px;flex:none}
 .acct-btns{flex-wrap:wrap;margin-bottom:0}
@@ -2961,6 +2990,22 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
 </script>
 </head>
 <body>
+<!-- (1.1.6) A sign-in begun in the desktop app ends on this page in the computer's browser: this covers the page, says
+     how it went, and asks the system to open the app again (multiaudioplayer:// — the desktop app registers it). See acctBack. -->
+<div id="acctBack" class="acct-back" hidden role="dialog" aria-modal="true" aria-labelledby="acctBackTitle" data-kind="wait">
+  <div class="acct-back-card">
+    <div class="acct-back-brand">Multi Audio Player</div>
+    <div class="acct-back-head">
+      <span class="acct-back-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="ok" d="M5 12.5l4.5 4.5L19 7.5"/><path class="bad" d="M7 7l10 10M17 7 7 17"/><path class="spin" d="M12 3a9 9 0 1 1-9 9"/></svg></span>
+      <h3 id="acctBackTitle">Signing you in…</h3>
+    </div>
+    <div class="acct-back-body">
+      <p id="acctBackText">One moment.</p>
+      <p class="hint" id="acctBackHint"></p>
+    </div>
+    <div class="acct-back-foot"><a id="acctBackOpen" class="acct-back-open" href="multiaudioplayer://signed-in" hidden>Open Multi Audio Player</a></div>
+  </div>
+</div>
 <!-- (1.0.29) The app's own top bar: the desktop app's main window only (shown by html.tb). The window is dragged by it;
      Windows and Linux: its own minimize / maximize / close at the right (#tbBtns; a Mac has its traffic lights). Its
      picture is the page's own icon (set by the script). -->
@@ -3424,9 +3469,9 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
     <p class="hint" id="projIoHint">Export makes one <b>.mapproj</b> file with the project and all its files (audio, video, score, cover picture) — keep it as a backup, or open it on another computer or phone with Import (or by dropping it on the player). Importing never replaces a project: one with the same name comes in as “… (2)”. Export current… makes one of what's loaded right now, as it is at this moment, whether or not it's saved as a project: nothing is saved and no project changes. Save the mix… makes one <b>.wav</b> of what the tracks sound like together.</p>
     <input type="file" id="projFillFile" multiple hidden>
     <!-- Account (cloudsync.js, signin.js): sign in, and the settings, the playlists and the saved projects are the same on
-         every device you sign in on. Hidden until an account service is filled in (CLOUD_CFG). Not settings: outside
-         #viewSettings. (1.1.5, gdrive) Signed out: a "Sign in with …" button for each company set up (made by
-         setUpAccount); the desktop app, while the sign-in goes on in the browser: Cancel; signed in: Update now, Sign out. -->
+         every device you sign in on. Hidden until an account service is filled in (CLOUD_CFG) and has a company to sign in
+         with. Not settings: outside #viewSettings. (1.1.5, gdrive) Signed out: a "Sign in with …" button for each company
+         the web app says it has set up (acctButtons, from acctAsk; before its first answer, CLOUD_CFG's); the desktop app, while the sign-in goes on in the browser: Cancel; signed in: Update now, Sign out. -->
     <div id="acct" hidden>
       <h2>Account</h2>
       <p class="hint">Sign in on your computer and on your phone, and your settings, your playlists and your saved projects are the same on both: what you change on one shows up on the other a moment later. Use the same sign-in on every device: each one is an account of its own. The files themselves (audio, video, scores, pictures) stay on the device they are on and are never sent anywhere. A project that came from another device says “not on this device” until its files are added there: Add its files… on its row picks them, and Import takes them from its .mapproj. Delete, while you are signed in, deletes a project on every device. The company you sign in with only tells the app who you are; what the account keeps for you is kept as text in the Google Drive of whoever set up this copy of the app.</p>
@@ -5684,6 +5729,7 @@ document.addEventListener('webkitfullscreenchange', fsSync);
 const VIEWS = { tracks: ['viewTracks', 'tabTracks'], settings: ['viewSettings', 'tabSettings'], sync: ['viewSync', 'tabSync'], projects: ['viewProjects', 'tabProjects'], playlist: ['viewPlaylist', 'tabPlaylist'] };
 function showView(name) {
   hideTip();
+  if (name === 'projects') setTimeout(() => { if (CLOUD) acctAsk(); }, 0); // (the sign-ins the web app has now: see acctAsk; a turn later, as the page's start may come here before the account code's own lines have run)
   if (name === 'playlist' && $('viewPlaylist').hidden) PETR.closed = false; // (Characters… may open by itself again: petFollow)
   for (const [k, [id, btn]] of Object.entries(VIEWS)) {
     $(id).hidden = k !== name;
@@ -26977,7 +27023,7 @@ function cloudChanged(did) {
 /* ---- The Account part of Projects: (1.1.5, gdrive) signed out, a "Sign in with …" button for each company set up;
    signed in, who, and how things stand, Update now and Sign out. One thing at a time (busy); what goes wrong is said in
    plain words, under the buttons. ---- */
-const ACCT = { busy: false, msg: '', kind: '', wait: false, try: 0 }; // (wait: the desktop app's sign-in is going on in the browser — Cancel shows)
+const ACCT = { busy: false, msg: '', kind: '', wait: false, try: 0, how: null, cfg: null, cos: [], cosKey: null, asked: 0, asking: false, opened: false }; // (opened: the system was asked to open the app — once a page) // (wait: the desktop app's sign-in is going on in the browser — Cancel shows; cfg: CLOUD_CFG with the companies the web app last said it has, cos: their buttons)
 /* The companies' marks where their own rules ask for one on a sign-in button (Google's "G", Microsoft's four squares). */
 const ACCT_MARK = {
   google: '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>',
@@ -26987,7 +27033,7 @@ function acctPaint() {
   const box = $('acct');
   if (!CLOUD) { box.hidden = true; return; }
   const s = CLOUD.state(), set = (el, off) => { if (el.hidden !== off) el.hidden = off; };
-  set(box, false);
+  set(box, !s.signedIn && !ACCT.wait && !ACCT.cos.length && !ACCT.msg); // (no company to sign in with, and nobody signed in: nothing to show)
   set($('acctOff'), s.signedIn || ACCT.wait);
   set($('acctWait'), s.signedIn || !ACCT.wait);
   set($('acctOn'), !s.signedIn);
@@ -27016,7 +27062,7 @@ function acctStart(id) {
     acctDo(async () => {
       ACCT.msg = 'Going to ' + (ACCT_CO[id] || id) + '…';
       acctPaint();
-      await MAPSignIn.startPhone(CLOUD_CFG, id);
+      await MAPSignIn.startPhone(ACCT.cfg, id);
     });
     return;
   }
@@ -27028,7 +27074,7 @@ async function acctDesk(id) {
   ACCT.msg = 'Waiting for you to sign in in your browser…';
   acctPaint();
   try {
-    const go = await MAPSignIn.startDesktop(CLOUD_CFG, id, { begin: req => CLOUD.call('begin', req), open: url => window.mapApp.openSignIn(url) });
+    const go = await MAPSignIn.startDesktop(ACCT.cfg, id, { begin: req => CLOUD.call('begin', req), open: url => window.mapApp.openSignIn(url) });
     if (my !== ACCT.try) return; // (canceled meanwhile)
     await CLOUD.claim(go);
     if (my !== ACCT.try) return;
@@ -27058,27 +27104,37 @@ $('acctOut').onclick = async () => {
   acctPaint();
   say('Signed out. Everything stays on this device', 3500);
 };
-/* The page's start (the main window): the engine is made where an account service is filled in (acctSetup says whether,
-   and how this device signs in), and looks after things by itself from then on. The web page at the return address may
-   just have had someone sent back to it by a company: what the address brought is taken (signin.js's fromReturn), and
-   goes from the address bar at once (a reload must not send it again). A sign-in this tab started signs in here; one the
-   desktop app started is handed to the web app for it, and this page says so. */
-function setUpAccount() {
-  if (!window.MAPCloud || !window.MAPSignIn) return;
-  const how = acctSetup(CLOUD_CFG, { desk: !!window.mapApp, open: !!(window.mapApp && typeof window.mapApp.openSignIn === 'function'), here: location.origin + location.pathname });
-  if (how.why) console.error('Account: ' + how.why);
-  const cos = how.kind ? MAPSignIn.providers(CLOUD_CFG) : [];
-  if (!cos.length) return;
-  ACCT.kind = how.kind;
-  CLOUD = MAPCloud.create({ url: how.url, redirect: MAPSignIn.redirectOf(CLOUD_CFG) }, {
-    listProjects,
-    putProject: p => idb(['projects', 'files'], 'readwrite', t => { t.objectStore('projects').put(p); gcFiles(t); }, true, true),
-    removeProject: id => idb(['projects', 'files'], 'readwrite', t => { t.objectStore('projects').delete(id); gcFiles(t); }, true, true),
-    readSettings: cloudReadSettings, applySettings: cloudApplySettings,
-    readPlaylists: cloudReadPlaylists, applyPlaylists: cloudApplyPlaylists,
-    newId, copyName: acctCopyName, changed: cloudChanged,
-  });
-  for (const co of cos) {
+/* (1.1.5, gdrive) Which companies to offer comes from the web app itself: a plain visit to its address answers
+   { providers: [{ id, clientId }] }, each company the owner has set up there (both its _ID and its _SECRET). The user:
+   "make the buttons come from the script" — a company set up there appears in every copy of the app and on the phone
+   site without a new version. The last answer is kept (localStorage map-acct-cos, with the address it came from) for
+   when the web app can't be reached; before any answer, CLOUD_CFG's own client ids. An answer without the list (an older
+   script) changes nothing; an empty list offers nothing (sign-ins there could not finish: the secrets are the script's).
+   A client id is public; anything in the answer that looks like a secret or a token is refused, as in CLOUD_CFG. */
+const ACCT_COS_KEY = 'map-acct-cos';
+function acctCfgOf(list) {
+  if (!Array.isArray(list) || list.length > 20) return null;
+  const providers = {};
+  for (const p of list) {
+    const id = p && typeof p.id === 'string' ? p.id : '', c = p && typeof p.clientId === 'string' ? p.clientId.trim() : '';
+    if (MAPSignIn.ORDER.includes(id) && c && c.length <= 300 && !/\s/.test(c)) providers[id] = { clientId: c };
+  }
+  const cfg = { url: ACCT.how.url, redirect: ACCT.how.redirect, providers };
+  return acctSetup(cfg, null).why ? null : cfg;
+}
+function acctKept() {
+  try {
+    const k = JSON.parse(localStorage.getItem(ACCT_COS_KEY) || 'null');
+    return k && k.url === ACCT.how.url ? acctCfgOf(k.list) : null;
+  } catch (e) { return null; }
+}
+/* The "Sign in with …" buttons, one for each company offered, in their order (made again only when that changes). */
+function acctButtons() {
+  const cos = MAPSignIn.providers(ACCT.cfg), key = cos.map(c => c.id).join(',');
+  ACCT.cos = cos;
+  if (key === ACCT.cosKey) return;
+  ACCT.cosKey = key;
+  $('acctOff').replaceChildren(...cos.map(co => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'acct-sso';
@@ -27088,8 +27144,78 @@ function setUpAccount() {
     t.textContent = 'Sign in with ' + co.label;
     b.appendChild(t);
     b.onclick = () => acctStart(co.id);
-    $('acctOff').appendChild(b);
+    return b;
+  }));
+}
+/* Ask the web app which companies it has: at the start, and when Projects is opened (at most once a minute). */
+async function acctAsk() {
+  if (!CLOUD || !ACCT.how || ACCT.asking || Date.now() - ACCT.asked < 60000) return;
+  ACCT.asking = true;
+  ACCT.asked = Date.now();
+  try {
+    const wait = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(15000) } : {};
+    const r = await fetch(ACCT.how.url, Object.assign({ method: 'GET', credentials: 'omit', cache: 'no-store', redirect: 'follow' }, wait));
+    if (!r.ok) return;
+    const a = await r.json();
+    if (!a || a.ok !== true || !Array.isArray(a.providers)) return; // (an older web app: what this device has stays)
+    const cfg = acctCfgOf(a.providers);
+    if (!cfg) { console.error("Account: the web app's list of sign-ins holds what looks like a secret or a token: not used"); return; }
+    ACCT.cfg = cfg;
+    try { localStorage.setItem(ACCT_COS_KEY, JSON.stringify({ url: ACCT.how.url, list: Object.keys(cfg.providers).map(id => ({ id, clientId: cfg.providers[id].clientId })) })); } catch (e) {}
+    acctButtons();
+    acctPaint();
+  } catch (e) { /* (offline, or the web app didn't answer: the companies this device knows stay) */ }
+  finally { ACCT.asking = false; }
+}
+/* (1.1.6) The page at the return address, when the sign-in it was sent back with is the desktop app's (begun there):
+   the whole page becomes a card — "Signing you in…" (wait), "You're signed in" (done) or "Sign-in didn't finish" (bad,
+   with why) — and once it's settled, the system is asked to open the app again (the browser shows its own "Open Multi
+   Audio Player?" question; the button does the same, for when the browser wants a click first or it was dismissed). The
+   user: "make the redirect to the site go to a signed in screen where it requests to open back the application". The
+   link carries nothing: the app only comes to the front (it gets the sign-in itself, from the web app). */
+const APP_LINK = 'multiaudioplayer://signed-in';
+function acctBack(kind, words) {
+  const box = $('acctBack');
+  if (!box) return;
+  box.hidden = false;
+  box.dataset.kind = kind;
+  $('acctBackTitle').textContent = kind === 'done' ? "You're signed in" : kind === 'bad' ? "Sign-in didn't finish" : 'Signing you in…';
+  $('acctBackText').textContent = kind === 'done' ? 'Multi Audio Player on your computer has your account now.'
+    : kind === 'bad' ? String(words || 'Something went wrong').replace(/[.\s]*$/, '.') : 'One moment.';
+  const open = $('acctBackOpen');
+  open.hidden = kind === 'wait';
+  open.href = APP_LINK;
+  open.textContent = kind === 'bad' ? 'Back to Multi Audio Player' : 'Open Multi Audio Player';
+  $('acctBackHint').textContent = kind === 'wait' ? '' : kind === 'bad' ? 'Start the sign-in again in the app. You can close this tab.'
+    : "If the app didn't come up, switch to it yourself. You can close this tab.";
+  if (kind !== 'wait' && !ACCT.opened) {
+    ACCT.opened = true;
+    try { location.assign(APP_LINK); } catch (e) {}
+    try { open.focus(); } catch (e) {}
   }
+}
+/* The page's start (the main window): the engine is made where an account service is filled in (acctSetup says whether,
+   and how this device signs in), and looks after things by itself from then on. The web page at the return address may
+   just have had someone sent back to it by a company: what the address brought is taken (signin.js's fromReturn), and
+   goes from the address bar at once (a reload must not send it again). A sign-in this tab started signs in here; one the
+   desktop app started is handed to the web app for it, and this page says so. */
+function setUpAccount() {
+  if (!window.MAPCloud || !window.MAPSignIn) return;
+  const how = acctSetup(CLOUD_CFG, { desk: !!window.mapApp, open: !!(window.mapApp && typeof window.mapApp.openSignIn === 'function'), here: location.origin + location.pathname });
+  if (how.why) console.error('Account: ' + how.why);
+  if (!how.kind) return;
+  ACCT.kind = how.kind;
+  ACCT.how = how;
+  ACCT.cfg = acctKept() || CLOUD_CFG;
+  CLOUD = MAPCloud.create({ url: how.url, redirect: MAPSignIn.redirectOf(CLOUD_CFG) }, {
+    listProjects,
+    putProject: p => idb(['projects', 'files'], 'readwrite', t => { t.objectStore('projects').put(p); gcFiles(t); }, true, true),
+    removeProject: id => idb(['projects', 'files'], 'readwrite', t => { t.objectStore('projects').delete(id); gcFiles(t); }, true, true),
+    readSettings: cloudReadSettings, applySettings: cloudApplySettings,
+    readPlaylists: cloudReadPlaylists, applyPlaylists: cloudApplyPlaylists,
+    newId, copyName: acctCopyName, changed: cloudChanged,
+  });
+  acctButtons();
   let was = CLOUD.state().signedIn;
   CLOUD.on(s => {
     if (s.signedIn !== was) { was = s.signedIn; if (!ACCT.busy && !ACCT.wait) ACCT.msg = ''; cloudRepaint(); } // (Delete's question is another one signed in)
@@ -27101,14 +27227,26 @@ function setUpAccount() {
     try { history.replaceState(null, '', MAPSignIn.cleanAddress(location)); } catch (e) {}
     showView('projects');
     const mine = MAPSignIn.takePhone(back.state); // (null: not this tab's own sign-in — the desktop app's)
-    if (back.error) { ACCT.msg = MAPSignIn.errorWords(back.provider, back.error) + (mine ? '' : '. You can close this tab.'); acctPaint(); } // (not this tab's: the desktop app's, which stops waiting by itself)
-    else acctDo(async () => {
-      const r = await CLOUD.finish(Object.assign({}, back, mine ? { verifier: mine.verifier } : {}));
-      if (r === 'parked') ACCT.msg = 'Signed in on your computer. You can close this tab.';
-      else say('Signed in', 2500);
-    });
+    if (back.error) {
+      ACCT.msg = MAPSignIn.errorWords(back.provider, back.error) + (mine ? '' : '. You can close this tab.'); // (not this tab's: the desktop app's, which stops waiting by itself)
+      acctPaint();
+      if (!mine) acctBack('bad', MAPSignIn.errorWords(back.provider, back.error));
+    } else {
+      if (!mine) acctBack('wait');
+      acctDo(async () => {
+        try {
+          const r = await CLOUD.finish(Object.assign({}, back, mine ? { verifier: mine.verifier } : {}));
+          if (r === 'parked') { ACCT.msg = 'Signed in on your computer. You can close this tab.'; acctBack('done'); }
+          else say('Signed in', 2500);
+        } catch (e) {
+          if (!mine) acctBack('bad', acctSays(e));
+          throw e;
+        }
+      });
+    }
   }
   CLOUD.start();
+  acctAsk();
 }
 
 /* =====================================================================

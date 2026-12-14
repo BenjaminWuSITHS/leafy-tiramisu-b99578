@@ -15,6 +15,12 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.1.6
+<!-- date: 2026-12-13T23:15 -->
+- Account: new ways to sign in show up by themselves, without an app update.
+- Signing in from the desktop app ends on a "You're signed in" page that opens the app again.
+- The website has a Privacy Policy and Terms of Service.
+
 ## 1.1.5
 <!-- date: 2026-12-11T02:30 -->
 - Account: sign in with Google, and your settings, playlists and saved projects stay the same on your PC and phone.
