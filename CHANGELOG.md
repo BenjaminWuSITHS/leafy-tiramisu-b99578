@@ -15,6 +15,17 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.1.7
+<!-- date: 2026-12-14T00:07 -->
+- An Account page (the person icon under Fullscreen): make an account with your email and a password, and edit your profile: picture, name, bio and more.
+- The website works like the app on a computer: keyboard shortcuts and hover tips.
+- Your projects' files sync with your account too, encrypted, so every project opens on all your devices, even offline.
+- A project opens even when its files aren't on this device: each missing one shows in its place with Find file…, and saving keeps it.
+- The website shows in search results with its icon and a description, and a preview card when you share the link.
+- Signing in from the desktop app signs you in on the website too, and the app shows it as soon as it's back in front.
+- A bar shows how many projects are left while your account syncs.
+- The account status shows right away when the app opens, the sign-in spinner turns smoothly, and going Back from a sign-in page no longer leaves "Going to …" on the website.
+
 ## 1.1.6
 <!-- date: 2026-12-13T23:15 -->
 - Account: new ways to sign in show up by themselves, without an app update.

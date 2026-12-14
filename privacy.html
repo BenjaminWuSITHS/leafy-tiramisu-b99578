@@ -7,6 +7,8 @@
 <meta name="description" content="How Multi Audio Player handles your data.">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://multiaudioplayer.com/privacy.html">
+<link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
 <!-- (1.1.6) The site's privacy policy: https://multiaudioplayer.com/privacy.html (tools/build-mobile.js copies it to the
      phone site; the desktop app carries it too). Keep it true to what the app does: cloud/apps-script/Code.gs,
      cloudsync.js, signin.js, docs/account.md. A change here: a new "Last updated" date. -->
@@ -45,9 +47,9 @@ footer{display:flex;flex-wrap:wrap;gap:16px;margin-top:32px;padding-top:12px;bor
 
 <div class="card">
 <p><strong>In short:</strong> Multi Audio Player works without an account, and then everything stays on your device.
-If you make an account, we keep your sign-in details, your settings, playlists, saved project records and profile so
-they're the same on all your devices. Your audio, video and score files are never uploaded. We don't show ads, don't
-track you, and never sell your data.</p>
+If you make an account, we keep your sign-in details, your settings, playlists, saved projects, their files and your
+profile so they're the same on all your devices. Your files are encrypted on your device before they're uploaded. We
+don't show ads, don't track you, and never sell your data.</p>
 </div>
 
 <h2>Who we are</h2>
@@ -66,21 +68,25 @@ that company gives us, your email address and your name. We ask them only for th
 profile" from Google) — never for your files, contacts or anything else. If you sign up with an email address and
 password: your email address. Your password never leaves your device: the app turns it into a one-way proof first, and
 we keep only a salted, keyed hash of that proof.</li>
-<li><strong>What the app keeps in step between your devices:</strong> your settings, your playlists, and the records
-of your saved projects (their names, track names, volumes, colors and settings, and which files they use — not the
-files themselves).</li>
+<li><strong>What the app keeps in step between your devices:</strong> your settings, your playlists, and your saved
+projects (their names, track names, volumes, colors and settings).</li>
+<li><strong>Your projects' files</strong> — the audio, video, score and picture files your saved projects use — so
+every device you sign in on can open them, offline too. Each file is encrypted on your device with your account's own
+key before it is uploaded, and is unreadable without it. Each device you sign in on downloads and keeps a copy.</li>
 <li><strong>Your profile,</strong> if you fill it in: picture, name, bio, description, website, location, pronouns.
 Only you can see it.</li>
 </ul>
 <h3>What we never keep</h3>
 <ul>
-<li>Your audio, video, score or picture files. They stay on the devices they're on.</li>
+<li>Files you open but don't save in a project.</li>
 <li>Passwords in readable form, or your passwords for other services.</li>
 </ul>
 
 <h3>Where it is kept</h3>
 <p>Account data is kept in the app developer's Google Drive, written there by a Google Apps Script web app that runs
-on Google's servers, one folder per account. Google processes it under
+on Google's servers, one folder per account. Your projects' files are stored there encrypted, each under a name that says
+nothing about you; to make downloads fast they are reachable by a long, unguessable link, but without your account's
+key their contents can't be read. Google processes it under
 <a href="https://policies.google.com/privacy">Google's Privacy Policy</a>. Each account can only reach its own
 folder. The developer can technically open that folder; we look at account data only when it's needed to keep the
 service running or when you ask us for help.</p>
@@ -114,6 +120,7 @@ device.</li>
 
 <h2>How long we keep it</h2>
 <ul>
+<li>A file no saved project uses any more is deleted from your account after 7 days.</li>
 <li>Account data: until you delete your account. Deleting it (Account → Delete account) moves your folder to the
 trash, which Google empties for good after 30 days.</li>
 <li>Sign-ins on a device last 30 days and renew while you use the app. Signing out ends them on that device.</li>
