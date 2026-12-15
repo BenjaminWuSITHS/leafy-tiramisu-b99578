@@ -2922,6 +2922,7 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
     const FileC = env.File || G.File, BlobC = env.Blob || G.Blob;
     const filesOn = configured && !!sub && typeof FileC === 'function' && typeof BlobC === 'function'
       && ['fileKeysOf', 'readFile', 'storeFile', 'storedFileKeys'].every(k => typeof host[k] === 'function');
+    const cloudOnly = filesOn && typeof host.wantFiles === 'function'; // ((1.1.9) see filesRound: the website's files stay in the account
     const K_FILES = 'map-cloud-files'; // ({ uid: { used, since: { content id: ms first seen unused }, checked } } — nothing secret)
     const HOUR = 3600e3, MEDIA = 'https://www.googleapis.com/drive/v3/files/';
     // (the page's origin, which the web app hands Drive when it opens an upload session, so Drive lets this page send to it;
@@ -3036,7 +3037,11 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
         catch (e) { if (isFull(e)) { noRoomAt = now; ctx.full = true; } }
       }
       let ups = [...live].filter(k => here.has(k) && !map[k]);
-      const downs = roomWait || ctx.full ? [] : [...live].filter(k => !here.has(k) && map[k] && map[k].size > 0 && !badIds.has(map[k].id));
+      // ((1.1.9) cloud only — the website: the user's "dont download it onto the device, takes TOO LONG, make it just get it
+      // from the cloud!" — nothing is brought down in the background: only what the page asks for now (host.wantFiles:
+      // the open project's files that aren't here), which the page keeps in memory, never on the device)
+      const want = cloudOnly ? new Set(host.wantFiles() || []) : null;
+      const downs = roomWait || ctx.full ? [] : [...live].filter(k => !here.has(k) && map[k] && map[k].size > 0 && !badIds.has(map[k].id) && (!want || want.has(k)));
       const F = fstate(uid);
       const dropDue = clean && now - F.checked >= 864e5;
       const waiting = roomWait && [...live].some(k => !here.has(k) && map[k] && map[k].size > 0); // (files to fetch, held back by the room)
@@ -3310,7 +3315,7 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
       const off = () => { if (b) { for (const k of g.keys) b.keys.delete(k); b.live.delete(g.id); femit(); } };
       try {
         if (!e || e.size !== storedSize(g.size)) throw fail('bad', "it isn't whole in the account");
-        if (env.estimate) { // (room for it here? asked before anything is fetched)
+        if (env.estimate && !cloudOnly) { // (room for it here? asked before anything is fetched — (1.1.9) cloud only: kept in memory, not stored)
           let q = null;
           try { q = await env.estimate(); } catch (x) {}
           if (q && q.quota > 0 && q.quota - (q.usage || 0) < g.size) { const x = new Error(NO_ROOM); x.name = 'QuotaExceededError'; throw x; }
@@ -3797,6 +3802,8 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
       settled: () => running || Promise.resolve(),
       /* (1.1.7, files) → a promise that ends when the files' pass that is running, if one is, has ended (it starts none). */
       filesSettled: () => fRun || Promise.resolve(),
+      /* ((1.1.9) cloud only) The page wants files now (a project was opened): a files' pass at once, for host.wantFiles(). */
+      filesNow() { filesKick(); },
       /* You deleted this project yourself, signed in: it is deleted in the account too (see the top of the file). Signed
          out, a delete is this device's own — the page says "Delete?", not "Delete on all devices?" — and the project
          comes back from the account at the next sign-in. */
@@ -4616,7 +4623,7 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
        type=text (email, website, code too: inputmode says which keyboard) — the player's shortcuts leave those alone. -->
   <section id="viewAccount" hidden>
     <h1>Account</h1>
-    <p class="hint">Sign in on your computer and on your phone, and your settings, your playlists and your saved projects, with their files, are the same on both: what you change on one shows up on the other a moment later. Use the same sign-in on every device: each one is an account of its own. The files themselves (audio, video, scores, pictures) are encrypted on your device before they are sent, so only your account can open them, and every device you sign in on keeps a copy: your projects open there even offline. A project whose files haven't arrived yet says “Downloading…” on its row; Add its files… picks them on this device, and Import takes them from its .mapproj. Delete, while you are signed in, deletes a project on every device. Your profile is seen only by you. What the account keeps for you is kept in the Google Drive of whoever set up this copy of the app (your files there encrypted); a company you sign in with only tells the app who you are, and a password you choose here is never sent as it is.</p>
+    <p class="hint">Sign in on your computer and on your phone, and your settings, your playlists and your saved projects, with their files, are the same on both: what you change on one shows up on the other a moment later. Use the same sign-in on every device: each one is an account of its own. The files themselves (audio, video, scores, pictures) are encrypted on your device before they are sent, so only your account can open them, and the desktop app keeps a copy of each: your projects open there even offline. The website keeps nothing on your device: a project's files load from your account when you open it. A project whose files haven't arrived yet says so on its row; Add its files… picks them on this device, and Import takes them from its .mapproj. Delete, while you are signed in, deletes a project on every device. Your profile is seen only by you. What the account keeps for you is kept in the Google Drive of whoever set up this copy of the app (your files there encrypted); a company you sign in with only tells the app who you are, and a password you choose here is never sent as it is.</p>
     <div id="acct" hidden>
       <!-- signed in: who (the profile) -->
       <div id="acctMe" class="acct-card" hidden>
@@ -22504,11 +22511,18 @@ function gcFiles(t) {
 }
 const listProjects = () => idb(['projects'], 'readonly', (t, set) => { t.objectStore('projects').getAll().onsuccess = e => set(e.target.result); });
 const getProject = id => idb(['projects'], 'readonly', (t, set) => { t.objectStore('projects').get(id).onsuccess = e => set(e.target.result); });
+/* ((1.1.9) the website gets a project's files from the account when it is opened and keeps them in memory only —
+   the user's "dont download it onto the device, takes TOO LONG, make it just get it from the cloud!" (the desktop app
+   still keeps a copy of each). ACCT_MEM: key → File, the open project's; found here as if stored. */
+const ACCT_CLOUD_ONLY = MOBILE_BUILD;
+const ACCT_MEM = new Map();
 const getFiles = keys => idb(['files'], 'readonly', (t, set) => {
   const out = new Map();
   set(out);
   const fs = t.objectStore('files');
-  keys.forEach(k => { fs.get(k).onsuccess = e => { if (e.target.result) out.set(k, e.target.result); }; });
+  keys.forEach(k => {
+    fs.get(k).onsuccess = e => { if (e.target.result) out.set(k, e.target.result); else if (ACCT_MEM.has(k)) out.set(k, { key: k, name: ACCT_MEM.get(k).name, file: ACCT_MEM.get(k) }); };
+  });
 });
 const putProject = (p, files) => idb(['projects', 'files'], 'readwrite', t => {
   const fs = t.objectStore('files');
@@ -22519,7 +22533,7 @@ const putProject = (p, files) => idb(['projects', 'files'], 'readwrite', t => {
 const removeProject = id => idb(['projects', 'files'], 'readwrite', t => { t.objectStore('projects').delete(id); gcFiles(t); });
 /* (Account) Which files are stored on this device (their keys); files stored for a project that is here already (Add its
    files…); and the files a project uses that aren't here — it came from another device, or they were cleared here. */
-const storedFileKeys = () => idb(['files'], 'readonly', (t, set) => { t.objectStore('files').getAllKeys().onsuccess = e => set(new Set(e.target.result)); });
+const storedFileKeys = () => idb(['files'], 'readonly', (t, set) => { t.objectStore('files').getAllKeys().onsuccess = e => set(new Set([...e.target.result, ...ACCT_MEM.keys()])); }); // ((1.1.9) and those in memory)
 const putFiles = recs => idb(['files'], 'readwrite', t => { const fs = t.objectStore('files'); recs.forEach(f => fs.put(f)); });
 const projMissing = (p, have) => [...new Set(projKeys(p))].filter(k => !have.has(k));
 async function renameProject(id, name) {
@@ -27947,7 +27961,9 @@ async function loadProject(id, pre) {
     document.body.classList.toggle('no-tabs', BGM.on && !mobileMode() ? true : !!s.noTabs);
     updateTabsBtn();
     paintAllRanges();
-    const nfN = nfOpen(p, fileOf); // ((1.1.7, nofiles) what isn't on this device: each part in its place, as a card that says so (nothing is written)
+    if (ACCT_CLOUD_ONLY) { const ks = new Set(projKeys(p)); for (const k of [...ACCT_MEM.keys()]) if (!ks.has(k)) ACCT_MEM.delete(k); } // ((1.1.9) memory holds the open project's files only
+    const nfN = nfOpen(p, fileOf);
+    if (ACCT_CLOUD_ONLY && NF.keys.size && CLOUD && CLOUD.state().signedIn) CLOUD.filesNow(); // ((1.1.9) its files from the account, now // ((1.1.7, nofiles) what isn't on this device: each part in its place, as a card that says so (nothing is written)
     currentProject = { id: p.id, name: p.name };
     projName.value = p.name;
     projSetAll(all); // (1.0.29: the box shows this project's choice, so Save / Ctrl+S keeps it as it was saved)
@@ -28223,7 +28239,7 @@ function nfSay(e) {
   const s = box.querySelector('.nf-say'), any = box.querySelector('[data-a=any]');
   const w = Array.isArray(e.wrong) ? e.wrong[0] : e.wrong, kind = nfKindWords(e);
   const coming = !w && !!CLOUD && acctComing(CLOUD.state(), e.keys || [e.key]) > 0; // ((1.1.7, files) the account is bringing it: it goes live by itself once here)
-  const txt = w ? '“' + w.name + '” isn\'t ' + (e.keys && e.keys.length > 1 ? 'one of its files' : 'its file') : (kind ? kind + ' · ' : '') + (coming ? 'Downloading…' : 'Not on this device');
+  const txt = w ? '“' + w.name + '” isn\'t ' + (e.keys && e.keys.length > 1 ? 'one of its files' : 'its file') : (kind ? kind + ' · ' : '') + (coming ? (ACCT_CLOUD_ONLY ? 'Loading from your account…' : 'Downloading…') : 'Not on this device');
   if (s && s.textContent !== txt) s.textContent = txt;
   if (any && any.hidden !== !w) any.hidden = !w;
 }
@@ -28475,7 +28491,7 @@ async function renderProjects() {
       const names = miss.map(k => (acctKeyParts(k) || { name: k }).name);
       const row = document.createElement('div'), txt = document.createElement('span'), add = document.createElement('button');
       row.className = 'proj-miss';
-      txt.textContent = acctMissWords(miss.length, miss.length === new Set(projKeys(p)).size, acctComing(cs, miss)); // ((1.1.7, files) "Downloading 2 files…" while the account brings them)
+      txt.textContent = acctMissWords(miss.length, miss.length === new Set(projKeys(p)).size, acctComing(cs, miss), ACCT_CLOUD_ONLY && !!(cs && cs.signedIn)); // ((1.1.7, files) "Downloading 2 files…" while the account brings them)
       txt.title = names.join('\n');
       add.dataset.a = 'fill';
       add.textContent = 'Add its files…';
@@ -28796,8 +28812,9 @@ function acctComing(s, keys) {
 /* (1.1.7, files) A project's line in Projects for its files that aren't on this device: n of them (all: every file it
    uses), coming: how many of those the account is bringing (acctComing) → "Downloading 2 files…" while it is, else "2
    files are not on this device". */
-function acctMissWords(n, all, coming) {
-  if (coming > 0) return 'Downloading ' + (all && coming >= n ? 'its files' : coming === 1 ? '1 file' : coming + ' files') + '…';
+function acctMissWords(n, all, coming, cloud) {
+  if (coming > 0) return (cloud ? 'Loading ' : 'Downloading ') + (all && coming >= n ? 'its files' : coming === 1 ? '1 file' : coming + ' files') + '…';
+  if (cloud) return (all ? 'Its files load' : n === 1 ? '1 file loads' : n + ' files load') + ' from your account when you open it'; // ((1.1.9) the website keeps them there)
   return (all ? 'Its files are' : n === 1 ? '1 file is' : n + ' files are') + ' not on this device';
 }
 /* @pure:account end */
@@ -28938,6 +28955,13 @@ async function acctReadFile(key) {
 }
 /* Thrown (QuotaExceededError): this device has no room — the engine stops downloading, and says so. */
 async function acctStoreFile(key, file) {
+  if (ACCT_CLOUD_ONLY) { // ((1.1.9) the website: in memory, for the open project — never on the device
+    ACCT_MEM.set(key, file);
+    ACCT_FILES.got.set(key, file);
+    if (!ACCT_FILES.busy) { ACCT_FILES.busy = true; Promise.resolve().then(acctFilesLive); }
+    acctFilesSoon();
+    return;
+  }
   if (!ACCT_FILES.asked && navigator.storage && navigator.storage.persist) { ACCT_FILES.asked = true; navigator.storage.persist().catch(() => {}); } // (kept, not cleared by the browser when space runs low: the user's ALWAYS openable)
   dataBusy++; // (an update's installer waits for it)
   try { await putFiles([{ key, name: file.name, file }]); }
@@ -29685,7 +29709,7 @@ function setUpAccount() {
     readSettings: cloudReadSettings, applySettings: cloudApplySettings,
     readPlaylists: cloudReadPlaylists, applyPlaylists: cloudApplyPlaylists,
     newId, copyName: acctCopyName, changed: cloudChanged,
-  }, ACCT.held ? {} : { fileKeysOf: projKeys, readFile: acctReadFile, storeFile: acctStoreFile, storedFileKeys }), // ((1.1.7, files) the files themselves travel too)
+  }, ACCT.held ? {} : Object.assign({ fileKeysOf: projKeys, readFile: acctReadFile, storeFile: acctStoreFile, storedFileKeys }, ACCT_CLOUD_ONLY ? { wantFiles: () => [...NF.keys] } : {})), // ((1.1.7, files) the files themselves travel too — (1.1.9) the website's only when a project wants them // ((1.1.7, files) the files themselves travel too)
   acctDriveEnv(how)); // ((1.1.7) the desktop app sends the files to Drive itself)
   acctButtons();
   let was = CLOUD.state().signedIn;

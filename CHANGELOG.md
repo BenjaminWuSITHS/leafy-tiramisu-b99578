@@ -15,6 +15,14 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.1.9
+<!-- date: 2026-12-14T19:22 -->
+- Singers use much less memory and CPU while you're away: paused and untouched for a while, they rest and give their memory back to Windows, and wake the moment you touch a key or the mouse. The sound is the same.
+- At start, only the singers you've used in the last 30 days are pre-loaded; the others load when you open the voice list.
+- VOCALOID voices now sing through a built-in engine by default: no plugin window, a track is ready to edit at once, with VOCALOID's own mixer and effects, real render progress and a pause at notes still rendering. Settings → Plugins can switch back to the VOCALOID7 plugin; the two never run together.
+- VOCALOID voice names show their real version: [V7], [V6], [V4].
+- On the website, your account's files are no longer downloaded onto your device: a project's files load from your account when you open it. The desktop app still keeps a copy of each, so its projects open offline.
+
 ## 1.1.8
 <!-- date: 2026-12-14T02:13 -->
 - Faster uploads of your files: the desktop app sends them straight to Google Drive itself, in bigger pieces, four files at once. On the website, when the browser isn't let send straight to Drive, the Account page says 'through the account server (slower)'.
