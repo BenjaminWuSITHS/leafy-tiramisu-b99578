@@ -15,13 +15,24 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.1.10
+<!-- date: 2026-12-15T21:00 -->
+- Each track card can show a level meter and the track's waveform: press the arrow on the card to open it. Its fader is the track's volume in dB, and a click or drag in the waveform moves the song there.
+- A built-in OpenUtau engine: UTAU and DiffSinger voices you have for OpenUtau (also a copy of OpenUtau just unzipped in Downloads) sing on vocal tracks without opening OpenUtau, with real render progress. Their names show [UTAU] or [DiffSinger].
+- On the website, UTAU and DiffSinger voices sing right in your browser: edit an OpenUtau track's notes and lyrics there and hear them at once, no computer needed. The desktop app shares each voicebank to your account once so the website can use it.
+- Your account now lives on Cloudflare: changes reach your other devices instantly, and files go up and down many pieces at a time. What you have in your account moves over by itself the first time you open this version.
+- Projects from your account stream: one opens at once and plays within a second or two, even before its files are all here, and a jump ahead loads that part first. Its files stay on this computer as they arrive, so the next open is instant and works offline. Download keeps a whole project here, and Remove download takes it off again.
+- Playlists made or changed on the website now sync, also while a playlist is playing.
+- The Mac app gets its update again: 1.1.9's Mac files failed to build.
+
 ## 1.1.9
 <!-- date: 2026-12-14T19:22 -->
 - Singers use much less memory and CPU while you're away: paused and untouched for a while, they rest and give their memory back to Windows, and wake the moment you touch a key or the mouse. The sound is the same.
 - At start, only the singers you've used in the last 30 days are pre-loaded; the others load when you open the voice list.
 - VOCALOID voices now sing through a built-in engine by default: no plugin window, a track is ready to edit at once, with VOCALOID's own mixer and effects, real render progress and a pause at notes still rendering. Settings → Plugins can switch back to the VOCALOID7 plugin; the two never run together.
 - VOCALOID voice names show their real version: [V7], [V6], [V4].
-- On the website, your account's files are no longer downloaded onto your device: a project's files load from your account when you open it. The desktop app still keeps a copy of each, so its projects open offline.
+- On the website, your account's files are no longer downloaded onto your device: when you open a song, all its files load from your account at once, many pieces together, then every track and its video appear together, with no jumping. Songs you opened stay in memory, so they open again instantly. A dropped connection no longer stalls loading: it retries, and says why if it can't. Download in Projects keeps a song on your device.
+- VOCALOID voices show their real languages, their own first. Changing to a voice with fewer languages switches the part to one it sings, and romaji typed for a Japanese voice sings in Japanese.
 
 ## 1.1.8
 <!-- date: 2026-12-14T02:13 -->

@@ -1,7 +1,10 @@
+// ((1.1.10, cf) streamed projects: the player's ./cloud-stream/<content id> requests are answered by cloudsw.js (copied
+// next to this file by tools/build-mobile.js); a site without it goes on as before — the page then loads files whole)
+try { importScripts('cloudsw.js'); } catch (e) {}
 // Multi Audio Player — mobile web version. Once opened it also works offline, and it keeps itself
 // up to date: when online, the page always comes fresh from the site (a new upload shows up the
 // next time it's opened); offline (or the network is very slow), the saved copy opens instead.
-const VERSION = '74e60baf7d'; // (set by tools/build-mobile.js: a new build replaces the old saved files)
+const VERSION = '6b5fea8966'; // (set by tools/build-mobile.js: a new build replaces the old saved files)
 const CACHE = 'map-' + VERSION;
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'apple-touch-icon-precomposed.png', 'favicon-32.png', 'favicon.ico'];
 
