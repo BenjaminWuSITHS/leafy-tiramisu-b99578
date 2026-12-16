@@ -84,7 +84,7 @@ body.m-rot-ccw{--sat:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-top
    ===================================================================== */
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-html,body{margin:0;height:100%}
+html,body{margin:0;height:100%;overscroll-behavior-x:none} /* ((1.1.11) a sideways swipe through the song never takes the browser back a page: the user, "scrolling through the project in the website won't make the back arrow show and go back") */
 body{background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif;overflow:hidden;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 h1{font-size:1.25rem;margin:0 0 14px}
 h2{font-size:1rem;margin:20px 0 8px}
@@ -236,8 +236,11 @@ body.fs #viz,body.roll-full #viz,body.phone #viz{border-top-color:transparent}
 body.no-seek #seek{transform:translateY(100%);visibility:hidden;transition:transform .35s var(--ease),visibility 0s .35s}
 #time{position:absolute;left:calc(12px + var(--sal));bottom:16px;font-size:.8rem;font-variant-numeric:tabular-nums;color:var(--fg);text-shadow:0 0 4px var(--bg),0 0 8px var(--bg);pointer-events:none}
 #sbar{position:relative;height:18px;cursor:pointer;touch-action:none}
-#sbar::before,#fill{content:"";position:absolute;left:0;bottom:0;height:4px;transition:height .1s}
+#sbar::before,#fill,#sbuf{content:"";position:absolute;left:0;bottom:0;height:4px;transition:height .1s}
 #sbar::before{right:0;background:color-mix(in srgb,var(--fg) 25%,transparent)}
+/* ((1.1.11, video) what of a song streaming from the account is here already — YouTube's lighter "buffered" bar (sbufPaint) */
+#sbuf{right:0;pointer-events:none;background-repeat:no-repeat}
+#sbuf[hidden]{display:none}
 /* Progress moves with transforms only (no layout work every frame). (1.1.1) will-change: each on a layer of its own, which the
    compositor moves — without it, the whole bar was painted and rasterized again every frame of a song (on the graphics
    process's busiest thread: a quarter of its work while a song played). Looks the same (its moving edge pixel may differ
@@ -245,7 +248,7 @@ body.no-seek #seek{transform:translateY(100%);visibility:hidden;transition:trans
 #fill{right:0;background:#f03;transform:scaleX(0);transform-origin:0 50%;will-change:transform}
 #thumbPos{position:absolute;left:0;right:0;bottom:0;height:0;pointer-events:none;will-change:transform}
 #thumb{position:absolute;left:0;bottom:-5px;margin-left:-7px;width:14px;height:14px;border-radius:50%;background:#f03;transform:scale(0);transition:transform .1s,bottom .1s}
-#sbar:hover::before,#sbar:hover #fill,#sbar.drag::before,#sbar.drag #fill{height:8px}
+#sbar:hover::before,#sbar:hover #fill,#sbar.drag::before,#sbar.drag #fill,#sbar:hover #sbuf,#sbar.drag #sbuf{height:8px}
 #sbar:hover #thumb,#sbar.drag #thumb{transform:scale(1);bottom:-3px}
 /* (1.0.28) Loop a section: the section, a shaded band on the bar with an edge at its start and its end */
 #loopBand{position:absolute;bottom:0;height:12px;box-sizing:border-box;min-width:3px;pointer-events:none;background:color-mix(in srgb,var(--fg) 28%,transparent);border-left:2px solid var(--fg);border-right:2px solid var(--fg);border-radius:2px 2px 0 0}
@@ -254,7 +257,7 @@ body.no-seek #seek{transform:translateY(100%);visibility:hidden;transition:trans
 .loop-f input{font:inherit;font-size:.9rem;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 8px;width:84px;text-align:center;font-variant-numeric:tabular-nums}
 @media (pointer:coarse){
   #sbar{height:28px}
-  #sbar::before,#fill{height:6px}
+  #sbar::before,#fill,#sbuf{height:6px}
   #thumb{transform:scale(1);bottom:-4px}
 }
 
@@ -275,6 +278,17 @@ body.vid-amb #bg{background:transparent}
    blur and extra colour — on phones and in Light / Minimal graphics there's no filter to apply at all) */
 body.vid-amb:not(.touch):not(.gq-light):not(.gq-minimal) #vidGlow{transform:scale(1.06);filter:blur(14px) saturate(1.35)}
 #bg.on{opacity:1}
+/* ((1.1.11, video) a video streaming from the account: its place shows at once — the song's cover, else a dark frame
+   (#bg.wait) — with a spinner (#vidWait, centred on the video's box by JS) while the picture waits for data: its first
+   frame, a seek, a stall. Like YouTube's. */
+#bg.wait{opacity:1;background:#000}
+#vidWait{position:fixed;left:50%;top:50%;z-index:1;width:56px;height:56px;margin:-28px 0 0 -28px;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
+#vidWait.on{opacity:1;visibility:visible;transition:opacity .25s}
+#vidWait::before{content:"";position:absolute;inset:0;border-radius:50%;border:5px solid rgba(255,255,255,.22);border-top-color:#fff;filter:drop-shadow(0 0 6px rgba(0,0,0,.6));animation:vidSpin .9s linear infinite}
+#vidWait span{position:absolute;left:50%;top:100%;margin-top:8px;transform:translateX(-50%);white-space:nowrap;font-size:.8rem;font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 0 4px #000,0 0 8px #000}
+@keyframes vidSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#vidWait::before{animation-duration:2.4s}}
+html.overlay #vidWait,body.bgm-visual #vidWait{display:none!important}
 /* (1.0.25) The song's cover picture, where the video goes while there's no video (artShow): the whole picture in the video's
    box (Video fit: the screen — Fill the screen doesn't cut it —, or Beside the controls' free part, set by JS as the
    video's is), with a soft glow of itself around it: the picture made tiny and stretched, as the video's ambient bars are
@@ -608,6 +622,13 @@ li.renaming .proj-pen{display:none}
 /* Delete, asked while logged in: "Delete on all devices?" with "Only from this device" beside it */
 .proj-btns .proj-here{display:none}
 .proj-btns .proj-del.armed+.proj-here{display:inline-block;padding:0 12px;height:30px;font-size:.85rem}
+/* ((1.1.11) the two answers had no room beside Settings, Export and Load: "Only from this device" was squeezed into three
+   lines and Export and Load were pushed off the panel. While it's asked, the two answers have the row to themselves, each
+   on one line, side by side when they fit, one under the other when they don't; the rest are back once it's answered
+   or let go) */
+.proj-btns:has(.proj-del.armed+.proj-here){flex-wrap:wrap}
+.proj-btns:has(.proj-del.armed+.proj-here)>:not(.proj-del):not(.proj-here){display:none}
+.proj-btns .proj-del.armed:has(+.proj-here),.proj-btns .proj-del.armed+.proj-here{flex:1 1 auto;justify-content:center;white-space:nowrap}
 /* Account (Projects): (1.1.5, gdrive) a "Sign in with …" button for each company, one under another, as wide as the
    panel (each with the company's own mark where its rules ask for one); signed in, its buttons in a row that wraps */
 #acct h2{margin-top:18px}
@@ -2783,13 +2804,22 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
      A piece goes to ONE address, /v1/piece, its content id and number in X-Cid / X-Piece: a browser asks its CORS
      question once for all of them (the desktop app's page on file:// too), and nothing of it is kept in the browser's
      cache (the desktop app keeps what it opened in its own store). Empty (the default): the web app keeps everything,
-     as before. */
+     as before. ((1.1.11, cfreq) Up: 4 pieces a request (files.putRun), the file made whole by the request that brings
+     its last piece; the live socket shows a one-use ticket (liveTicket), never the session.) */
   const CF_MS = 30000; // (a doc or a list: the Worker answers in milliseconds — 30 s is a line that died)
-  const CF_PIECE_MS = 5 * 60000; // (one piece up, 4 MiB, beside 15 others on a slow line)
+  const CF_RUN_MS = 10 * 60000; // ((1.1.11, cfreq) a batch up, 4 pieces (16 MiB), beside 3 others on a slow line — was 5 minutes for one piece of 4 MiB beside 15)
   /* The Worker's address as CLOUD_CFG.cf has it: https (or http on this computer, for tests), its origin only; '' none. */
   function cfBase(cfg) {
     const s = String((cfg && cfg.cf) || '').trim().replace(/\/+$/, '');
     return /^https:\/\/[^\s/?#@]+$/i.test(s) || /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/i.test(s) ? s : '';
+  }
+  /* ((1.1.11, cfreq2) an answer's Retry-After in ms (1 … 5 s), 0: none — the Worker says it only for "again in a moment" */
+  const BUSY_TRIES = 15;
+  function retryAfter(r) {
+    let v = '';
+    try { v = (r && r.headers && typeof r.headers.get === 'function' && r.headers.get('Retry-After')) || ''; } catch (e) {}
+    const n = Number(v);
+    return /^\d{1,4}$/.test(String(v).trim()) ? Math.max(1000, Math.min(5000, n * 1000)) : 0;
   }
   /* hooks: onRenewed(old, fresh) — the session renewed; device() — this window's id. */
   function cloudflare(cfg, env, hooks) {
@@ -2817,16 +2847,25 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
     async function call(method, path, tok, o) {
       o = o || {};
       let r, text;
-      try {
-        ({ r, text } = await within(o.ms || CF_MS, async signal => {
-          const init = { method, headers: head(tok, Object.assign(o.json !== undefined ? { 'Content-Type': 'application/json' } : {}, o.headers || {})), credentials: 'omit' };
-          if (o.json !== undefined) init.body = JSON.stringify(o.json);
-          else if (o.bytes) init.body = o.bytes;
-          if (signal) init.signal = signal;
-          const r0 = await env.fetch(base + path, init);
-          return { r: r0, text: await r0.text() };
-        }));
-      } catch (e) { throw e && e.cloud === 'net' ? e : fail('net', SAY.net); }
+      for (let t = 0; ; t++) {
+        try {
+          ({ r, text } = await within(o.ms || CF_MS, async signal => {
+            const init = { method, headers: head(tok, Object.assign(o.json !== undefined ? { 'Content-Type': 'application/json' } : {}, o.headers || {})), credentials: 'omit' };
+            if (o.json !== undefined) init.body = JSON.stringify(o.json);
+            else if (o.bytes) init.body = o.bytes;
+            if (signal) init.signal = signal;
+            const r0 = await env.fetch(base + path, init);
+            return { r: r0, text: await r0.text() };
+          }));
+        } catch (e) { throw e && e.cloud === 'net' ? e : fail('net', SAY.net); }
+        // ((1.1.11, cfreq2) "again in a moment" — 503 with Retry-After: the first seconds after the Worker was deployed
+        // (a hub still running its older code), an overloaded hub. Asked again after that long (at most 5 s a time,
+        // for up to ~30 s), so a deploy is invisible: the 5 requests that saw a 500 after 1.1.11's deploy would now wait
+        // 2 s and go through)
+        const wait = r.status === 503 ? retryAfter(r) : 0;
+        if (!wait || t >= BUSY_TRIES) break;
+        await new Promise(q => { const tt = env.setTimeout(q, wait); if (tt && typeof tt.unref === 'function') tt.unref(); });
+      }
       fresh(tok, r);
       let d = null;
       try { d = JSON.parse(text); } catch (e) {}
@@ -2859,13 +2898,17 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
     };
     const okCid = cid => { if (typeof cid !== 'string' || !CID_RE.test(cid)) throw fail('input', "That isn't a file the app keeps"); return cid; };
     const files = {
-      /* what the account holds whole → { list: Map content id → { size (stored), done: true, cf: true }, used } */
+      /* what the account holds whole → { list: Map content id → { size (stored), done: true, cf: true }, used, part, run }
+         ((1.1.11, cfreq) part: Map content id → pieces stored — files begun and not whole: an upload asks which pieces
+         are there about those only; run: the most pieces the Worker takes in one request — 0: one (a Worker from
+         before 1.1.11)) */
       async list(tok) {
         const d = await call('GET', '/v1/files', tok);
         if (!d || !Array.isArray(d.files)) throw odd();
-        const list = new Map();
+        const list = new Map(), part = new Map();
         for (const f of d.files) if (f && typeof f.cid === 'string' && CID_RE.test(f.cid) && Number.isSafeInteger(f.size) && f.size > 0) list.set(f.cid, { size: f.size, done: true, cf: true });
-        return { list, used: Number.isSafeInteger(d.used) && d.used >= 0 ? d.used : null };
+        if (Array.isArray(d.parts)) for (const x of d.parts) if (Array.isArray(x) && typeof x[0] === 'string' && CID_RE.test(x[0]) && Number.isSafeInteger(x[1]) && x[1] > 0 && !list.has(x[0])) part.set(x[0], x[1]);
+        return { list, used: Number.isSafeInteger(d.used) && d.used >= 0 ? d.used : null, part, run: Number.isSafeInteger(d.run) && d.run > 0 ? Math.min(d.run, 8) : 0, down: Number.isSafeInteger(d.down) && d.down > 1 ? Math.min(d.down, 4) : 0 }; // ((1.1.11, cfreq2) down: the most pieces one GET brings — 0: one (an older Worker))
       },
       /* one file's pieces in the account → { pieces: Map i → size, done: { size, pieces } | null } */
       async have(tok, cid) {
@@ -2876,8 +2919,16 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
         const dn = d.done && Number.isSafeInteger(d.done.size) ? { size: d.done.size, pieces: d.done.pieces } : null;
         return { pieces, done: dn };
       },
-      /* one piece's stored (encrypted) bytes up */
-      async put(tok, cid, i, bytes) { await call('PUT', '/v1/piece', tok, { bytes, headers: { 'X-Cid': okCid(cid), 'X-Piece': String(i) }, ms: CF_PIECE_MS }); return true; },
+      /* ((1.1.11, cfreq) a batch: pieces first … first + lens.length - 1, stored bytes one after another in body; size /
+         n: the file's plain size and piece count (null: not said — the Worker then never marks it whole by itself) →
+         { have: pieces of it the account holds, done: the file is whole in the account } */
+      async putRun(tok, cid, first, body, lens, size, n) {
+        const headers = { 'X-Cid': okCid(cid), 'X-Piece': String(first), 'X-Lengths': lens.join(',') };
+        if (size != null) { headers['X-File-Size'] = String(size); headers['X-File-Pieces'] = String(n); }
+        const d = await call('PUT', '/v1/piece', tok, { bytes: body, headers, ms: CF_RUN_MS });
+        if (!d) throw odd();
+        return { have: Number.isSafeInteger(d.have) ? d.have : 0, done: d.done === true };
+      },
       /* every piece there: the file is whole → true; else { missing: [i, …] } */
       async done(tok, cid, size, pieces) {
         const d = await call('POST', '/v1/files/' + okCid(cid) + '/done', tok, { json: { size, pieces }, soft: true });
@@ -2887,10 +2938,12 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
       async drop(tok, cid) { await call('DELETE', '/v1/files/' + okCid(cid), tok); return true; },
       /* the request for piece i (the engine sends it, with its silence watch) */
       pieceReq(tok, cid, i) { return { url: base + '/v1/piece', init: { method: 'GET', headers: head(tok, { 'X-Cid': okCid(cid), 'X-Piece': String(i) }), credentials: 'omit' } }; },
+      /* ((1.1.11, cfreq2) the request for n consecutive pieces from i (a batch down: the Worker's X-Lengths says each one's length) */
+      runReq(tok, cid, i, n) { return { url: base + '/v1/piece', init: { method: 'GET', headers: head(tok, { 'X-Cid': okCid(cid), 'X-Piece': String(i), 'X-Count': String(n) }), credentials: 'omit' } }; },
       /* what a piece's answer said: renewed is taken; anything but 200 is thrown in the engine's words */
       answer(tok, r) {
         fresh(tok, r);
-        if (r.status !== 200 && r.status !== 206) throw refusal(r.status, null);
+        if (r.status !== 200 && r.status !== 206) { const e = refusal(r.status, null), w = r.status === 503 ? retryAfter(r) : 0; if (w) e.retry = w; throw e; } // ((1.1.11, cfreq2) retry: "again in a moment", in ms
       },
     };
     return {
@@ -2899,6 +2952,13 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
       liveUrl: dv => base.replace(/^http/i, 'ws') + '/v1/live' + (dv ? '?device=' + encodeURIComponent(dv) : ''),
       /* this session forgotten by the Worker at once (Sign out); quiet */
       async signOut(tok) { try { await call('POST', '/v1/signout', tok); } catch (e) {} },
+      /* ((1.1.11, cfreq) a ticket for one live socket, within a minute (the session goes in Authorization, as every call;
+         never on the socket: Cloudflare's logs keep a socket's subprotocols in plain text) */
+      async liveTicket(tok) {
+        const d = await call('POST', '/v1/live-ticket', tok);
+        if (!d || typeof d.ticket !== 'string' || !/^[0-9a-f]{64}\.[A-Za-z0-9_-]{43}$/.test(d.ticket)) throw odd();
+        return d.ticket;
+      },
     };
   }
 
@@ -2979,7 +3039,7 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
     // ((1.1.10, cf) the live socket (live, below): ws; up — its hello heard, the mirror is the account's list; uid; tries
     // (made again after 1, 2, 4 … s); retryT, pingT; heard (when it last said anything); quick — a change of this window's
     // own: its sync takes the mirror for the list. mv: the move's bar ({ phase, done, total, bytes, totalBytes }; null))
-    const lv = { ws: null, up: false, uid: '', tries: 0, retryT: 0, pingT: 0, heard: 0, quick: false };
+    const lv = { ws: null, up: false, uid: '', tries: 0, retryT: 0, pingT: 0, heard: 0, quick: false, asking: null }; // ((1.1.11, cfreq) asking: a ticket on its way)
     let mv = null;
     // ((1.1.10, cf) the streamed files (stream, below): content id → its state; the pieces on their way; for whom)
     const SF = { files: new Map(), runs: new Map(), gen: -1, ctx: null, emitT: 0 };
@@ -3352,8 +3412,12 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
     }
 
     /* ---------- ((1.1.10, cf) live: the Worker tells this window of another's change the moment it is made ----------
-       While signed in and the page is open, ONE WebSocket to the Worker (/v1/live; the session goes as the subprotocol
-       bearer.<session> beside map.v1 — a browser's WebSocket can send no header of its own). The Worker says
+       While signed in and the page is open, ONE WebSocket to the Worker (/v1/live — (1.1.11, cfreq) with a ticket, the
+       subprotocol ticket.<ticket> beside map.v1: asked for first, POST /v1/live-ticket, the session in its
+       Authorization header as every call; good for one socket within a minute; each reconnect asks for a new one. The
+       session itself never rides on the socket: 1.1.10 sent it as the subprotocol bearer.<session> — a browser's
+       WebSocket can send no header of its own — and Cloudflare's Workers Logs keep subprotocols in plain text; the
+       Worker refuses that now). The Worker says
        { t: 'hello', docs } at once — the account's list: a window that was away catches up (a sync runs when there is
        news) — then { t: 'doc', id, rev, deleted, body? } for each change another window makes, taken at once: a sync
        that needs neither the list (the mirror is it) nor, when the push carried the doc, a GET; and { t: 'file', cid,
@@ -3367,7 +3431,7 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
     /* The socket as it should be now: open for the account signed in, closed otherwise. */
     function liveCheck() {
       if (!liveOn || !started || !session || hold) { liveClose(); return; }
-      if (lv.ws && lv.uid === session.user.id) return;
+      if ((lv.ws || lv.asking) && lv.uid === session.user.id) return;
       liveClose();
       liveOpen();
     }
@@ -3377,15 +3441,30 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
       env.clearTimeout(lv.retryT); lv.retryT = 0;
       env.clearTimeout(lv.pingT); lv.pingT = 0;
       const ws = lv.ws, was = lv.up;
-      lv.ws = null; lv.up = false; lv.uid = '';
+      lv.ws = null; lv.up = false; lv.uid = ''; lv.asking = null;
       if (ws) { try { ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null; } catch (e) {} try { ws.close(1000, 'bye'); } catch (e) {} }
       if (was) emit();
     }
+    /* ((1.1.11, cfreq) a ticket first, then the socket with it (a ticket that didn't come: tried again later, as a
+       socket that dropped) */
     function liveOpen() {
-      const s = session, uid = s.user.id;
+      const s = session, uid = s.user.id, my = {};
+      lv.asking = my; lv.uid = uid;
+      cfx.liveTicket(s.at).then(tk => {
+        if (lv.asking !== my) return; // (closed, or another asked, meanwhile)
+        lv.asking = null;
+        if (!session || session.user.id !== uid || hold) { lv.uid = ''; return; }
+        liveWith(tk, uid);
+      }, () => {
+        if (lv.asking !== my) return;
+        lv.asking = null; lv.uid = '';
+        liveLater();
+      });
+    }
+    function liveWith(tk, uid) {
       let ws;
-      try { ws = new WSC(cfx.liveUrl(deviceId), ['map.v1', 'bearer.' + s.at]); }
-      catch (e) { liveLater(); return; }
+      try { ws = new WSC(cfx.liveUrl(deviceId), ['map.v1', 'ticket.' + tk]); }
+      catch (e) { lv.uid = ''; liveLater(); return; }
       lv.ws = ws; lv.uid = uid; lv.up = false; lv.heard = env.now();
       ws.onmessage = ev => { if (lv.ws !== ws) return; lv.heard = env.now(); liveMsg(ev && ev.data, uid); };
       ws.onclose = () => { if (lv.ws !== ws) return; lv.ws = null; lv.up = false; lv.uid = ''; env.clearTimeout(lv.pingT); lv.pingT = 0; liveLater(); emit(); };
@@ -3547,32 +3626,48 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
        piece's tag checked by decrypting it (a piece that isn't piece j of this content can't be), the pieces the Worker
        lacks sent as they came, then done. All pieces read here: the content id checked too. */
     async function moveOld(ctx, id, f, step) {
-      const size = plainOf(f.size), n = pieceCount(size);
-      const have = await ctx.dcall(t => cfx.files.have(t, id));
-      if (have.done && have.done.size === f.size) { cfHad(ctx, id, f.size, false); return; }
-      const hashes = new Array(n);
-      let got = 0;
-      await gateAll(ctx, Array.from({ length: n }, (x, j) => j), async j => {
-        const len = Math.min(PIECE, size - j * PIECE) + TAG;
-        if (have.pieces.get(j) === len) { got += len - TAG; step(got); return; } // (sent before the move was cut)
-        let c = null;
-        for (let t = 0; ; t++) {
-          try { c = await getPiece(ctx, f.drive, id, j, size, null, f); break; }
-          catch (e) { if (e.cloud !== 'net' || t >= 3) throw e; await pause(500 * (t + 1)); } // (dropped or slow: the same piece again, a moment later)
-        }
-        let plain;
-        try { plain = new Uint8Array(await sub.decrypt({ name: 'AES-GCM', iv: await ivOf(sub, id, j) }, ctx.key, c)); }
-        catch (x) { throw fail('bad', "it didn't come whole from the old store"); }
-        hashes[j] = await sha256(sub, plain);
-        plain = null;
-        await cfPut(ctx, id, j, c);
-        got += len - TAG; step(got);
-      });
-      if (hashes.filter(Boolean).length === n) { // (every piece read here: the whole is the content it says — a move that was cut read some before)
-        const all = new Uint8Array(32 * n);
-        hashes.forEach((h, i) => all.set(h, 32 * i));
-        if (b64url(await sha256(sub, all)) !== id) throw fail('bad', "it didn't come whole from the old store");
+      const size = plainOf(f.size), n = pieceCount(size), lenOf = j => Math.min(PIECE, size - j * PIECE) + TAG;
+      // ((1.1.11, cfreq) which pieces are there: asked only of a file the list says was begun (a move that was cut))
+      let have = new Map();
+      if (ctx.fx.part && ctx.fx.part.has(id)) {
+        const h = await ctx.dcall(t => cfx.files.have(t, id));
+        if (h.done && h.done.size === f.size) { cfHad(ctx, id, f.size, false); return; }
+        have = h.pieces;
       }
+      const hashes = new Array(n), todo = [];
+      let got = 0, whole = false;
+      for (let j = 0; j < n; j++) { if (have.get(j) === lenOf(j)) got += lenOf(j) - TAG; else todo.push(j); } // (sent before the move was cut)
+      if (got) step(got);
+      /* a batch: its pieces read from the old store as stored (each one's tag checked by decrypting it), sent as they came */
+      const one = async (run, last) => {
+        const parts = await Promise.all(run.map(async j => {
+          let c = null;
+          for (let t = 0; ; t++) {
+            try { c = await getPiece(ctx, f.drive, id, j, size, null, f); break; }
+            catch (e) { if (e.cloud !== 'net' || t >= 3) throw e; await pause(500 * (t + 1)); } // (dropped or slow: the same piece again, a moment later)
+          }
+          let plain;
+          try { plain = new Uint8Array(await sub.decrypt({ name: 'AES-GCM', iv: await ivOf(sub, id, j) }, ctx.key, c)); }
+          catch (x) { throw fail('bad', "it didn't come whole from the old store"); }
+          hashes[j] = await sha256(sub, plain);
+          plain = null;
+          return c;
+        }));
+        if (last && hashes.filter(Boolean).length === n) { // (every piece read here: the whole is the content it says — a move that was cut read some before)
+          const all = new Uint8Array(32 * n);
+          hashes.forEach((h, i) => all.set(h, 32 * i));
+          if (b64url(await sha256(sub, all)) !== id) throw fail('bad', "it didn't come whole from the old store");
+        }
+        // (only the last batch says the file's size: the file is whole only after its content was checked)
+        const r = await cfPutRun(ctx, id, run[0], parts, last ? size : null, n);
+        if (r.done) whole = true;
+        for (const j of run) got += lenOf(j) - TAG;
+        step(got);
+      };
+      const runs = runsOf(ctx, todo), tail = runs.pop();
+      await upAll(ctx, runs, run => one(run, false));
+      if (tail) await upAll(ctx, [tail], run => one(run, true));
+      if (whole) { cfHad(ctx, id, f.size, true); return; }
       await cfFinish(ctx, id, f.size, n);
     }
 
@@ -3831,25 +3926,64 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
        The same pieces as ever (4 MiB, AES-256-GCM with the account's key, the IV from the content: content ids don't
        change), each its own request, many at once: pieceLanes (16 on the desktop, 12 on the website) shared by every file
        on its way, up and down together — what makes a 1 GB project come in seconds where the line allows (256 pieces,
-       16 at a time). Up: which pieces the Worker has is asked first (a cut upload goes on where it stopped), the others
-       encrypted as they are needed and sent, then "done" (the other windows hear of it). Down: each piece straight from
+       16 at a time). Up: ((1.1.11, cfreq) in batches of 4 pieces a request, upLanes at once — below). Down: each piece straight from
        the Worker, its tag checked by decrypting it, the whole by its content id — as fetchNow and downOne always did. The
        account's key still comes from the web app (once a start: listIn), never from the Worker. */
     const pieceLanes = env.pieceLanes > 0 ? env.pieceLanes : onDisk ? 16 : 12;
-    let gateBusy = 0;
-    const gateQ = [];
-    const gateTake = () => new Promise(res => { if (gateBusy < pieceLanes) { gateBusy++; res(); } else gateQ.push(res); });
-    const gateGive = () => { const nx = gateQ.shift(); if (nx) nx(); else gateBusy--; };
-    /* fn(x) for each item, through the shared lanes; the first error stops the rest (those on their way end first) and is thrown */
-    async function gateAll(ctx, items, fn) {
+    const pause = ms => new Promise(r => { const t = G.setTimeout(r, ms); if (t && typeof t.unref === 'function') t.unref(); });
+    /* ((1.1.11, cfreq) Up in BATCHES: the user (2026-12-16) — "why does it use so many requests, and is there a way to
+       lower it while not harming the speed". A file went up as one request a piece, plus "which pieces are there"
+       before and "done" after: 258 requests for 1 GB, and two R2 lists a file. Now consecutive pieces go up together
+       (upRun, 4: one request of 16 MiB, the Worker streaming each piece into its own object as before), every request
+       saying the file's size and piece count, so the one that brings the last piece makes the file whole — no "done";
+       and "which pieces are there" is asked only of a file the account's list says was begun and not finished (a cut
+       upload), or after a round that didn't end whole. 1 GB = 64 requests. upLanes batches at once (4 on the desktop =
+       16 pieces in flight, as before; 3 on the website = 12): every file going up shares them (the 16 pieces one a
+       request used to share pieceLanes). Measured on a 5.3 MB/s up line (tests/cfsync-requests.test.js).) */
+    const upRun = env.upRun > 0 ? Math.min(8, Math.floor(env.upRun)) : 4;
+    /* pieces a request for this pass: upRun where the Worker says it takes batches (its list's `run`); a Worker that
+       doesn't (not updated yet) gets one piece a request — it stores such a request as it always did — and its "done" */
+    const perRun = ctx => (ctx && ctx.fx && ctx.fx.run >= 2 ? Math.min(upRun, ctx.fx.run) : 1);
+    const upCap = () => (env.upLanes > 0 ? env.upLanes : fx && fx.run >= 2 && upRun > 1 ? (onDisk ? 4 : 3) : pieceLanes);
+    let upBusy = 0;
+    const upQ = [];
+    const upTake = () => new Promise(res => { if (upBusy < upCap()) { upBusy++; res(); } else upQ.push(res); });
+    const upGive = () => { const nx = upQ.shift(); if (nx) nx(); else upBusy--; };
+    /* fn(run) for each batch, through the up lanes; the first error stops the rest (those on their way end first) and is thrown */
+    async function upAll(ctx, runs, fn) {
       let err = null;
-      await Promise.all(items.map(async x => {
-        await gateTake();
-        try { if (!err) { ctx.alive(); await fn(x); } } catch (e) { if (!err) err = e; } finally { gateGive(); }
+      await Promise.all(runs.map(async run => {
+        await upTake();
+        try { if (!err) { ctx.alive(); await fn(run); } } catch (e) { if (!err) err = e; } finally { upGive(); }
       }));
       if (err) throw err;
     }
-    const pause = ms => new Promise(r => { const t = G.setTimeout(r, ms); if (t && typeof t.unref === 'function') t.unref(); });
+    /* piece indexes → batches of consecutive ones, at most perRun each */
+    function runsOf(ctx, todo) {
+      const out = [], per = perRun(ctx);
+      for (const i of todo) {
+        const r = out[out.length - 1];
+        if (r && r.length < per && r[r.length - 1] === i - 1) r.push(i); else out.push([i]);
+      }
+      return out;
+    }
+    /* A batch's stored pieces up (sent again a moment later when the line dropped it: the same bytes); what the Worker
+       said is kept (fx.part) → { have, done }. size / n: the file's plain size and pieces — null: not whole by this one */
+    async function cfPutRun(ctx, id, first, parts, size, n) {
+      const lens = parts.map(p => p.byteLength), body = new Uint8Array(lens.reduce((a, b) => a + b, 0));
+      let at = 0;
+      for (const p of parts) { body.set(p instanceof Uint8Array ? p : new Uint8Array(p), at); at += p.byteLength; }
+      parts.length = 0; // (the pieces are in the body now: theirs can go)
+      for (let t = 0; ; t++) {
+        ctx.alive();
+        try {
+          const r = await ctx.dcall(tok => cfx.files.putRun(tok, id, first, body, lens, size, n));
+          const part = ctx.fx && ctx.fx.part;
+          if (part) { if (r.done) part.delete(id); else part.set(id, r.have); }
+          return r;
+        } catch (e) { if (e.cloud !== 'net' || t >= 4) throw e; await pause(300 * (t + 1)); } // (dropped, or the Worker busy a moment: this batch again)
+      }
+    }
     /* Where a file is whole, as this device knows it: the Worker's ({ src: 'cf' }), else — while the account's files may
        still be on their way there (the move) — the web app's store ({ src: 'old', drive, pub }); null: neither. */
     function recOf(f, id) {
@@ -3885,7 +4019,7 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
         }
       } else if (keyKnown) old = fx.old || null;
       ctx.alive();
-      fx = { uid: ctx.uid, key, apiKey, list: w.list, old, at: env.now(), sig };
+      fx = { uid: ctx.uid, key, apiKey, list: w.list, old, at: env.now(), sig, part: w.part || new Map(), run: w.run || 0, down: w.down || 0 }; // ((1.1.11, cfreq) part: begun, not whole; run: pieces the Worker takes in one request)
       if (w.used != null) setUsed(ctx.uid, w.used);
       // (every file of the web app's store is in the Worker, or it has none: this device needn't read that store again)
       if (old && !M.files && M.docs && [...old].every(([id, f]) => !f.done || fx.list.has(id))) { M.files = true; msave(ctx.uid, M); }
@@ -3900,20 +4034,32 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
     async function cfSend(ctx, f, id, step) {
       const n = pieceCount(f.size), total = storedSize(f.size), lenOf = i => Math.min(PIECE, f.size - i * PIECE) + TAG;
       for (let round = 0; ; round++) {
-        const have = await ctx.dcall(t => cfx.files.have(t, id));
-        if (have.done && have.done.size === total) { cfHad(ctx, id, total, false); return; } // (the account has these bytes already)
+        // ((1.1.11, cfreq) which pieces are there: asked only of a file the list says was begun, or after a round that
+        // didn't end whole — a new file (the usual) is sent at once, nothing asked first)
+        let have = null;
+        if (round > 0 || (ctx.fx.part && ctx.fx.part.has(id))) {
+          const h = await ctx.dcall(t => cfx.files.have(t, id));
+          if (h.done && h.done.size === total) { cfHad(ctx, id, total, false); return; } // (the account has these bytes already)
+          have = h.pieces;
+        }
         const todo = [];
-        let sent = 0;
-        for (let i = 0; i < n; i++) { if (have.pieces.get(i) === lenOf(i)) sent += lenOf(i) - TAG; else todo.push(i); }
+        let sent = 0, whole = false;
+        for (let i = 0; i < n; i++) { if (have && have.get(i) === lenOf(i)) sent += lenOf(i) - TAG; else todo.push(i); }
         if (sent) step(sent);
-        await gateAll(ctx, todo, async i => {
-          const plain = await pieceOf(f, i).arrayBuffer();
-          ctx.alive();
-          const c = await sub.encrypt({ name: 'AES-GCM', iv: await ivOf(sub, id, i) }, ctx.key, plain);
-          await cfPut(ctx, id, i, c);
-          sent += lenOf(i) - TAG; step(sent);
+        await upAll(ctx, runsOf(ctx, todo), async run => {
+          const parts = [];
+          for (const i of run) {
+            const plain = await pieceOf(f, i).arrayBuffer();
+            ctx.alive();
+            parts.push(await sub.encrypt({ name: 'AES-GCM', iv: await ivOf(sub, id, i) }, ctx.key, plain));
+          }
+          const r = await cfPutRun(ctx, id, run[0], parts, f.size, n);
+          if (r.done) whole = true;
+          for (const i of run) sent += lenOf(i) - TAG;
+          step(sent);
         });
-        if (await cfFinish(ctx, id, total, n, round < 2)) return;
+        if (whole) { cfHad(ctx, id, total, true); return; } // (the request that brought the last piece made it whole)
+        if (await cfFinish(ctx, id, total, n, round < 2)) return; // (nothing was missing here, yet not whole: "done", as 1.1.10 — it says what is missing)
       }
     }
     /* "done" → the file is whole in the Worker (true); again: a piece the Worker hasn't (false: send what is missing). */
@@ -3928,17 +4074,18 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
       ctx.fx.list.set(id, { size: total, done: true, cf: true });
       if (fresh && !(was && was.done)) setUsed(ctx.uid, (fv.used || 0) + total);
     }
-    async function cfPut(ctx, id, i, bytes) {
-      for (let t = 0; ; t++) {
-        ctx.alive();
-        try { return await ctx.dcall(tok => cfx.files.put(tok, id, i, bytes)); }
-        catch (e) { if (e.cloud !== 'net' || t >= 4) throw e; await pause(300 * (t + 1)); } // (dropped, or the Worker busy a moment: this piece again)
-      }
-    }
     /* Stored piece j of a content, from the Worker (go: fetchNow's { idle, onBytes, signal }: its silence watch; else the
        background pass's time limit). Thrown: 'net' (again), 'bad' (the Worker hasn't it: not whole), 'auth'. */
-    function cfPiece(ctx, id, j, size, go) {
+    async function cfPiece(ctx, id, j, size, go) {
       const len = Math.min(PIECE, size - j * PIECE) + TAG;
+      const kept = await pcGet(ctx, id, j, size); // ((1.1.11, cfreq2) the website's own copy of a small file's piece: no request
+      if (kept) return kept;
+      for (let t = 0; ; t++) { // ((1.1.11, cfreq2) "again in a moment" (503 + Retry-After): asked again after that long
+        try { const c = await cfPiece1(ctx, id, j, size, go, len); pcPut(ctx, id, j, size, c); return c; }
+        catch (e) { if (!e || !e.retry || t >= BUSY_TRIES || (go && go.signal && go.signal.aborted)) throw e; await pause(e.retry); }
+      }
+    }
+    function cfPiece1(ctx, id, j, size, go, len) {
       return ctx.dcall(async tok => {
         const q = cfx.files.pieceReq(tok, id, j);
         let r = null, bytes = null;
@@ -3960,6 +4107,142 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
     /* piece j of a group (fetchNow's, downOne's): from where the file is (recOf) */
     function pieceFrom(ctx, g, j, go) {
       return g.src === 'cf' ? cfPiece(ctx, g.id, j, g.size, go) : getPiece(ctx, g.drive, g.id, j, g.size, go, g.rec);
+    }
+    /* ---- ((1.1.11, cfreq2) THE WEBSITE'S OWN COPY OF SMALL FILES — the lead's log check: the website asked for the same
+       single piece 8–10 times. The website keeps nothing on the device (the user's "make it just get it from the cloud"):
+       a small file — a score, a cover, a portrait, a short track — came again at every visit (every page load, every
+       time a phone's browser had let the tab go). Pieces are content-addressed and never change, so a small file's
+       pieces (a file of at most PC.file bytes) are kept in the browser's Cache Storage, AS THEY CAME — still encrypted
+       with the account's key, which is never kept on the device (it comes from the web app at each start): useless to
+       anyone else, and checked (decrypted) before one is used; one that isn't right is dropped and fetched. Why Cache
+       Storage, not IndexedDB: made for request → bytes, kept out of the page's own memory, readable from any tab, and
+       the browser may clear it when the device runs short (it is a copy). What it costs: at most PC.max of the site's
+       storage (64 MB; a phone 32 MB — the page says, streamWindow), the least lately used going first; a few ms to read
+       a piece. One per account (a name made from its id), dropped at sign-out. The desktop app has its own (its disk). */
+    const PC = { max: env.pieceCacheBytes > 0 ? env.pieceCacheBytes : 64 * MiB, file: env.pieceCacheFile > 0 ? env.pieceCacheFile : 16 * MiB, uid: '', name: '', c: null, idx: null, saveT: 0, hits: 0 };
+    const pcStorage = () => (!onDisk && cfOn && !sfStore() ? env.caches || G.caches || null : null);
+    const pcSmall = size => size > 0 && size <= PC.file && !!pcStorage();
+    const pcUrl = (id, j) => 'https://map-cloud-pieces.invalid/' + id + '/' + j;
+    const PC_KEY = 'map-cloud-pieces';
+    async function pcOpen(uid) { // → this account's Cache, or null
+      const cs = pcStorage();
+      if (!cs || !sub || !uid) return null;
+      if (PC.uid !== uid || !PC.c) { // (one open a account: the name is made once, before anything is read or written)
+        PC.uid = uid; PC.idx = null; PC.name = '';
+        PC.c = (async () => {
+          const name = 'mapcloud-pieces-1-' + b64url(await sha256(sub, new TextEncoder().encode('map-cloud-pieces:' + uid))).slice(0, 16); // (not 'map-': the site's sw.js clears those at each new build)
+          if (PC.uid !== uid) return null;
+          PC.name = name;
+          return cs.open(name);
+        })().catch(() => null);
+      }
+      return PC.c;
+    }
+    function pcIndex() { // id:j → [bytes, last used] — kept in the device's storage with the cache's name
+      if (PC.idx) return PC.idx;
+      if (!PC.name) return new Map();
+      const all = ls.get(PC_KEY), mine = all && typeof all === 'object' && all[PC.name];
+      PC.idx = new Map(mine && typeof mine === 'object' ? Object.entries(mine).filter(([, v]) => Array.isArray(v) && v[0] > 0) : []);
+      return PC.idx;
+    }
+    function pcSave() {
+      if (PC.saveT) return;
+      PC.saveT = env.setTimeout(() => { PC.saveT = 0; if (!PC.name) return; const all = ls.get(PC_KEY) || {}; if (PC.idx && PC.idx.size) all[PC.name] = Object.fromEntries(PC.idx); else delete all[PC.name]; ls.set(PC_KEY, Object.keys(all).length ? all : null); }, 500);
+    }
+    async function pcGet(ctx, id, j, size) {
+      if (!pcSmall(size)) return null;
+      const c = await pcOpen(ctx.uid);
+      if (!c) return null;
+      const url = pcUrl(id, j), len = runLen(size, j);
+      let bytes = null;
+      try { const r = await c.match(url); if (r) bytes = new Uint8Array(await r.arrayBuffer()); } catch (e) { bytes = null; }
+      if (!bytes) return null;
+      let ok = bytes.length === len && !!ctx.key;
+      if (ok) { try { await sub.decrypt({ name: 'AES-GCM', iv: await ivOf(sub, id, j) }, ctx.key, bytes); } catch (e) { ok = false; } } // (checked: a spoiled or another account's copy is never used)
+      const idx = pcIndex(), k = id + ':' + j;
+      if (!ok) { try { c.delete(url).catch(() => {}); } catch (e) {} idx.delete(k); pcSave(); return null; }
+      idx.set(k, [len, Date.now()]); pcSave();
+      PC.hits++;
+      return bytes;
+    }
+    function pcPut(ctx, id, j, size, bytes) {
+      if (!pcSmall(size) || !bytes || bytes.length !== runLen(size, j)) return;
+      (async () => {
+        const c = await pcOpen(ctx.uid);
+        const RC = env.Response || G.Response;
+        if (!c || typeof RC !== 'function') return;
+        await c.put(pcUrl(id, j), new RC(bytes.slice(), { headers: { 'Content-Type': 'application/octet-stream' } }));
+        const idx = pcIndex();
+        idx.set(id + ':' + j, [bytes.length, Date.now()]);
+        let n = 0;
+        for (const v of idx.values()) n += v[0];
+        if (n > PC.max) for (const [k, v] of [...idx].sort((a, b) => a[1][1] - b[1][1])) { // (the least lately used go first)
+          if (n <= PC.max) break;
+          const [cid, i] = k.split(':');
+          try { await c.delete(pcUrl(cid, i)); } catch (e) {}
+          idx.delete(k); n -= v[0];
+        }
+        pcSave();
+      })().catch(() => {});
+    }
+    /* signed out: this account's copy goes */
+    function pcForget(uid) {
+      const cs = pcStorage();
+      if (!cs || !uid) return;
+      (async () => {
+        await pcOpen(uid);
+        const name = PC.name;
+        PC.c = null; PC.idx = null; PC.uid = ''; PC.name = '';
+        if (!name) return;
+        try { await cs.delete(name); } catch (e) {}
+        const all = ls.get(PC_KEY);
+        if (all && typeof all === 'object') { delete all[name]; ls.set(PC_KEY, Object.keys(all).length ? all : null); }
+      })().catch(() => {});
+    }
+    /* ((1.1.11, cfreq2)) Piece j of a content as this page holds it already — a stream's, in memory (a window holds
+       some): { blob, hash } (decrypted and checked when it came), else null. fetchNow and the files' pass take it from
+       here instead of fetching it again (Download of the song that is playing, a project opened again…). */
+    function heldPiece(id, j) {
+      const st = SF.files.get(id);
+      if (!st || st.bad || !st.mem || !st.got[j] || !st.mem[j] || !st.hashes[j]) return null;
+      return { blob: st.mem[j], hash: st.hashes[j] };
+    }
+    /* ---- ((1.1.11, cfreq2) BATCHES DOWN — the user (2026-12-16): "why does it use so many requests, and is there a way
+       to lower it while not harming the speed". What comes in bulk (a project's files whole — fetchNow, Download, the
+       files' pass — and a stream's background) comes 4 consecutive pieces a request where the Worker says it can
+       (its list's `down`); what a player waits for stays one piece a request (the quickest way to its first frame).
+       1 GB down: 64 requests instead of 256. Each piece of a batch is taken as soon as it is whole (a batch cut part way
+       keeps what came). ---- */
+    const runLen = (size, i) => Math.min(PIECE, size - i * PIECE) + TAG;
+    const downRun = ctx => { const f = (ctx && ctx.fx) || fx; return f && f.down >= 2 ? Math.min(f.down, env.downRun > 0 ? env.downRun : 4) : 1; };
+    /* pieces first … first+count-1 of a content from the Worker, each handed to onPiece(k, stored bytes) — awaited —
+       as soon as it is whole: one request where the Worker takes batches and count > 1, else one a piece (cfPiece:
+       the website's own copy first). go: { idle, signal, onBytes(n, k) }. */
+    async function cfGetRun(ctx, id, first, count, size, go, onPiece) {
+      go = go || {};
+      if (count <= 1 || downRun(ctx) < 2) {
+        for (let k = 0; k < count; k++) await onPiece(k, await cfPiece(ctx, id, first + k, size, go.onBytes ? Object.assign({}, go, { onBytes: n => go.onBytes(n, k) }) : go.signal || go.idle ? go : null));
+        return;
+      }
+      let miss = [];
+      if (pcSmall(size)) { for (let k = 0; k < count; k++) { const c = await pcGet(ctx, id, first + k, size); if (c) await onPiece(k, c); else miss.push(k); } } // (a small file: what is kept here first)
+      else miss = Array.from({ length: count }, (x, k) => k);
+      if (!miss.length) return;
+      if (miss.length < count) { for (const k of miss) await onPiece(k, await cfPiece(ctx, id, first + k, size, go.signal || go.idle ? go : null)); return; } // (some kept, some not: rare — one a piece)
+      const lens = miss.map(k => runLen(size, first + k));
+      let came = 0;
+      for (let t = 0; ; t++) {
+        try {
+          await ctx.dcall(async tok => {
+            const base = came, q = cfx.files.runReq(tok, id, first + base, count - base);
+            await fetchRun(q.url, q.init, lens.slice(base), go.idle > 0 ? go.idle : 10000, go.signal || null,
+              r => { try { cfx.files.answer(tok, r); } catch (e) { if (e.cloud === 'missing') throw fail('bad', "it isn't whole in the account"); throw e; } },
+              async (k, c) => { const kk = base + k; came = kk + 1; pcPut(ctx, id, first + kk, size, c); await onPiece(kk, c); },
+              go.onBytes ? n => go.onBytes(n, came) : null);
+          });
+          return;
+        } catch (e) { if (!e || !e.retry || t >= BUSY_TRIES || (go.signal && go.signal.aborted)) throw e; await pause(e.retry); } // ("again in a moment": the rest of it, a moment later)
+      }
     }
     /* The account's map merged into this device's (force: asked whatever its list said — another device wrote it first). */
     async function mapIn(ctx, remote, force) {
@@ -4232,13 +4515,29 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
         const move = () => { if (b) { b.live.set(g.id, Math.min(g.size, pr.blobs.length * PIECE)); femit(); } };
         move();
         const key = ctx.key, wait = new Map();
-        while (pr.blobs.length < n) { // (up to four pieces on their way at once, taken in order)
+        // ((1.1.11, cfreq2) a piece this page holds already (a stream's) is taken from there; the rest come in batches of
+        // consecutive pieces where the Worker takes them (cfGetRun: 4 a request — two batches on their way, eight pieces as before)
+        const per = cfOn && e.src === 'cf' ? downRun(ctx) : 1;
+        const start = i0 => { // (piece i0 on its way — and, in a batch, the ones after it)
+          const h = cfOn ? heldPiece(g.id, i0) : null;
+          if (h) { wait.set(i0, Promise.resolve({ held: h })); return; }
+          if (per < 2) { const p = (cfOn ? pieceFrom(ctx, { id: g.id, size: g.size, src: e.src, drive: e.drive, rec: e }, i0, null) : getPiece(ctx, e.drive, g.id, i0, g.size)).then(c => ({ c })); p.catch(() => {}); wait.set(i0, p); return; } // ((1.1.10, cf) eight at once from the Worker
+          let cnt = 1;
+          while (cnt < per && i0 + cnt < n && !wait.has(i0 + cnt) && !heldPiece(g.id, i0 + cnt)) cnt++;
+          const ds = Array.from({ length: cnt }, () => { const d = {}; d.p = new Promise((a, b) => { d.res = a; d.rej = b; }); d.p.catch(() => {}); return d; });
+          ds.forEach((d, k) => wait.set(i0 + k, d.p));
+          cfGetRun(ctx, g.id, i0, cnt, g.size, null, async (k, c) => { ds[k].res({ c }); })
+            .then(() => { for (const d of ds) d.rej(fail('net', SAY.net)); }, x => { for (const d of ds) d.rej(x); }); // (one that came is resolved already: a no-op)
+        };
+        while (pr.blobs.length < n) { // (up to eight pieces on their way at once, taken in order)
           ctx.alive();
           const i = pr.blobs.length;
-          for (let j = i; j < Math.min(n, i + (cfOn ? 8 : 4)); j++) if (!wait.has(j)) { const p = cfOn ? pieceFrom(ctx, { id: g.id, size: g.size, src: e.src, drive: e.drive, rec: e }, j, null) : getPiece(ctx, e.drive, g.id, j, g.size); p.catch(() => {}); wait.set(j, p); } // ((1.1.10, cf) eight at once from the Worker
-          const c = await wait.get(i);
+          for (let j = i; j < Math.min(n, i + (cfOn ? 8 : 4)); j++) if (!wait.has(j)) start(j);
+          const v = await wait.get(i);
           wait.delete(i);
           ctx.alive();
+          if (v.held) { pr.hashes.push(v.held.hash); pr.blobs.push(v.held.blob); move(); continue; } // ((1.1.11, cfreq2) held here: checked when it came
+          const c = v.c;
           let plain;
           try { plain = new Uint8Array(await sub.decrypt({ name: 'AES-GCM', iv: await ivOf(sub, g.id, i) }, key, c)); }
           catch (x) { throw fail('bad', "it didn't come back whole"); } // (not what was sent: a wrong or spoiled piece)
@@ -4309,15 +4608,24 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
         // 2. the account's key and where each file is in Drive: as known (filesWarm), else asked once
         if (!fx || fx.uid !== ctx.uid || [...groups.keys()].some(id => !(cfOn ? recOf(fx, id) : fx.list.has(id)))) await listIn(ctx, '');
         ctx.fx = fx; ctx.key = fx.key;
-        // 3. every piece of every file, together
+        // 3. every piece of every file, together — ((1.1.11, cfreq2) a piece this page holds already (a stream's) is taken
+        // from there, not fetched again; the rest in batches of consecutive pieces where the Worker takes them (cfGetRun:
+        // 4 a request), each batch counting as its pieces against the lanes: as many bytes on their way as before)
         const tasks = [];
         let total = 0, bytes = 0, done = 0;
         for (const g of groups.values()) {
-          const e = cfOn ? recOf(fx, g.id) : fx.list.get(g.id), n = pieceCount(g.size); // ((1.1.10, cf) the Worker's, or the web app's store's while the move goes on)
+          const e = cfOn ? recOf(fx, g.id) : fx.list.get(g.id), n = pieceCount(g.size); // ((1.1.10, cf) the Worker's, or the web app's store's while the move goes on
           if (!e || e.size !== storedSize(g.size)) { g.bad = "It isn't whole in your account yet"; continue; }
           g.drive = e.drive; g.left = n; total += g.size;
           if (cfOn) { g.src = e.src; g.rec = e; }
-          for (let j = 0; j < n; j++) tasks.push({ g, j });
+          const per = cfOn && g.src === 'cf' ? downRun(ctx) : 1;
+          let run = null;
+          for (let j = 0; j < n; j++) {
+            const h = cfOn ? heldPiece(g.id, j) : null;
+            if (h) { g.parts[j] = h.blob; g.hashes[j] = h.hash; g.left--; g.held = (g.held || 0) + 1; bytes += Math.min(PIECE, g.size - j * PIECE); run = null; continue; }
+            if (run && run.js.length < per) run.js.push(j);
+            else { run = { g, js: [j] }; tasks.push(run); }
+          }
         }
         const report = () => { if (typeof o.onProgress === 'function') { try { o.onProgress({ bytes, total, files: done, count: want.length }); } catch (e) {} } };
         /* a file whole: checked (its content id) and handed over */
@@ -4332,7 +4640,19 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
           g.parts = []; report(); // (the File holds the bytes now)
         };
         report();
-        const one = async ({ g, j }) => {
+        for (const g of groups.values()) if (!g.bad && g.left === 0 && g.hashes.length) await finish(g); // ((1.1.11, cfreq2) every piece held here already
+        /* a batch (one piece where the Worker takes no batches, or the file is still in the web app's store): its pieces as
+           they come — decrypted, checked, out of the page's memory at once; dropped or slow: what didn't come, again */
+        const one = async ({ g, js }) => {
+          const take = async (j, c) => {
+            let plain;
+            try { plain = new Uint8Array(await sub.decrypt({ name: 'AES-GCM', iv: await ivOf(sub, g.id, j) }, ctx.key, c)); }
+            catch (x) { throw fail('bad', "It didn't come back whole from your account"); }
+            g.hashes[j] = await sha256(sub, plain);
+            g.parts[j] = new BlobC([plain]); // (out of the page's own memory at once: a phone holds a big video once, not twice)
+            lastByte = Date.now(); bytes += plain.length; report();
+          };
+          let rest = js.slice();
           for (let t = 0; ; t++) {
             if (g.bad || stopped() || fatal) return;
             ctx.alive();
@@ -4340,20 +4660,29 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
               // (a request with nothing coming for 10 s — none of its answer, or no more of its bytes — is given up and the
               // piece asked again at once: a phone's dropped request costs 10 s, however slow or busy the line is)
               const go = { idle: o.idle > 0 ? o.idle : 10000, onBytes: () => { lastByte = Date.now(); }, onWeb: d => { webBusy += d; lastByte = Date.now(); }, signal: o.signal || null };
-              const c = await (cfOn ? pieceFrom(ctx, g, j, go) : getPiece(ctx, g.drive, g.id, j, g.size, go)); // ((1.1.10, cf) the Worker's, many at once
-              let plain;
-              try { plain = new Uint8Array(await sub.decrypt({ name: 'AES-GCM', iv: await ivOf(sub, g.id, j) }, ctx.key, c)); }
-              catch (x) { throw fail('bad', "It didn't come back whole from your account"); }
-              g.hashes[j] = await sha256(sub, plain);
-              g.parts[j] = new BlobC([plain]); // (out of the page's own memory at once: a phone holds a big video once, not twice)
-              lastByte = Date.now(); bytes += plain.length; report();
+              if (!cfOn) { for (const j of rest.slice()) { await take(j, await getPiece(ctx, g.drive, g.id, j, g.size, go)); rest.shift(); } }
+              else if (g.src !== 'cf') { for (const j of rest.slice()) { await take(j, await pieceFrom(ctx, g, j, go)); rest.shift(); } } // ((1.1.10, cf) still in the web app's store (the move)
+              else {
+                for (const j of rest.slice()) { // ((1.1.11, cfreq2) one a stream brought meanwhile: taken from there
+                  const h = heldPiece(g.id, j);
+                  if (h) { g.parts[j] = h.blob; g.hashes[j] = h.hash; bytes += Math.min(PIECE, g.size - j * PIECE); rest = rest.filter(x => x !== j); report(); }
+                }
+                while (rest.length) {
+                  let cnt = 1;
+                  while (cnt < rest.length && rest[cnt] === rest[0] + cnt) cnt++;
+                  const from = rest[0];
+                  await cfGetRun(ctx, g.id, from, cnt, g.size, go, async (k, c) => { await take(from + k, c); rest = rest.filter(x => x !== from + k); });
+                }
+              }
               break;
             } catch (x) {
               if (x.cloud === 'bad' || x.cloud === 'auth' || x.cloud === 'cancel' || x.cloud === 'quota' || t >= 4 || stopped()) throw x;
-              await new Promise(r => { const tt = (typeof globalThis !== 'undefined' ? globalThis : {}).setTimeout(r, 300 * (t + 1)); if (tt && tt.unref) tt.unref(); }); // (dropped or slow: the same piece again, a moment later)
+              await new Promise(r => { const tt = (typeof globalThis !== 'undefined' ? globalThis : {}).setTimeout(r, 300 * (t + 1)); if (tt && tt.unref) tt.unref(); }); // (dropped or slow: what didn't come, again a moment later)
+              if (!rest.length) break;
             }
           }
-          if (--g.left) return;
+          g.left -= js.length;
+          if (g.left) return;
           await finish(g);
         };
         // (the line as a whole: nothing at all come for 25 s — every request hanging, the phone off the network — it
@@ -4363,20 +4692,31 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
         const G2 = typeof globalThis !== 'undefined' ? globalThis : {};
         const deadT = G2.setInterval(() => { if (!fatal && webBusy <= 0 && Date.now() - lastByte > (o.dead > 0 ? o.dead : 25000)) fatal = fail('net', SLOW, { slow: true }); }, 1000);
         if (deadT && typeof deadT.unref === 'function') deadT.unref();
-        const lanes = Math.max(1, Math.min(tasks.length, o.lanes > 0 ? o.lanes : env.fetchLanes > 0 ? env.fetchLanes : 12));
+        // ((1.1.11, cfreq2) lanes count pieces: a batch of 4 is 4 of them — as many bytes on their way as one a request was)
+        const width = Math.max(1, o.lanes > 0 ? o.lanes : env.fetchLanes > 0 ? env.fetchLanes : 12);
+        let busy = 0;
         const lane = async () => {
           while (next < tasks.length && !stopped() && !fatal) {
-            const t = tasks[next++];
+            const t = tasks[next];
+            if (busy > 0 && busy + t.js.length > width) return; // (this lane rests: the others carry what is on its way)
+            next++;
             if (t.g.bad) continue;
+            busy += t.js.length;
             try { await one(t); }
             catch (x) {
               if (x.cloud === 'auth' || x.cloud === 'cancel') { fatal = x; throw x; } // (signed out, or the sign-in ran out: every lane stops)
               if (x.cloud === 'bad') badIds.add(t.g.id);
               t.g.bad = x.cloud === 'net' ? (x.slow ? SLOW : SAY.net) : plainMsg(x.message, SAY.server);
-            }
+            } finally { busy -= t.js.length; }
           }
         };
-        try { await Promise.all(Array.from({ length: lanes }, lane)); } finally { G2.clearInterval(deadT); }
+        const lanesN = Math.max(1, Math.min(tasks.length, width));
+        try {
+          for (;;) { // (lanes that rested start again while there is work: a batch that filled the width ended)
+            await Promise.all(Array.from({ length: lanesN }, lane));
+            if (next >= tasks.length || stopped() || fatal) break;
+          }
+        } finally { G2.clearInterval(deadT); }
         if (fatal && fatal.cloud === 'net') return failRest(SLOW);
         for (const g of groups.values()) if (g.bad) for (const k of g.keys) if (!out.files.has(k)) out.failed.set(k, g.bad);
         if (stopped()) return failRest('stopped');
@@ -4425,6 +4765,50 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
        put(cid, i, bytes, { hash }), read(cid, a, b) → bytes, done(cid), drop(cid), url(cid). */
     const AHEAD = 2; // (read-ahead: the pieces after the last one asked for)
     const bgLanes = env.streamLanes > 0 ? env.streamLanes : 4; // (the background's pieces on their way at once)
+    /* ((1.1.11, video) the user (2026-12-16): "make the video load in and stream in, instead of not showing at all, like
+       youtube".) What the player asks for comes in two kinds (tiers 0 and 0.5): a COLD ask — a piece whose piece before
+       isn't here (the start, a seek, a jump to an MP4's index at its end: the player can do nothing until it comes) —
+       goes before a WARM one — the player reading on from what it has (seconds of it buffered already). While a cold
+       ask is open no warm one starts, and warm ones on their way less than ¾ in are let go: the line is the cold one's
+       (a moov-at-the-end video's first frame waited seconds behind the audio's read-ahead).
+       A page without a store (the website: the pieces in memory) never keeps a big file whole: a file over WIN.whole
+       is held as a window around its playhead (playAt — the page tells where its player is), WIN.ahead ahead and
+       WIN.behind behind; the background fetches only that far ahead, and pieces out of the window, not read or asked for
+       in the last WIN.rest ms, are let go (fetched again if the player goes back there), as YouTube's buffer does.
+       Something that needs the whole file (whole(), blob(), arrayBuffer() — Save the mix…) keeps it whole from then on. */
+    const WIN = { whole: env.streamWhole > 0 ? env.streamWhole : 16 * PIECE, ahead: env.streamAhead > 0 ? env.streamAhead : 16 * PIECE, behind: env.streamBehind >= 0 ? env.streamBehind : 2 * PIECE, rest: 8000 };
+    const coldAsk = (st, i) => i === 0 || !st.got[i - 1]; // (nothing just before it here: a start, a seek, a jump)
+    const askTier = (st, i) => (coldAsk(st, i) || st.urgent ? 0 : 0.5); // (urgent: its player can't play where it is — the page says: StreamFile.urgent)
+    const windowed = st => !!st.mem && st.win && !st.keepAll; // ((1.1.11, video) held as a window around its playhead
+    /* (1.1.11, video) A run may be let go for something of `tier` (it is asked again later): one less than ¾ in, of a
+       lower tier — never a start's first piece on its way before its file was asked for anything (it will be, a moment
+       later: the other tracks of an opening project). */
+    const goable = (r, tier) => r.tier > tier && r.got < 0.75 * r.len && !(r.tier === 1 && !r.st.asked);
+    /* (1.1.11, video) a windowed file: the pieces out of its window that nobody asked for or read lately, let go */
+    /* ((1.1.11, cfreq2) streamed files kept in memory for the session after their project closed (streamClose) — a
+       song opened again needs nothing fetched again: at most KEEP.max bytes of them (256 MB; a phone 32 MB — the page
+       says, streamWindow), the least lately closed going first; a file over KEEP.file (default: one the window would
+       hold whole, WIN.whole; a phone 8 MB) isn't kept — a window lets a big file's pieces go by design */
+    const KEEP = { max: env.keepBytes >= 0 ? env.keepBytes : 256 * MiB, file: env.keepFile >= 0 ? env.keepFile : -1 };
+    const keepFile = () => (KEEP.file >= 0 ? KEEP.file : WIN.whole);
+    function sfKeepTrim() {
+      const kept = [...SF.files.values()].filter(st => st.closed && st.mem && st.kept).sort((a, b) => a.kept - b.kept);
+      let n = 0;
+      for (const st of kept) for (let i = 0; i < st.n; i++) if (st.got[i]) n += plainLen(st, i);
+      for (const st of kept) {
+        if (n <= KEEP.max) break;
+        for (let i = 0; i < st.n; i++) if (st.got[i]) n -= plainLen(st, i);
+        SF.files.delete(st.id);
+      }
+    }
+    function sfTrim(st) {
+      if (!windowed(st) || st.isWhole) return;
+      const now = Date.now(), lo = st.play - Math.ceil(WIN.behind / PIECE), hi = st.play + Math.ceil(WIN.ahead / PIECE);
+      for (let i = 0; i < st.n; i++) {
+        if (!st.got[i] || (i >= lo && i <= hi) || st.wait.has(i) || st.need.has(i) || now - (st.touch[i] || 0) < WIN.rest) continue;
+        st.mem[i] = null; st.got[i] = 0; st.left++;
+      }
+    }
     let storeSet = null; // (the page's, given after the engine is made: setStreamStore)
     const sfStore = () => { const x = storeSet || host.streamStore; return cfOn && x && typeof x.put === 'function' ? x : null; };
     const hexOf = u => Array.from(u, b => (b < 16 ? '0' : '') + b.toString(16)).join('');
@@ -4462,10 +4846,11 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
       if (now) { if (st.tellT) { env.clearTimeout(st.tellT); } go(); return; }
       if (!st.tellT) st.tellT = env.setTimeout(go, 100); // (a bar: ten times a second at most)
     }
-    /* the whole picture for the Account page: every streamed file not whole yet (null: none) */
+    /* the whole picture for the Account page: every streamed file not whole yet (null: none) — ((1.1.11, video) not a
+       window: it never comes whole, by design) */
     function sfView() {
       let n = 0, bytes = 0, size = 0;
-      for (const st of SF.files.values()) { if (st.isWhole || st.bad || st.closed) continue; n++; size += st.size; for (let i = 0; i < st.n; i++) if (st.got[i]) bytes += plainLen(st, i); }
+      for (const st of SF.files.values()) { if (st.isWhole || st.bad || st.closed || windowed(st)) continue; n++; size += st.size; for (let i = 0; i < st.n; i++) if (st.got[i]) bytes += plainLen(st, i); }
       return n ? { files: n, bytes, totalBytes: size } : null;
     }
     function sfEmit() { if (!SF.emitT) SF.emitT = env.setTimeout(() => { SF.emitT = 0; emit(); }, 250); }
@@ -4492,7 +4877,8 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
           if (!st || st.bad) {
             const n = pieceCount(e.size);
             st = { id: e.id, size: e.size, type: e.type, n, src: '', drive: '', rec: null, got: new Uint8Array(n), hashes: new Array(n), mem: store ? null : new Array(n), store, left: n,
-              wait: new Map(), need: new Map(), at: 0, retry: new Map(), ears: new Set(), tellT: 0, isWhole: false, bad: null, closed: false, opened: Date.now() };
+              wait: new Map(), need: new Map(), at: 0, retry: new Map(), ears: new Set(), tellT: 0, isWhole: false, bad: null, closed: false, opened: Date.now(),
+              win: e.size > WIN.whole, keepAll: false, play: 0, touch: new Float64Array(n), urgent: false }; // ((1.1.11, video) a big file in memory: a window (WIN) — the store's are whole on the disk
             st.wholeP = new Promise((res, rej) => { st.wholeRes = res; st.wholeRej = rej; });
             st.wholeP.catch(() => {});
             SF.files.set(e.id, st);
@@ -4506,7 +4892,7 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
             }
             if (!st.left) await sfWhole(st);
           }
-          st.closed = false;
+          st.closed = false; st.kept = 0; // ((1.1.11, cfreq2) kept from before: open again
           if (st.left && !st.rec) later.push(st);
           out.files.set(k, new StreamFile(st, p.name, p.lastModified, e.type));
         }
@@ -4552,7 +4938,7 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
       const now = Date.now();
       const free = (st, i) => i >= 0 && i < st.n && !st.got[i] && !SF.runs.has(st.id + ':' + i) && !((st.retry.get(i) || 0) > now);
       const open = (st, i) => i >= 0 && i < st.n && !st.got[i]; // (waiting, on its way or not)
-      let best = null, busy0 = false, busy1 = false;
+      let best = null, busy0 = false, busy1 = false, cold = false;
       for (const st of SF.files.values()) {
         if (st.bad || !st.left || !st.rec) continue;
         const asked = new Map(st.need);
@@ -4560,9 +4946,12 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
         for (const [i, t] of asked) {
           if (!open(st, i)) continue;
           busy0 = true;
-          if (free(st, i) && (!best || best.tier > 0 || t < best.t)) best = { st, i, tier: 0, t };
+          const tier = askTier(st, i); // ((1.1.11, video) cold before warm, then the oldest ask first
+          if (!tier) cold = true;
+          if (free(st, i) && (!best || tier < best.tier || (tier === best.tier && t < best.t))) best = { st, i, tier, t };
         }
       }
+      if (best && best.tier > 0 && cold) return null; // ((1.1.11, video) a cold ask on its way: the line is its own until it is here
       if (best) return best;
       if (busy0) return null;
       for (const st of SF.files.values()) { // (read-ahead: one piece of each file at a time, in order — the line isn't split many ways)
@@ -4577,26 +4966,34 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
         }
       }
       if (busy1) return null;
-      let bg = 0;
-      for (const r of SF.runs.values()) if (r.tier === 2) bg++;
-      if (bg >= bgLanes) return null; // (the rest: a few at a time — enough to fill the line, few to let go when the player asks for another place)
+      const bgs = new Set(); // ((1.1.11, cfreq2) a batch counts once: it is one answer coming, as one piece was
+      for (const r of SF.runs.values()) if (r.tier === 2) bgs.add(r.job || r);
+      if (bgs.size >= bgLanes) return null; // (the rest: a few at a time — enough to fill the line, few to let go when the player asks for another place)
+      // ((1.1.11, cfreq2) the rest comes in batches: from i, the consecutive pieces not here nor on their way, up to the
+      // Worker's batch (4), not past hi)
+      const span = (st, i, hi) => { const per = st.src === 'cf' ? downRun(SF.ctx) : 1; let c = 1; while (c < per && i + c <= hi && free(st, i + c)) c++; return c; };
       for (const st of SF.files.values()) { // (the rest: each file from its playhead on, then from its start)
         if (st.bad || !st.left || st.closed || !st.rec) continue;
-        for (let k = 0; k < st.n; k++) { const i = (st.at + k) % st.n; if (free(st, i)) return { st, i, tier: 2 }; }
+        if (windowed(st)) { // ((1.1.11, video) a window: from its playhead, only as far ahead as it holds
+          const hi = Math.min(st.n - 1, st.play + Math.ceil(WIN.ahead / PIECE));
+          for (let i = Math.max(0, st.play); i <= hi; i++) if (free(st, i)) return { st, i, tier: 2, count: span(st, i, hi) };
+          continue;
+        }
+        for (let k = 0; k < st.n; k++) { const i = (st.at + k) % st.n; if (free(st, i)) return { st, i, tier: 2, count: span(st, i, st.n - 1) }; }
       }
       return null;
     }
     /* Something asked for isn't here: the line is all its — background and read-ahead pieces on their way that are less
        than ¾ in are let go (asked again later), so it isn't one of sixteen sharing the line. */
     function sfFocus() {
-      let hot = false;
+      let hot = false, cold = false; // ((1.1.11, video) cold: something a player can do nothing without — then warm asks wait too
       for (const st of SF.files.values()) {
         if (st.bad || !st.rec) continue;
-        for (const i of st.need.keys()) if (!st.got[i]) { hot = true; break; }
-        if (!hot) for (const i of st.wait.keys()) if (!st.got[i]) { hot = true; break; }
-        if (hot) break;
+        for (const i of st.need.keys()) if (!st.got[i]) { hot = true; if (!askTier(st, i)) cold = true; }
+        for (const i of st.wait.keys()) if (!st.got[i]) { hot = true; if (!askTier(st, i)) cold = true; }
+        if (cold) break;
       }
-      if (hot) for (const r of [...SF.runs.values()]) if (r.tier > 0 && r.got < 0.75 * r.len) sfLetGo(r);
+      if (hot) for (const r of [...SF.runs.values()]) if (goable(r, cold ? 0 : 0.5)) sfLetGo(r);
     }
     function sfPump() {
       if (!SF.ctx) return;
@@ -4607,17 +5004,94 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
           const nx = sfNext();
           if (!nx || nx.tier === 2) return;
           let gave = false;
-          for (const r of SF.runs.values()) if (r.tier > nx.tier && r.got < 0.75 * r.len) { sfLetGo(r); gave = true; break; }
+          for (const r of SF.runs.values()) if (goable(r, nx.tier)) { sfLetGo(r); gave = true; break; }
           if (!gave) return;
           continue;
         }
         const nx = sfNext();
         if (!nx) return;
-        if (nx.tier < 2) for (const r of [...SF.runs.values()]) if (r.tier > nx.tier && r.got < 0.75 * r.len) sfLetGo(r); // (the line to the playhead)
-        sfFetch(nx.st, nx.i, nx.tier);
+        if (nx.tier < 2) for (const r of [...SF.runs.values()]) if (goable(r, nx.tier)) sfLetGo(r); // (the line to the playhead)
+        if (nx.count > 1) sfFetchRun(nx.st, nx.i, nx.count); // ((1.1.11, cfreq2) the rest, a batch at a time
+        else sfFetch(nx.st, nx.i, nx.tier);
       }
     }
-    function sfLetGo(r) { r.dropped = true; SF.runs.delete(r.key); try { r.ac && r.ac.abort(); } catch (e) {} }
+    function sfLetGo(r) {
+      if (r.job) { sfCut(r.job, r.i); return; } // ((1.1.11, cfreq2) a batch's piece
+      r.dropped = true; SF.runs.delete(r.key); try { r.ac && r.ac.abort(); } catch (e) {}
+    }
+    /* ((1.1.11, cfreq2) A batch from piece i on is let go: those pieces are free to be asked for again at once (one a
+       request, for what a player waits for); the answer stops when it reaches them — at once when i is the piece it is
+       bringing now (let go as a piece on its way is: less than ¾ in), else after the piece it is bringing. */
+    function sfCut(job, i) {
+      for (const r of job.runs) if (r.i >= i && !r.dropped) { r.dropped = true; if (SF.runs.get(r.key) === r) SF.runs.delete(r.key); }
+      job.stopAt = Math.min(job.stopAt, i);
+      if (i <= job.cur) { job.dropped = true; try { job.ac && job.ac.abort(); } catch (e) {} }
+    }
+    /* ((1.1.11, cfreq2) piece i of a stream is asked for (tier: cold 0, warm 0.5): on its way alone — it goes before
+       others; in a batch, as the piece the batch brings now — the same; later in a batch — let go from there, so it is
+       fetched on its own at once (a player never waits behind a batch's other pieces) */
+    function sfAsk(st, i, tier) {
+      const r = SF.runs.get(st.id + ':' + i);
+      if (!r) return;
+      if (r.job && r.job.cur !== i) { sfCut(r.job, i); return; }
+      r.tier = Math.min(r.tier, tier);
+    }
+    /* A piece of a stream that came (stored bytes c): checked, kept, told — (1.1.11, cfreq2) one piece or a batch's */
+    async function sfTake(ctx, st, i, c, r) {
+      let plain;
+      try { plain = new Uint8Array(await sub.decrypt({ name: 'AES-GCM', iv: await ivOf(sub, st.id, i) }, ctx.key, c)); }
+      catch (x) { throw fail('bad', "It didn't come back whole from your account"); }
+      if (plain.length !== plainLen(st, i)) throw fail('bad', "It didn't come back whole from your account");
+      const h = await sha256(sub, plain);
+      const store = st.store;
+      if (store) await store.put(st.id, i, plain, { hash: hexOf(h) });
+      else if (!r.dropped && !st.got[i]) st.mem[i] = new BlobC([plain]); // ((1.1.11, video) one let go meanwhile isn't held
+      if (r.dropped || st.got[i] || st.bad) return;
+      st.got[i] = 1; st.hashes[i] = h; st.left--; st.retry.delete(i); st.need.delete(i);
+      st.touch[i] = Date.now();
+      const ws = st.wait.get(i);
+      if (ws) { st.wait.delete(i); for (const w of ws) w.res(); }
+      sfTrim(st); // ((1.1.11, video) a window: what it no longer needs goes
+      sfTell(st, false); sfEmit();
+      if (!st.left) await sfWhole(st);
+    }
+    /* ((1.1.11, cfreq2) The rest of a stream, count consecutive pieces from i0 in one request (cfGetRun): each piece taken
+       as it comes (sfTake); each is its own run in SF.runs (r.job: the batch), so asks, let-gos and the lanes see the
+       pieces as before. Dropped or slow: what didn't come is asked again a moment later, as one piece is. */
+    function sfFetchRun(st, i0, count) {
+      const ctx = SF.ctx, AC = G.AbortController;
+      const job = { st, first: i0, end: i0 + count, cur: i0, stopAt: i0 + count, ac: typeof AC === 'function' ? new AC() : null, runs: [], dropped: false, cut: false };
+      for (let k = 0; k < count; k++) {
+        const i = i0 + k, key = st.id + ':' + i;
+        const r = { key, st, i, tier: 2, len: plainLen(st, i) + TAG, got: 0, ac: null, dropped: false, job };
+        SF.runs.set(key, r); job.runs.push(r);
+      }
+      const go = { idle: 15000, signal: job.ac ? job.ac.signal : null, onBytes: (n, k) => { const r = job.runs[k]; if (r) r.got += n; } };
+      (async () => {
+        await cfGetRun(ctx, st.id, i0, count, st.size, go, async (k, c) => {
+          const r = job.runs[k];
+          job.cur = i0 + k + 1;
+          if (r && !r.dropped) {
+            await sfTake(ctx, st, r.i, c, r);
+            if (SF.runs.get(r.key) === r) SF.runs.delete(r.key);
+            if (!r.dropped && st.got[r.i]) st.tries = 0;
+          }
+          if (job.cur >= job.stopAt && job.cur < job.end) { job.cut = true; try { job.ac && job.ac.abort(); } catch (e) {} } // (the rest was let go: the answer stops here — after this piece was taken)
+          sfPump();
+        });
+      })().catch(e => {
+        if (job.dropped || (job.cut && e && e.cloud === 'cancel')) return;
+        if (e && (e.cloud === 'cancel' || e.cloud === 'auth')) { if (SF.ctx === ctx) sfFresh(); return; } // (signed out, the sign-in ran out: everything stops)
+        if (e && e.cloud === 'bad') { badIds.add(st.id); sfFail(st, e); return; }
+        const n = (st.tries = (st.tries || 0) + 1), wait = Math.min(5000, 250 * Math.pow(2, Math.min(5, n - 1)));
+        for (const r of job.runs) if (!r.dropped && !st.got[r.i] && SF.runs.get(r.key) === r) st.retry.set(r.i, Date.now() + wait);
+        const t = G.setTimeout(() => sfPump(), wait + 5);
+        if (t && typeof t.unref === 'function') t.unref();
+      }).finally(() => {
+        for (const r of job.runs) if (SF.runs.get(r.key) === r) SF.runs.delete(r.key);
+        sfPump();
+      });
+    }
     function sfFetch(st, i, tier) {
       const ctx = SF.ctx, key = st.id + ':' + i, AC = G.AbortController;
       const r = { key, st, i, tier, len: plainLen(st, i) + TAG, got: 0, ac: typeof AC === 'function' ? new AC() : null, dropped: false };
@@ -4626,20 +5100,7 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
       (async () => {
         const c = await pieceFrom(ctx, st, i, go);
         if (r.dropped) return;
-        let plain;
-        try { plain = new Uint8Array(await sub.decrypt({ name: 'AES-GCM', iv: await ivOf(sub, st.id, i) }, ctx.key, c)); }
-        catch (x) { throw fail('bad', "It didn't come back whole from your account"); }
-        if (plain.length !== plainLen(st, i)) throw fail('bad', "It didn't come back whole from your account");
-        const h = await sha256(sub, plain);
-        const store = st.store;
-        if (store) await store.put(st.id, i, plain, { hash: hexOf(h) });
-        else st.mem[i] = new BlobC([plain]);
-        if (r.dropped || st.got[i] || st.bad) return;
-        st.got[i] = 1; st.hashes[i] = h; st.left--; st.retry.delete(i); st.need.delete(i);
-        const ws = st.wait.get(i);
-        if (ws) { st.wait.delete(i); for (const w of ws) w.res(); }
-        sfTell(st, false); sfEmit();
-        if (!st.left) await sfWhole(st);
+        await sfTake(ctx, st, i, c, r);
       })().catch(e => {
         if (r.dropped) return;
         if (e && (e.cloud === 'cancel' || e.cloud === 'auth')) { if (SF.ctx === ctx) sfFresh(); return; } // (signed out, the sign-in ran out: everything stops)
@@ -4657,27 +5118,56 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
     /* Piece i is asked for (on: false — no longer: the player went elsewhere). Its own (tier 0), and where the playhead is. */
     function sfNeed(st, i, on) {
       if (!Number.isSafeInteger(i) || i < 0 || i >= st.n) return;
-      if (on === false) { const c = (st.need.get(i) || 0); if (c) st.need.delete(i); sfPump(); return; }
+      if (on === false) {
+        const c = (st.need.get(i) || 0); if (c) st.need.delete(i);
+        const r = SF.runs.get(st.id + ':' + i);
+        if (r && !st.wait.has(i)) r.tier = Math.max(r.tier, 2); // ((1.1.11, video) nobody waits for it now: it may be let go for what someone does
+        sfPump(); return;
+      }
       st.at = Math.min(st.n - 1, i + 1); st.asked = true;
+      st.touch[i] = Date.now();
       if (!st.got[i] && !st.need.has(i)) st.need.set(i, Date.now());
-      const r = SF.runs.get(st.id + ':' + i);
-      if (r) r.tier = 0; // (on its way already, as read-ahead or background: asked for now)
+      sfAsk(st, i, askTier(st, i)); // (on its way already, as read-ahead or background: asked for now — (1.1.11, video) cold or warm — (cfreq2) a batch's later piece: on its own now)
       sfPump();
     }
     /* bytes [a, b) of a stream, as soon as their pieces are here */
-    async function sfRead(st, a, b) {
+    async function sfRead(st, a, b, signal) {
       a = Math.max(0, Math.min(st.size, Math.floor(a))); b = Math.max(a, Math.min(st.size, Math.floor(b)));
       if (b === a) return new Uint8Array(0);
-      const first = Math.floor(a / PIECE), last = Math.floor((b - 1) / PIECE), waits = [];
+      const first = Math.floor(a / PIECE), last = Math.floor((b - 1) / PIECE);
       if (!st.got[first]) { st.at = first; st.asked = true; }
-      for (let i = first; i <= last; i++) {
-        if (st.got[i]) continue;
-        if (st.bad) throw st.bad;
-        const r = SF.runs.get(st.id + ':' + i);
-        if (r) r.tier = 0;
-        waits.push(new Promise((res, rej) => { const ws = st.wait.get(i) || []; ws.push({ res, rej }); st.wait.set(i, ws); }));
+      for (let round = 0; ; round++) { // ((1.1.11, video) a window may have let a piece go meanwhile: again until all are here
+        const waits = [], mine = [], now = Date.now();
+        for (let i = first; i <= last; i++) {
+          st.touch[i] = now; // ((1.1.11, video) read now: a window keeps it a while
+          if (st.got[i]) continue;
+          if (st.bad) throw st.bad;
+          sfAsk(st, i, askTier(st, i)); // ((1.1.11, cfreq2) a batch's later piece: on its own now
+          waits.push(new Promise((res, rej) => { const w = { res, rej }, ws = st.wait.get(i) || []; ws.push(w); st.wait.set(i, ws); mine.push([i, w]); }));
+        }
+        if (!waits.length) break;
+        // ((1.1.11, video) the reader gave up (the website's player went elsewhere: cloudsw.js): its asks go — the line
+        // isn't held for a place nobody plays any more)
+        let off = null;
+        if (signal) {
+          if (signal.aborted) throw fail('cancel', 'stopped');
+          off = () => {
+            for (const [i, w] of mine) {
+              const ws = st.wait.get(i); if (!ws) continue;
+              const k = ws.indexOf(w); if (k >= 0) ws.splice(k, 1);
+              if (!ws.length) st.wait.delete(i);
+              const r = SF.runs.get(st.id + ':' + i);
+              if (r && !st.wait.has(i) && !st.need.has(i)) r.tier = Math.max(r.tier, 2); // (nobody waits for it now)
+              w.rej(fail('cancel', 'stopped'));
+            }
+            sfPump();
+          };
+          signal.addEventListener('abort', off, { once: true });
+        }
+        sfPump();
+        try { await Promise.all(waits); } finally { if (off) signal.removeEventListener('abort', off); }
+        if (round > 20) throw fail('server', SAY.odd);
       }
-      if (waits.length) { sfPump(); await Promise.all(waits); }
       const store = st.store;
       if (store) {
         if (typeof store.read !== 'function') throw fail('server', SAY.odd);
@@ -4686,10 +5176,12 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
         if (out.length !== b - a) throw fail('server', SAY.odd);
         return out;
       }
-      const out = new Uint8Array(b - a);
+      const out = new Uint8Array(b - a), parts = [];
+      for (let i = first; i <= last; i++) parts.push(st.mem[i]); // ((1.1.11, video) taken at once: a window letting one go later doesn't take it from this read
+      if (parts.some(x => !x)) return sfRead(st, a, b, signal);
       for (let i = first; i <= last; i++) {
         const s = i * PIECE, from = Math.max(a, s), to = Math.min(b, s + plainLen(st, i));
-        out.set(new Uint8Array(await st.mem[i].slice(from - s, to - s).arrayBuffer()), from - a);
+        out.set(new Uint8Array(await parts[i - first].slice(from - s, to - s).arrayBuffer()), from - a);
       }
       return out;
     }
@@ -4703,7 +5195,18 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
       }
       need(i, on) { sfNeed(this.st, i, on); }
       at(byte) { const i = Math.floor(Math.max(0, byte) / PIECE); if (i < this.st.n) { this.st.at = i; sfPump(); } }
-      read(a, b) { return sfRead(this.st, a, b); }
+      /* ((1.1.11, video) where the file's player is playing (a byte, as its time says): a window is held around it */
+      playAt(byte) {
+        const st = this.st, i = Math.max(0, Math.min(st.n - 1, Math.floor(Math.max(0, +byte || 0) / PIECE)));
+        if (i === st.play) return;
+        st.play = i;
+        sfTrim(st);
+        sfPump();
+      }
+      read(a, b, signal) { return sfRead(this.st, a, b, signal); }
+      /* ((1.1.11, video) its player can't play where it is (a seek, a stall, its first frame): what it asks for goes as
+         a cold ask does — before the other players' reading on (they have seconds of it already) */
+      urgent(on) { const st = this.st; on = !!on; if (st.urgent === on) return; st.urgent = on; if (on) for (const i of st.need.keys()) sfAsk(st, i, 0); sfPump(); }
       slice(a, b) {
         const s = this.size;
         a = a == null ? 0 : a < 0 ? Math.max(0, s + a) : Math.min(s, a);
@@ -4711,7 +5214,11 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
         const me = this, len = Math.max(0, b - a);
         return { size: len, type: '', arrayBuffer: async () => { const u = await sfRead(me.st, a, a + len); return u.byteOffset === 0 && u.byteLength === u.buffer.byteLength ? u.buffer : u.slice().buffer; }, text: async () => new TextDecoder().decode(await sfRead(me.st, a, a + len)) };
       }
-      whole() { return this.st.isWhole ? Promise.resolve(true) : this.st.bad ? Promise.reject(this.st.bad) : this.st.wholeP; }
+      whole() {
+        const st = this.st;
+        if (!st.isWhole && !st.bad && !st.keepAll) { st.keepAll = true; sfPump(); } // ((1.1.11, video) wanted whole: a window becomes the whole file
+        return st.isWhole ? Promise.resolve(true) : st.bad ? Promise.reject(st.bad) : st.wholeP;
+      }
       async arrayBuffer() { await this.whole(); const u = await sfRead(this.st, 0, this.size); return u.byteOffset === 0 && u.byteLength === u.buffer.byteLength ? u.buffer : u.slice().buffer; }
       async text() { return new TextDecoder().decode(new Uint8Array(await this.arrayBuffer())); }
       /* the whole file as a File (Save the mix, keeping it on the device …): the host's (the desktop app reads it back
@@ -4836,7 +5343,7 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
       const G1 = typeof globalThis !== 'undefined' ? globalThis : {}, ac = typeof G1.AbortController === 'function' ? new G1.AbortController() : null;
       return new Promise((res, rej) => {
         let last = Date.now(), over = false, rd = null;
-        const stop = () => { try { if (ac) ac.abort(); } catch (e) {} try { if (rd) rd.cancel(); } catch (e) {} };
+        const stop = () => { try { if (ac) ac.abort(); } catch (e) {} try { if (rd) rd.cancel().catch(() => {}); } catch (e) {} }; // ((1.1.11, video) its promise rejects with the abort: caught, not "Uncaught (in promise)"
         const onOuter = () => { done(rej, fail('cancel', 'stopped')); stop(); };
         const done = (f, v) => { if (over) return; over = true; G1.clearInterval(iv); if (outer) outer.removeEventListener('abort', onOuter); f(v); };
         const iv = G1.setInterval(() => { if (Date.now() - last > idle) { done(rej, fail('net', SLOW, { slow: true })); stop(); } }, 250);
@@ -4876,6 +5383,51 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
           for (const p of parts) { out.set(p, k); k += p.length; }
           return { r, bytes: out };
         })().then(v => done(res, v), e => done(rej, e));
+      });
+    }
+    /* ((1.1.11, cfreq2) A batch down (cfGetRun): its answer read piece by piece — lens: each piece's length as this
+       device knows it from the file's size (the Worker's X-Lengths must say the same) — each handed to onPiece(k, bytes)
+       as soon as it is whole, and awaited (its decrypting holds the reading a moment, not the line). The same silence
+       watch as fetchIdle (idle ms), outer: an AbortSignal (cancel). check(r) throws for an answer that isn't one. A batch
+       cut part way: what came whole was handed on; the rest is thrown ('net'). onBytes(n): bytes as they come. */
+    function fetchRun(url, init, lens, idle, outer, check, onPiece, onBytes) {
+      const G1 = typeof globalThis !== 'undefined' ? globalThis : {}, ac = typeof G1.AbortController === 'function' ? new G1.AbortController() : null;
+      return new Promise((res, rej) => {
+        let last = Date.now(), over = false, rd = null;
+        const stop = () => { try { if (ac) ac.abort(); } catch (e) {} try { if (rd) rd.cancel().catch(() => {}); } catch (e) {} };
+        const onOuter = () => { done(rej, fail('cancel', 'stopped')); stop(); };
+        const done = (f, v) => { if (over) return; over = true; G1.clearInterval(iv); if (outer) outer.removeEventListener('abort', onOuter); f(v); };
+        const iv = G1.setInterval(() => { if (Date.now() - last > idle) { done(rej, fail('net', SLOW, { slow: true })); stop(); } }, 250);
+        if (iv && typeof iv.unref === 'function') iv.unref();
+        if (outer) { if (outer.aborted) { onOuter(); return; } outer.addEventListener('abort', onOuter); }
+        (async () => {
+          const r = await env.fetch(url, Object.assign({}, init, ac ? { signal: ac.signal } : {}));
+          last = Date.now();
+          check(r);
+          let said = '';
+          try { said = String(r.headers.get('X-Lengths') || ''); } catch (e) {}
+          if (said !== lens.join(',')) { stop(); throw fail('net', SAY.net, { slow: true }); } // (not the batch asked for)
+          let k = 0, at = 0, buf = new Uint8Array(lens[0]);
+          const take = async v => {
+            while (v.length) {
+              if (k >= lens.length) throw fail('net', SAY.net, { slow: true }); // (more than it said)
+              const n = Math.min(v.length, lens[k] - at);
+              buf.set(v.subarray(0, n), at); at += n; v = v.subarray(n);
+              if (at === lens[k]) { const piece = buf; k++; at = 0; buf = k < lens.length ? new Uint8Array(lens[k]) : null; await onPiece(k - 1, piece); last = Date.now(); if (over) return; }
+            }
+          };
+          if (!(r.body && typeof r.body.getReader === 'function')) await take(new Uint8Array(await r.arrayBuffer()));
+          else {
+            rd = r.body.getReader();
+            for (;;) {
+              const { done: end, value } = await rd.read();
+              if (over) return;
+              if (end) break;
+              if (value && value.length) { last = Date.now(); if (onBytes) onBytes(value.length); await take(value); if (over) return; }
+            }
+          }
+          if (k < lens.length) throw fail('net', SAY.net, { slow: true }); // (cut short: the rest again)
+        })().then(() => done(res), e => { done(rej, e); stop(); });
       });
     }
     const BG_MS = 10 * 60000; // (the background pass's request: as before, but never for ever — a hung one ends the pass, the next sync goes on)
@@ -5327,6 +5879,7 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
         gen++; engine.stopSignIn();
         env.clearTimeout(timer); timer = 0;
         if (cfOn && session) cfx.signOut(session.at); // ((1.1.10, cf) the Worker forgets this session at once (not waited for))
+        if (cfOn && session) pcForget(session.user.id); // ((1.1.11, cfreq2) the website's copy of this account's small files goes
         liveFresh(); liveClose(); // ((1.1.10, cf))
         setSession(null);
         keepProfile(null); profileDue = false; // ((1.1.7) the profile is the account's: another one signing in here never sees it)
@@ -5374,15 +5927,32 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
       streamClose(keep) {
         const ks = keep instanceof Set ? keep : new Set(keep || []);
         for (const [id, st] of [...SF.files]) {
-          if (ks.has(id) || st.isWhole) continue;
+          if (ks.has(id) || (st.isWhole && !st.mem)) continue; // ((1.1.11, video) one in memory goes whole or not: the website held every whole one it ever streamed
           for (const r of [...SF.runs.values()]) if (r.st === st) sfLetGo(r);
-          if (st.mem) { sfFail(st, fail('cancel', 'stopped')); SF.files.delete(id); continue; }
+          if (st.mem && st.size <= keepFile() && !st.bad) { // ((1.1.11, cfreq2) a small one stays for the session (what it has of it): opened again, nothing is fetched again
+            for (const ws of st.wait.values()) for (const w of ws) w.rej(fail('cancel', 'stopped'));
+            st.wait.clear(); st.need.clear(); st.closed = true; st.kept = Date.now();
+            continue;
+          }
+          if (st.mem) { if (!st.isWhole) sfFail(st, fail('cancel', 'stopped')); SF.files.delete(id); continue; }
           st.closed = true; st.need.clear();
         }
+        sfKeepTrim();
         sfPump();
       },
       /* ((1.1.10, cf)) the store for streamed files (as host.streamStore), given after the engine is made (null: none) */
       setStreamStore(x) { storeSet = x && typeof x.put === 'function' ? x : null; },
+      /* ((1.1.11, video)) a page without a store: how much of a big streamed file it holds (bytes: whole — up to this a
+         file is kept whole; ahead, behind — the window around its playhead), for the files streamed from now on */
+      streamWindow(o) { o = o || {}; if (o.whole > 0) WIN.whole = o.whole; if (o.ahead > 0) WIN.ahead = o.ahead; if (o.behind >= 0) WIN.behind = o.behind; if (o.rest >= 0) WIN.rest = o.rest; // (rest: how long a piece read is kept anyway, ms — tests)
+        // ((1.1.11, cfreq2) keep: the bytes of small streamed files kept in memory for the session once their project is
+        // closed (keepFile: the most a file may be); cache, cacheFile: the website's own copy of small files on the device)
+        if (o.keep >= 0) KEEP.max = o.keep; if (o.keepFile >= 0) KEEP.file = o.keepFile; if (o.cache >= 0) PC.max = o.cache; if (o.cacheFile >= 0) PC.file = o.cacheFile;
+      },
+      /* ((1.1.11, cfreq2)) what the website's own copy saved: { cacheHits } (tests, the Account page); streamHeld(cid, i):
+         whether piece i of that content is held in this page's memory now (tests: nothing held is fetched again) */
+      pieceStats: () => ({ cacheHits: PC.hits }),
+      streamHeld: (cid, i) => !!heldPiece(cid, i),
       /* ((1.1.10, cf)) the content ids of these file keys, as the file map says (a Set) */
       idsOf(keys) {
         const out = new Set();
@@ -6387,7 +6957,7 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
   </section>
 </main>
 
-<div id="seek"><span id="time">0:00 / 0:00</span><div id="sbar"><div id="loopBand" hidden></div><div id="fill"></div><div id="thumbPos"><div id="thumb"></div></div></div></div>
+<div id="seek"><span id="time">0:00 / 0:00</span><div id="sbar"><div id="loopBand" hidden></div><div id="sbuf" hidden></div><div id="fill"></div><div id="thumbPos"><div id="thumb"></div></div></div></div>
 
 <div id="railBg" aria-hidden="true"></div>
 <nav id="rail" aria-label="Controls">
@@ -6448,6 +7018,7 @@ html.tb #petTutDlg .pt-bar{max-width:calc((100vh - var(--tbh) - 220px) * 16 / 9)
 <canvas id="vidGlow" width="24" height="14" aria-hidden="true"></canvas>
 <video id="bg" muted loop playsinline preload="auto" x-webkit-wirelessvideoplaybackdisabled></video>
 <div id="art" aria-hidden="true"><canvas id="artGlow" width="10" height="10"></canvas><img id="artImg" alt=""></div>
+<div id="vidWait" role="status" aria-label="Loading the video"><span></span></div>
 <div id="tabs"><button class="tab" id="allTab" style="--c:var(--fg)">All</button></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="cloudLoad" role="status" aria-live="polite" hidden><div class="cl-name"></div><div class="cl-bar"><i></i></div><div class="cl-row"><span class="cl-text"></span><button type="button" id="cloudLoadStop">Cancel</button></div></div>
@@ -7120,10 +7691,14 @@ async function readIntoMemory(file, cap) {
 function attachMedia(el, file, cap) {
   el._file = file;
   el._loaded = false;
-  loadBegin(el === bg ? 'video' : 'audio');
+  // ((1.1.11, video) a video streaming from the account doesn't hold the page under the loading popup until its first
+  // frame: its own place shows that it's on its way (vidWaitTick), and a Play waits for it as for every player)
+  const quiet = el === bg && !!file.streamed;
+  if (!quiet) loadBegin(el === bg ? 'video' : 'audio');
   const stale = () => el._gone || el._file !== file;
-  const job = memChain.then(() => stale() ? { blob: null, mem: 0 } : file.streamed ? { blob: file, mem: 0 } : readIntoMemory(file, cap)); // ((1.1.10, cf) a file streaming from the account: never read whole first
-  memChain = job.then(() => {}, () => {});
+  const job = file.streamed ? Promise.resolve().then(() => (stale() ? { blob: null, mem: 0 } : { blob: file, mem: 0 })) // ((1.1.11, video) nor behind another file's reading: its address at once
+    : memChain.then(() => stale() ? { blob: null, mem: 0 } : readIntoMemory(file, cap)); // ((1.1.10, cf) a file streaming from the account: never read whole first
+  if (!file.streamed) memChain = job.then(() => {}, () => {});
   return job.then(({ blob, mem }) => {
     if (!blob || stale()) { MEM.used -= mem; return true; }
     if (el._mem) MEM.used -= el._mem;
@@ -7147,7 +7722,7 @@ function attachMedia(el, file, cap) {
       }
       return ok;
     });
-  }, () => true).then(ok => loadEnd(ok || stale() ? null : file.name));
+  }, () => true).then(ok => { if (!quiet) loadEnd(ok || stale() ? null : file.name); else if (!ok && !stale()) say("Couldn't load " + file.name, 3000); });
 }
 /* Resolves once a media element can play its new file (true) or can't use it (false). Phones may
    load no more than the metadata until a tap, so metadata + a moment also counts as ready. */
@@ -8012,6 +8587,7 @@ function streamCard(a, li, f) {
   if (row && row.after) row.after(bar); else li.appendChild(bar);
   let off = null;
   const paint = h => {
+    sbufSoon(); // ((1.1.11, video) the seek bar's "here already" too
     if (a._gone || h.whole || h.bad) { bar.remove(); if (off) off(); return; }
     const s = h.size || 1, st = ['transparent 0%'];
     for (const [x, y] of h.ranges) { const p = (100 * x / s).toFixed(2), q = (100 * y / s).toFixed(2); st.push('transparent ' + p + '%', 'var(--accent) ' + p + '%', 'var(--accent) ' + q + '%', 'transparent ' + q + '%'); }
@@ -8023,6 +8599,8 @@ function streamCard(a, li, f) {
   off = f.on(paint);
   paint(f.have());
   if (!a._eng) a.addEventListener('waiting', () => streamStall(a));
+  if (!a._eng) for (const ev of ['timeupdate', 'seeking', 'seeked', 'waiting', 'canplay', 'playing', 'pause']) a.addEventListener(ev, () => streamPlayhead(a)); // ((1.1.11, video) where it plays: the part its stream holds, and whether it can play there
+  vidWaitTick(); // ((1.1.11, video) …looked at a few times a second while it streams
 }
 let streamStallAt = 0;
 function streamStall(a) {
@@ -10499,7 +11077,8 @@ async function engLaunch(start, keep) {
     if (held) { if (!bg.paused) bg.pause(); vsync.hold = Infinity; } // (a start while it plays: it waits at its place, as the sound does, and nothing else starts it until this start does — videoGo below)
     setVideoRate(rate);
     videoSeekTo(held ? start + videoOffset : Math.max(0, start + videoOffset - (0.06 + LIM.d + outLatency()) * rate)); // (held: exactly where it starts, nothing is put earlier or later to make up for a delay)
-    const ready = await waitVideoReady(tok, 3000);
+    const ready = await waitVideoReady(tok, bgFile && bgFile.streamed ? 20000 : 3000); // ((1.1.11, video) one streaming from the account: the song waits for it, as the standard engine's start does
+    vidWaitTick();
     if (tok !== playToken) return done();
     if (!held) playEl(bg);
     else if (!document.hidden) { // (a hidden page: nobody sees the picture, and its timers run a second late, so the sound would wait seconds for readings. The start goes by the device's delay as last known; the picture is lined up when the page is shown: afterHidden)
@@ -10748,26 +11327,172 @@ function syncVideo() {
 function loadVideo(f) {
   bgFile = f;
   bg.classList.remove('on');
-  bg.addEventListener('loadeddata', () => bg.classList.add('on'), { once: true });
+  bg.addEventListener('loadeddata', () => { if (bgFile === f || (bgFile && bgFile.streamed && bg._file === f)) bg.classList.add('on'); vidWaitTick(); }, { once: true });
   bg.addEventListener('loadedmetadata', () => { videoAt(nowT); syncNotify(); }, { once: true });
   hasVideo = true;
-  artVis(); // (1.0.25: the song's cover steps aside: a video always wins)
+  artVis(); // (1.0.25: the song's cover steps aside: a video always wins — (1.1.11, video) once a streamed one has a frame to show: VWT.poster)
   applyAmbient();
   bgClear.hidden = false;
+  if (f && f.streamed && !f.url) { vidFill(f); syncNotify(); return; } // ((1.1.11, video) the website with no service worker: it comes whole, then plays
   attachMedia(bg, f, IS_TOUCH ? 100e6 : 200e6).then(() => syncVideo()); // (a bigger video plays straight from its file: no copy in memory)
+  vidWaitTick();
   syncNotify();
+}
+/* =====================================================================
+   ((1.1.11, video) the user (2026-12-16): "make the video load in and stream in, instead of not showing at all, like
+   youtube".) A video streaming from the account (bgFile.streamed — cloudsync.js stream) shows its place at once: the
+   song's cover (VWT.poster: artVis keeps it up until the video's first frame), else a dark frame (#bg.wait), with a
+   spinner over the video's box (#vidWait) while the picture waits for data — its first frame, a seek, a stall. Its
+   first frame no longer holds the page under the loading popup (attachMedia): Play waits for it, as for every track
+   (launch's "Getting ready"). When the picture runs out of data while the song plays, the song waits with it and both
+   go on together (vidStall → launch / engLaunch, as a track's stall does: streamStall) — the video follows the sound,
+   so a picture left behind would only be seeked after, to a place it hasn't either. Where it plays tells the stream
+   which part to hold (playAt: the website keeps a window of a big file, not the whole). On a page with no service
+   worker to answer the player (vidFill) the video comes whole into memory, then plays — its place shows how far it is.
+   ===================================================================== */
+var VWT = { el: null, on: false, need: false, since: 0, stall: false, fill: null, poster: false, iv: 0, said: '' }; // (var: artVis may ask before this line has run)
+var SBUF = { t: 0, last: '' }; // (the seek bar's "here already": sbufPaint)
+const vidStreamed = () => !!(hasVideo && bgFile && bgFile.streamed);
+function vidNeedsData() {
+  if (!vidStreamed()) return false;
+  if (VWT.fill) return true; // (coming whole: no service worker)
+  if (!bg.getAttribute('src') || bg.error) return false;
+  if (bg.readyState < 2) return true; // (no frame yet)
+  if (VW.on) return false; // (waiting for its entrance on its first frame: not for data)
+  if (VWT.stall || (bg.seeking && bg.readyState < 3)) return true;
+  return !!launching && bg.readyState < 3 && wantPlay; // (a start waits for it)
+}
+function vidWaitTick() {
+  const el = VWT.el || (VWT.el = $('vidWait'));
+  if (!el) return;
+  const streamed = vidStreamed(), need = vidNeedsData(), now = performance.now();
+  if (need && !VWT.need) VWT.since = now;
+  VWT.need = need;
+  const framed = bg.classList.contains('on');
+  const show = need && (!framed || now - VWT.since > 300); // (a short wait — a seek that lands at once — shows nothing)
+  if (show !== VWT.on) { VWT.on = show; el.classList.toggle('on', show); }
+  const poster = streamed && !framed;
+  if (poster !== VWT.poster) { VWT.poster = poster; artVis(); }
+  bg.classList.toggle('wait', poster && !artShown()); // (no cover to show: a dark frame where the video goes)
+  const said = VWT.fill ? VWT.fill.words : '';
+  if (said !== VWT.said) { VWT.said = said; el.firstElementChild.textContent = said; }
+  if (show) {
+    const r = bg.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) { el.style.left = Math.round(r.left + r.width / 2) + 'px'; el.style.top = Math.round(r.top + r.height / 2) + 'px'; }
+  }
+  if (streamed || SBUF.last) sbufSoon(); // (the seek bar's "here already": its pieces come)
+  let any = streamed;
+  if (streamed) streamPlayhead(bg);
+  for (const a of tracks) if (!a._eng && a._file && a._file.streamed) { any = true; streamPlayhead(a); } // (each streamed player's place, and whether it can play there)
+  if ((any || VWT.on) && !VWT.iv) VWT.iv = setInterval(vidWaitTick, 200); // (while something streams: a seek, a stall, a resize)
+  else if (!any && !VWT.on && VWT.iv) { clearInterval(VWT.iv); VWT.iv = 0; }
+}
+for (const ev of ['loadedmetadata', 'loadeddata', 'canplay', 'playing', 'seeking', 'seeked', 'pause', 'emptied', 'error']) bg.addEventListener(ev, () => {
+  if (ev !== 'seeking') VWT.stall = false;
+  vidWaitTick();
+  streamPlayhead(bg);
+});
+bg.addEventListener('timeupdate', () => streamPlayhead(bg));
+bg.addEventListener('waiting', () => {
+  if (!vidStreamed() || bg.paused || bg.seeking || VW.on) return;
+  VWT.stall = true;
+  vidWaitTick();
+  streamPlayhead(bg);
+  vidStall();
+});
+/* The picture ran out of data while the song plays: the song waits for it — both start again where the song is, once
+   every player can play there (launch / engLaunch wait for the video too). */
+function vidStall() {
+  if (!wantPlay || launching || dragging || FREE.on || !tracks.length) return;
+  const now = performance.now();
+  if (now - streamStallAt < 1500) return;
+  streamStallAt = now;
+  say('Loading the video…', 1500);
+  if (ENG.on) engLaunch(songTime()); else launch(songTime());
+}
+/* ((1.1.11, video) The seek bar's "here already" (#sbuf), as YouTube's lighter bar: the parts of the song every streamed
+   player can play now — each file's pieces that are here (have(), bytes) put on the song's time by its share of the
+   file (its own time ∝ its bytes: near enough for a bar), the video's from where it comes in (and round again: it
+   loops), a track's from its entrance. Hidden for a song with nothing streaming, and once all of it is here. */
+function sbufSoon() { if (!SBUF.t) SBUF.t = setTimeout(() => { SBUF.t = 0; sbufPaint(); }, 150); }
+function sbufPaint() {
+  const el = $('sbuf');
+  if (!el) return;
+  const T = typeof total === 'function' ? total() : 0, files = [];
+  for (const a of tracks) { const f = a._file; if (!a._eng && f && f.streamed) files.push({ m: a, f, at: x => x - audioOffset - (a._shift || 0), loop: a.loop }); }
+  if (vidStreamed() && bgFile && typeof bgFile.have === 'function') files.push({ m: bg, f: bgFile, at: x => x + videoOffset, loop: true });
+  const hs = files.map(x => ({ x, h: x.f.have(), d: x.m === bg && VWT.fill ? 0 : x.m.duration }));
+  if (!hs.length || !(T > 0) || hs.every(o => o.h.whole)) { if (!el.hidden) el.hidden = true; SBUF.last = ''; return; }
+  const N = 240, ok = new Array(N);
+  for (let k = 0; k < N; k++) {
+    const t = (k + 0.5) / N * T;
+    ok[k] = hs.every(({ x, h, d }) => {
+      if (h.whole) return true;
+      if (!(d > 0) || !isFinite(d)) return false; // (not known yet: nothing of it can be put on the bar)
+      let v = x.at(t);
+      if (v < 0) return true; // (it hasn't come in yet there)
+      if (v >= d) { if (!x.loop) return true; v %= d; }
+      const b = v / d * h.size;
+      return h.ranges.some(r => b >= r[0] && b < r[1]);
+    });
+  }
+  const c = 'color-mix(in srgb,var(--fg) 50%,transparent)', stops = [];
+  for (let k = 0; k < N;) {
+    let j = k;
+    while (j < N && ok[j] === ok[k]) j++;
+    if (ok[k]) stops.push('transparent ' + (100 * k / N).toFixed(2) + '%', c + ' ' + (100 * k / N).toFixed(2) + '%', c + ' ' + (100 * j / N).toFixed(2) + '%', 'transparent ' + (100 * j / N).toFixed(2) + '%');
+    k = j;
+  }
+  const img = stops.length ? 'linear-gradient(to right,' + stops.join(',') + ')' : 'none';
+  if (img !== SBUF.last) { SBUF.last = img; el.style.backgroundImage = img; }
+  if (el.hidden) el.hidden = false;
+}
+/* (desktop app, website) A streamed file's player says where it plays: its stream holds that part (StreamFile.playAt) —
+   and whether it can play there at all (urgent: a seek, a stall, a start waiting for it: what it asks for goes first) */
+function streamPlayhead(el) {
+  const f = el && el._file, d = el && el.duration;
+  if (!f || !f.streamed) return;
+  if (typeof f.urgent === 'function') f.urgent(el.readyState >= 1 && (el === bg ? vidNeedsData() : !el.error && el.readyState < 3 && (wantPlay || el.seeking))); // (before its metadata a player only jumps about its file: those asks are cold by themselves)
+  if (typeof f.playAt !== 'function' || !(d > 0) || !isFinite(d)) return;
+  f.playAt(Math.max(0, Math.min(1, el.currentTime / d)) * f.size);
+}
+/* The website with no service worker (a private window of some browsers, one that blocks them): nothing can answer the
+   player part by part, so the video comes whole into memory (its stream, wanted whole: whole()) while the song plays
+   without it, its place showing the cover or a dark frame, the spinner and how far it is; then it plays, lined up. */
+function vidFill(f) {
+  const my = { f, words: 'Loading the video…' };
+  VWT.fill = my;
+  bg._file = f;
+  if (bg.getAttribute('src')) { const old = bg.src; bg.pause(); bg.removeAttribute('src'); bg.load(); if (/^blob:/.test(old)) URL.revokeObjectURL(old); }
+  const off = typeof f.on === 'function' ? f.on(h => { if (VWT.fill === my && h.size) my.words = 'Loading the video… ' + Math.floor(100 * h.bytes / h.size) + '%'; }) : null;
+  vidWaitTick();
+  f.blob().then(file => {
+    if (off) off();
+    if (VWT.fill !== my || bgFile !== f) return;
+    VWT.fill = null;
+    attachMedia(bg, file, 1).then(() => { syncVideo(); if (wantPlay && !launching) videoLand(); }); // (1: it is in memory already — no second copy)
+    vidWaitTick();
+  }, () => {
+    if (off) off();
+    if (VWT.fill !== my) return;
+    VWT.fill = null;
+    vidWaitTick();
+    say("Couldn't load " + f.name, 3000);
+  });
 }
 bgClear.onclick = () => {
   bgFile = null;
   bg._file = null;
   if (bg._mem) { MEM.used -= bg._mem; bg._mem = 0; }
-  bg.classList.remove('on');
+  bg.classList.remove('on', 'wait');
   hasVideo = false;
+  VWT.fill = null; VWT.stall = false; // ((1.1.11, video) nothing waits for it any more
   VW.on = false;
   clearTimeout(VW.timer);
   videoFree();
   syncNotify();
   artVis(); // (1.0.25: the song's cover comes back in its place)
+  vidWaitTick();
   applyAmbient();
   bgClear.hidden = true;
   const old = bg.src;
@@ -11033,7 +11758,7 @@ function artShow() {
 }
 /* Shown: a picture, read, and no video. */
 function artVis() {
-  const on = !!ART.cur && ART.ok && !hasVideo;
+  const on = !!ART.cur && ART.ok && (!hasVideo || !!(VWT && VWT.poster)); // ((1.1.11, video) … and while a streamed video has no frame to show yet: its poster
   if (on === artShown()) return;
   artEl.classList.toggle('on', on);
   applyAmbient(); // (the visualizer's glow steps aside for it, as it does for a video)
@@ -12369,6 +13094,9 @@ function rollWheel(e) {
     song: !!svp && total() > 0, rollOn: rollEl.classList.contains('on'), box: B,
     target: tg === $('app') || tg === $('lyrGrip') || tg === $('barGrip') || (!!window.MAPVocalUI && MAPVocalUI.owns(tg)), x: p.x, y: p.y, // ((1.0.29, editor) or the editor's pointer layer over the roll)
   })) return;
+  // ((1.1.11) a sideways swipe the roll takes is the roll's alone: said to the browser, which then never shows its back
+  // arrow for it (Chrome and Edge also have html's overscroll-behavior-x; this covers the rest). Up and down: as before)
+  if (e.cancelable && typeof e.preventDefault === 'function' && Math.abs(e.deltaX) > Math.abs(e.deltaY)) e.preventDefault();
   // (1.0.29, sv2 input) Edit mode, as in Synthesizer V Studio 2: only Shift+wheel and a sideways wheel come here (the wheel alone scrolls the rows and
   // Ctrl+wheel zooms: vocaleditui.js's own wheel) — a plain scroll through the song, Shift no faster, no first-time words
   if (window.MAPVocalUI && MAPVocalUI.active && MAPVocalUI.owns(tg)) { edPan(wheelSecs(wheelPx(e.deltaX, e.deltaY, e.deltaMode, B.w), view.spp || 14 / B.w, false)); return; }
@@ -12385,9 +13113,9 @@ function rollWheel(e) {
   WHL.timer = setTimeout(wheelLand, WHEEL_LAND);
   wheelTell();
 }
-// (passive: nothing under the free area scrolls — #app and the page are overflow:hidden — so there is nothing to
-// prevent, and a passive listener never makes the side panel's own scrolling wait for the page)
-$('app').addEventListener('wheel', rollWheel, { passive: true });
+// ((1.1.11) not passive any more: a sideways swipe the roll takes is prevented (rollWheel), or a browser would go back a
+// page. Browsers wait only for a scroll's first event, and the gate above is cheap, so the side panel scrolls as before)
+$('app').addEventListener('wheel', rollWheel, { passive: false });
 /* (1.0.29, sv2 input) The vocal editor's part of the page (vocaleditui.js: window.MAPVocalHost). edPan(s): the song
    goes by s seconds the way the wheel moves it (the picture at once, the sound once it has been still) — the
    playhead's keys (Left / Right, Ctrl+End) and Stop's way back; ((1.1.1, roll) and to a place: a press or a drag on the
@@ -29932,20 +30660,31 @@ async function loadProject(id, pre) {
       // (mapcloud:, main's cache answers its player as the pieces come, the playhead's first); the rest comes in the
       // background and is kept here once whole (acctStreamKeep). The small ones — the score, the pictures — come whole
       // first, as before (acctFetchFor))
-      if (off.length && typeof acctStreams === 'function' && acctStreams()) {
-        const media = new Set([...p.tracks.map(t => t.key), p.video].filter(Boolean));
+      // ((1.1.11, video) the website: its service worker may not answer the player yet — the first visit, before it took
+      // over; a reload that skipped it — a moment is given for it (acctSwWait: it is asked to take this page). Still none
+      // (a browser with none at all): the tracks come whole as before, and the video still streams — whole into memory,
+      // shown as it comes and played once here (vidFill) — rather than holding the open up until it is whole)
+      if (ACCT_CLOUD_ONLY && off.length && CLOUD.canStream && !ACCT_SW.on && typeof acctSwWait === 'function') { await acctSwWait(3000); if (my !== projGen) return; }
+      const noSw = ACCT_CLOUD_ONLY && !ACCT_SW.on && !!p.video && off.includes(p.video) && !!CLOUD.canStream && typeof CLOUD.stream === 'function';
+      const streamIn = async () => { // (→ false: another project took over meanwhile)
+        const media = new Set((noSw ? [p.video] : [...p.tracks.map(t => t.key), p.video]).filter(Boolean));
         let r = null;
         try { r = await CLOUD.stream(off.filter(k => media.has(k))); } catch (e) { r = null; }
-        if (my !== projGen) return;
+        if (my !== projGen) return false;
         if (r) for (const [k, f] of r.files) {
           if (f && f.streamed && !f.url && ACCT_CLOUD_ONLY && ACCT_SW.on) { f.url = 'cloud-stream/' + f.cid + '/' + encodeURIComponent(f.name); ACCT_SW.files.set(f.cid, f); } // (the website: its service worker's address, cloudsw.js)
-          if (f && f.streamed && f.url) { recs.set(k, { key: k, name: f.name, file: f }); (streamed || (streamed = new Map())).set(k, f); }
+          if (f && f.streamed && (f.url || (noSw && k === p.video))) { recs.set(k, { key: k, name: f.name, file: f }); (streamed || (streamed = new Map())).set(k, f); } // ((1.1.11, video) no service worker: the video fills in (loadVideo → vidFill)
         }
         if (typeof CLOUD.streamClose === 'function') CLOUD.streamClose(new Set(streamed ? [...streamed.values()].map(f => f.cid) : [])); // (the last project's streams stop: the line is this one's — the website lets their pieces go)
         if (ACCT_CLOUD_ONLY) for (const c of [...ACCT_SW.files.keys()]) if (!streamed || ![...streamed.values()].some(f => f.cid === c)) ACCT_SW.files.delete(c);
         for (let i = off.length - 1; i >= 0; i--) if (recs.has(off[i])) off.splice(i, 1); // (what streams is here, as far as the open goes)
         if (streamed && p.tracks.some(t => streamed.has(t.key)) && $('audioEngine').value !== 'standard') ENG.next = false; // (the precise engine decodes whole files: this project plays on the standard one this time)
-      }
+        return true;
+      };
+      if (off.length && typeof acctStreams === 'function' && acctStreams() && !noSw && !(await streamIn())) return;
+      // ((1.1.11, video) no service worker: the tracks first, whole (the card), then the video's stream — it doesn't share
+      // the line with them, and the project opens as soon as they are here)
+      const vidLater = noSw ? off.splice(off.indexOf(p.video), 1) : null;
       if (off.length) {
         const r = await acctFetchFor(p, off, my);
         if (my !== projGen) { if (!ACCT_CLOUD_ONLY && r.files.size) acctCache(p, r.files, false); return; } // ((1.1.10, cloudfirst) stopped (Cancel, another project): what came is kept on the disk all the same, not held in memory
@@ -29954,6 +30693,7 @@ async function loadProject(id, pre) {
         if (lost.length) cloudMiss = new Map(lost);
         if (r.files.size) cloudGot = r.files;
       }
+      if (vidLater && vidLater.length) { off.push(...vidLater); if (!(await streamIn())) return; } // ((1.1.11, video) …then the video, filling in as the project plays
     }
     const fileOf = k => (k && recs.get(k)) ? recs.get(k).file : null;
     const all = p.settingsAll === true, own = projectSettings(p.settings, all); // (1.0.29: what it brings — its own settings, or every one if it was saved with all settings; one from before 1.0.29 has them all but no mark: its own only)
@@ -30035,7 +30775,11 @@ async function loadProject(id, pre) {
     syncNotify();
     const why = cloudMiss ? [...new Set(cloudMiss.values())].filter(w => w !== 'stopped')[0] : ''; // ((1.1.9) the website: why a file didn't come from the account
     sayWhenLoaded('Loaded “' + p.name + '”' + (nfN ? ' · ' + nfN + (nfN > 1 ? ' files' : ' file') + (why ? " didn't load: " + why : ' not on this device') : missing ? ' · ' + missing + ' file' + (missing > 1 ? 's' : '') + ' missing' : ''));
-    if (cloudGot && !ACCT_CLOUD_ONLY) acctCache(p, cloudGot); // ((1.1.10, cloudfirst) the desktop app: what came from the account, kept on its disk — after the project is open, never before
+    // ((1.1.11, video) …but the project counts as downloaded only once what streams is here too (acctStreamKeep marks it):
+    // marked now, the account's background pass (acctWanted) fetched every streamed file again, whole, alongside the
+    // stream — twice the bytes, and the playhead's pieces sharing the line with 16 others (a moov-at-the-end video's
+    // first frame took 8 s and more with a cover picture in the project)
+    if (cloudGot && !ACCT_CLOUD_ONLY) acctCache(p, cloudGot, !streamed); // ((1.1.10, cloudfirst) the desktop app: what came from the account, kept on its disk — after the project is open, never before
     if (streamed && !ACCT_CLOUD_ONLY) acctStreamKeep(p, streamed); // ((1.1.10, cf) and what streams, once whole
   } catch (err) {
     say("Couldn't open project");
@@ -31049,17 +31793,26 @@ function acctStreams() {
 /* ((1.1.10, cf) the website) Its service worker answers the player at cloud-stream/<content id> (cloudsw.js, which the
    site's sw.js takes in): it asks this page for the bytes ({ t: 'cloud:read', id, cid, a, b }), and they come from the
    open project's streams as soon as their pieces are here. on: the worker said it can (cloud:hello → cloud:here);
-   files: content id → the StreamFile it serves. */
-const ACCT_SW = { on: false, files: new Map() };
+   files: content id → the StreamFile it serves. ((1.1.11, video) on only while it is this page's controller; a page
+   it doesn't control asks it to take it (acctSwHello, acctSwWait); cloud:cancel — the player gave a request up — stops
+   that read (reads: the reads under way)) */
+const ACCT_SW = { on: false, files: new Map(), ears: new Set(), reads: new Map() }; // ((1.1.11, video) ears: acctSwWait's; reads: the reads under way, to stop when the player gives one up
 async function acctSwMsg(e) {
   const m = e && e.data;
   if (!m || typeof m !== 'object') return;
-  if (m.t === 'cloud:here') { ACCT_SW.on = true; return; }
+  if (m.t === 'cloud:here') { // ((1.1.11, video) on only once it is this page's controller too: the player's requests go through it then
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) { ACCT_SW.on = true; for (const f of [...ACCT_SW.ears]) f(); ACCT_SW.ears.clear(); }
+    return;
+  }
+  if (m.t === 'cloud:cancel') { const ac = ACCT_SW.reads.get(m.cid + ':' + m.id); if (ac) ac.abort(); return; } // ((1.1.11, video) the player went elsewhere
   if (m.t !== 'cloud:read') return;
   const to = e.source || (navigator.serviceWorker && navigator.serviceWorker.controller), sf = ACCT_SW.files.get(m.cid);
   if (!to) return;
   let bytes = null;
-  if (sf && +m.b > +m.a) { try { bytes = await sf.read(+m.a, Math.min(sf.size, +m.b)); } catch (x) { bytes = null; } }
+  const ac = typeof AbortController === 'function' ? new AbortController() : null, rk = m.cid + ':' + m.id;
+  if (ac) ACCT_SW.reads.set(rk, ac);
+  if (sf && +m.b > +m.a) { try { bytes = await sf.read(+m.a, Math.min(sf.size, +m.b), ac ? ac.signal : undefined); } catch (x) { bytes = null; } }
+  if (ac) { ACCT_SW.reads.delete(rk); if (ac.signal.aborted) return; }
   const whole = bytes && bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength;
   to.postMessage({ t: 'cloud:bytes', id: m.id, size: sf ? sf.size : -1, type: sf ? sf.type : '', bytes }, whole ? [bytes.buffer] : []);
 }
@@ -31070,6 +31823,23 @@ function acctSwHello() {
   const hi = () => { if (sw.controller) sw.controller.postMessage({ t: 'cloud:hello' }); };
   hi();
   sw.addEventListener('controllerchange', hi);
+  // ((1.1.11, video) a page no worker controls yet — the first visit, before the new worker took over; a reload that
+  // skipped it (Shift+Reload) — asks the site's active worker to take it (cloudsw.js claims it): then its controller says
+  // hello, and the video streams. Before, such a page brought every file whole before the project opened)
+  if (!sw.controller && sw.ready) sw.ready.then(reg => { if (!sw.controller && reg && reg.active) reg.active.postMessage({ t: 'cloud:hello', claim: true }); }).catch(() => {});
+}
+/* ((1.1.11, video) the website, a project opening: its service worker answers the player — or, not yet, a moment is
+   given for it to (ms at most). → whether it does. No service worker at all: false at once. */
+function acctSwWait(ms) {
+  const sw = navigator.serviceWorker;
+  if (ACCT_SW.on || !ACCT_CLOUD_ONLY || !sw) return Promise.resolve(ACCT_SW.on);
+  return new Promise(res => {
+    const f = () => { clearTimeout(t); res(true); };
+    const t = setTimeout(() => { ACCT_SW.ears.delete(f); res(ACCT_SW.on); }, ms);
+    ACCT_SW.ears.add(f);
+    if (sw.controller) sw.controller.postMessage({ t: 'cloud:hello' });
+    else if (sw.ready) sw.ready.then(reg => { if (!sw.controller && reg && reg.active) reg.active.postMessage({ t: 'cloud:hello', claim: true }); }).catch(() => {});
+  });
 }
 /* ((1.1.10, cf) the desktop app) The engine's store for streamed files: main's cache on the disk (main.js cloud:*,
    cloudcache.js), which the player reads at mapcloud://f/<content id>. {} elsewhere (no store: pieces in memory). */
@@ -32085,6 +32855,7 @@ function setUpAccount() {
     newId, copyName: acctCopyName, changed: cloudChanged,
   }, ACCT.held ? {} : Object.assign({ fileKeysOf: projKeys, readFile: acctReadFile, storeFile: acctStoreFile, storedFileKeys, wantFiles: acctWanted }, ACCT_CLOUD_ONLY ? {} : Object.assign({ onDisk: true }, acctBankHost()))), // ((1.1.7, files) the files themselves travel too — (1.1.9) the website's only when a project wants them — ((1.1.10, websing) and the desktop app's voicebanks for the website's singing) — ((1.1.10, cloudfirst) the desktop app's only when wanted too, kept on its disk
   acctDriveEnv(how)); // ((1.1.7) the desktop app sends the files to Drive itself)
+  if (ACCT_CLOUD_ONLY && typeof IS_TOUCH !== 'undefined' && IS_TOUCH && typeof CLOUD.streamWindow === 'function') CLOUD.streamWindow({ whole: 32 * 1048576, ahead: 32 * 1048576, behind: 4 * 1048576, keep: 32 * 1048576, keepFile: 8 * 1048576, cache: 32 * 1048576, cacheFile: 8 * 1048576 }); // ((1.1.11, video) a phone holds a smaller window of a big streamed file (cloudsync.js WIN) — ((1.1.11, cfreq2) and less of small files: in memory for the session (KEEP) and in its own copy on the phone (PC))
   acctButtons();
   let was = CLOUD.state().signedIn;
   CLOUD.on(s => {

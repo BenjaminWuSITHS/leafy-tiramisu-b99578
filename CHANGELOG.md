@@ -15,6 +15,13 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.1.11
+<!-- date: 2026-12-16T12:00 -->
+- On the website, swiping sideways through a song with a touchpad or mouse no longer makes the browser show its back arrow and leave the page.
+- A project's video from your account streams like a video site: the cover and a spinner show at once, the picture comes within a second or two, a jump loads that part first, and when the picture runs out of data the sound waits with it. The seek bar shows what has arrived.
+- Deleting a project while signed in: "Delete on all devices?" and "Only from this device" now each show on one line, instead of the second being squeezed and Load pushed off the panel.
+- Your account's instant sync signs in with a one-minute pass instead of your sign-in itself, and files go up four pieces at a time, so syncing takes far fewer requests at the same speed.
+
 ## 1.1.10
 <!-- date: 2026-12-15T21:00 -->
 - Each track card can show a level meter and the track's waveform: press the arrow on the card to open it. Its fader is the track's volume in dB, and a click or drag in the waveform moves the song there.

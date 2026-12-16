@@ -9,6 +9,10 @@
    nothing here keeps a byte or sees the account's key. A page asks whether this is here ({ t: 'cloud:hello' } →
    { t: 'cloud:here' }) before it gives a file such an address. Same origin: no CORS question, and the Web Audio graph
    hears it. Everything else goes on to sw.js's own handler as before (this one stops only its own requests).
+   ((1.1.11, video) A page this worker doesn't control yet (the first visit before it took over, a reload that skipped
+   it) asks with { claim: true }: the worker takes the site's pages first (clients.claim), then answers. A request the
+   player gives up (a seek elsewhere) is told to the page ({ t: 'cloud:cancel', id, cid }): it stops waiting for those
+   bytes, and what it asked of the account for them no longer holds the line.)
    ===================================================================== */
 (function (self) {
   'use strict';
@@ -20,7 +24,18 @@
   self.addEventListener('message', e => {
     const m = e && e.data;
     if (!m || typeof m !== 'object') return;
-    if (m.t === 'cloud:hello' && e.source && typeof e.source.postMessage === 'function') { e.source.postMessage({ t: 'cloud:here' }); return; }
+    if (m.t === 'cloud:hello' && e.source && typeof e.source.postMessage === 'function') {
+      // ((1.1.11, video) a page this worker doesn't control yet — a first visit before it took over, a reload that skipped
+      // it — asks it to (claim: true): it takes every page of the site, and then says it is here; the page gives its
+      // video this worker's address once it is that page's controller (index.html acctSwHello / acctSwWait))
+      if (m.claim && self.clients && typeof self.clients.claim === 'function') {
+        const go = self.clients.claim().catch(() => {}).then(() => { try { e.source.postMessage({ t: 'cloud:here' }); } catch (x) {} });
+        if (typeof e.waitUntil === 'function') e.waitUntil(go);
+        return;
+      }
+      e.source.postMessage({ t: 'cloud:here' });
+      return;
+    }
     if (m.t === 'cloud:bytes' && waits.has(m.id)) { const w = waits.get(m.id); waits.delete(m.id); w(m); }
   });
   self.addEventListener('fetch', e => {
@@ -45,12 +60,17 @@
       if (range[1] === '') suffix = Number(range[2]);
       else { a = Number(range[1]); if (range[2] !== '') b = Number(range[2]) + 1; }
     }
+    const sig = r.signal && typeof r.signal.addEventListener === 'function' ? r.signal : null;
     const ask = async (x, y) => {
       const id = ++seq;
       const got = new Promise(res => {
         const tm = setTimeout(() => { if (waits.get(id) === done) { waits.delete(id); res(null); } }, WAIT_MS);
-        const done = v => { clearTimeout(tm); res(v); };
+        const done = v => { clearTimeout(tm); if (sig) sig.removeEventListener('abort', gone); res(v); };
+        // ((1.1.11, video) the player gave this request up (a seek elsewhere): the page stops waiting for those bytes —
+        // what it asked of the account for them no longer holds the line
+        const gone = () => { if (waits.get(id) !== done) return; waits.delete(id); clearTimeout(tm); try { client.postMessage({ t: 'cloud:cancel', id, cid }); } catch (x2) {} res(null); };
         waits.set(id, done);
+        if (sig) { if (sig.aborted) { Promise.resolve().then(gone); } else sig.addEventListener('abort', gone); }
       });
       client.postMessage({ t: 'cloud:read', id, cid, a: x, b: y });
       return got;
