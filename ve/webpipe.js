@@ -528,7 +528,7 @@ function make(env) {
       show(a, null);
       tell(a, 'ready', 'Up to date');
       const warn = [].concat(...outs.map(x => x.warnings)).filter(Boolean);
-      if (warn.length) say('Sung “' + labelOf(a) + '” · ' + String(warn[0]) + (warn.length > 1 ? ' (and ' + (warn.length - 1) + ' more)' : ''), 5000);
+      if (warn.length) say('Sung “' + labelOf(a) + '”, ' + String(warn[0]) + (warn.length > 1 ? ' (and ' + (warn.length - 1) + ' more)' : ''), 5000);
       DIRTY.delete(a);
       try { await H('save'); } catch (e) {}
       return true;

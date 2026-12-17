@@ -96,7 +96,7 @@ P.forSinger = (list, s) => {
   return mine.find(x => names.includes(P.norm(x.name))) || null;
 };
 /* What the Voice panel's row says of a portrait */
-P.rowText = (p, has) => (!has ? '' : !p ? 'No portrait — only an icon' : p.custom ? 'Your picture' : 'Its own portrait');
+P.rowText = (p, has) => (!has ? '' : !p ? 'No portrait, only an icon' : p.custom ? 'Your picture' : 'Its own portrait');
 
 /* ===================================================================== the page ==================================== */
 const S = {
@@ -292,7 +292,7 @@ function panelRow(host, voice, mode, partKey) {
   S.rows.add(host);
   const C = CAT(), vk = vkOf(voice), can = !!(voice && C && typeof C.setPortrait === 'function' && (mode === 'real' || mode === 'read' || mode === 'preview'));
   host.classList.add('vpt-set');
-  const none = !can && mode === 'make' ? 'This part has no singer yet: select a voice in the Voice panel — its portrait shows here.' : !can && mode && voice === null && mode !== 'make' ? 'This part’s voice isn’t known: it has no portrait here.' : '';
+  const none = !can && mode === 'make' ? 'This part has no singer yet: select a voice in the Voice panel. Its portrait shows here.' : !can && mode && voice === null && mode !== 'make' ? 'This part’s voice isn’t known: it has no portrait here.' : '';
   host.hidden = !can && !none;
   if (!can) {
     const sig0 = 'none\n' + none;
@@ -541,7 +541,7 @@ function crop(o) {
     // the portrait now, in the frame; or straight to the file given
     if (o.file) take(o.file);
     else {
-      if (!o.current) say('This voice has no portrait of its own — only an icon, which isn’t shown. Choose a picture to give it one.');
+      if (!o.current) say('This voice has no portrait of its own. Only an icon, which isn’t shown. Choose a picture to give it one.');
       else say(o.current.custom ? 'Your picture now.' : 'Its own portrait now. A picture of yours goes in its place.');
       const b = o.current && o.current.url ? blobOf(o.current.url) : null;
       if (b) decode(b, 2048).then(n => { if (over || !n) { if (n) free(n); return; } st.now = n; draw(); });

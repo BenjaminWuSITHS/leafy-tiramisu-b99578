@@ -133,7 +133,7 @@ P.shown = (d, vals) => {
 };
 /* what makes the panel's controls anew when it changes: whose they are and which settings there are */
 P.sig = (who, voice, defs) => { try { return JSON.stringify([who, voice ? [voice.engine, voice.id == null ? '' : voice.id, voice.name] : null, (defs || []).map(d => [d.id, d.label, d.section || '', d.common || '', P.kindOf(d), d.min, d.max, d.step, d.unit, (d.choices || []).map(c => [c.value, c.label])])]); } catch (e) { return String(Math.random()); } };
-P.voiceLine = (v, engine) => [engine || '', v && v.vendor ? String(v.vendor) : '', ((v && Array.isArray(v.languages) ? v.languages : []).map(P.langName).filter(Boolean)).join(', ')].filter(Boolean).join(' · ');
+P.voiceLine = (v, engine) => [engine || '', v && v.vendor ? String(v.vendor) : '', ((v && Array.isArray(v.languages) ? v.languages : []).map(P.langName).filter(Boolean)).join(', ')].filter(Boolean).join(', ');
 
 /* ===================================================================== the page ==================================== */
 const W = () => (typeof window !== 'undefined' ? window : {});
@@ -324,7 +324,7 @@ async function standPick(title, current) {
     box.appendChild(mk('strong', '', title));
     let first = null;
     for (const v of list) {
-      const b = mk('button', '', (shownVoice(v) || 'Voice') + (S.ui && S.ui.voice ? ' — ' + S.ui.voice.engine(v.engine) : ''));
+      const b = mk('button', '', (shownVoice(v) || 'Voice') + (S.ui && S.ui.voice ? ', ' + S.ui.voice.engine(v.engine) : ''));
       b.type = 'button';
       if (current && current.engine === v.engine && current.name === v.name) { b.setAttribute('aria-current', 'true'); first = b; }
       if (v.plugin && v.plugin.installed === false) b.disabled = true;
@@ -480,7 +480,7 @@ function seatBox() {
     const dots = n ? P.seats(n, spacing) : [];
     el.innerHTML = '<svg viewBox="0 0 160 64" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
       dots.map(d => '<circle cx="' + d.x + '" cy="' + (d.y - d.r * 0.55) + '" r="' + (d.r * 0.55) + '" fill="currentColor"/><path d="M' + (d.x - d.r) + ' ' + (d.y + d.r * 0.9) + 'a' + d.r + ' ' + d.r * 0.85 + ' 0 0 1 ' + 2 * d.r + ' 0z" fill="currentColor" opacity=".75"/>').join('') + '</svg>';
-    const t = n ? (n === 1 ? 'One singer' : n + ' singers') + ' · spacing ' + (Math.round((isFinite(+spacing) ? +spacing : 0) * 100) / 100) : '';
+    const t = n ? (n === 1 ? 'One singer' : n + ' singers') + ', spacing ' + (Math.round((isFinite(+spacing) ? +spacing : 0) * 100) / 100) : '';
     el.title = t; el.setAttribute('aria-label', t || 'Unison');
   } };
 }
@@ -611,7 +611,7 @@ function rowOf(A, d, can, sec, common) {
   const ctl = K.control(d2, { scope: 'vp', change: v => { if (seat && S.seatLive) delete S.seatLive[d.id]; const A2 = live(); if (A2) send(A2, d2, v); }, // ((1.1.5, wf-ui) d2: the step's words ("Undo …") are the name the panel shows — they were the singer's other one
     input: seat ? v => { (S.seatLive || (S.seatLive = {}))[d.id] = v; seatDraw(); } : null }); // (only the picture: a render now would set the slider back)
   const own = d.label && String(d.label) !== label ? String(d.label) : '';
-  return { el: ctl.el, ctl, d, can, tip: own + (d.unverified ? (own ? ' · ' : '') + 'Its range is a guess' : '') };
+  return { el: ctl.el, ctl, d, can, tip: own + (d.unverified ? (own ? ', ' : '') + 'Its range is a guess' : '') };
 }
 /* the Parameter panel has points for this setting's parameter (Studio 2's "~") */
 function curveOf(d, common) {
@@ -655,7 +655,7 @@ function render() {
     S.el.line = mk('div', 'vp-line');
     S.el.miss = mk('div', 'vp-warn'); S.el.miss.hidden = true; // ((1.1.5, voicematch) the voice isn't installed here (missingNote)
     who.append(sel, S.el.line, S.el.miss); // ((1.1.1, round 2) the portrait's row went to Settings → Portrait (vocalportrait.js settingsRow; voiceNow below)
-    if (A.mode === 'make') { const msg = mk('p', 'vp-msg'); msg.append(mk('b', '', 'This part has no singer.'), mk('span', '', ' Its notes are a score: nothing sings them. Select a voice: it sings these notes, on a vocal track of its own — Synthesizer V Studio 2, Synthesizer V Studio 1, VOCALOID7 or VoiSona, all edited here the same way.')); who.appendChild(msg); } // ((1.1.1, voice) these notes, not an empty track
+    if (A.mode === 'make') { const msg = mk('p', 'vp-msg'); msg.append(mk('b', '', 'This part has no singer.'), mk('span', '', ' Its notes are a score: nothing sings them. Select a voice: it sings these notes, on a vocal track of its own. Synthesizer V Studio 2, Synthesizer V Studio 1, VOCALOID7 or VoiSona, all edited here the same way.')); who.appendChild(msg); } // ((1.1.1, voice) these notes, not an empty track
     if (A.mode === 'preview') who.appendChild(mk('div', 'vp-warn', 'A preview: this part has no singer, so the voice and its settings here are made up and nothing sings them. In the desktop app a vocal track’s voice is real.'));
     if (A.mode === 'read') who.appendChild(mk('div', 'vp-warn', 'These settings are shown as the singer holds them; they can’t be changed from here in this build.'));
     const L = P.layout(F.defs, U.bySection, common), put = (host, d, sec) => { const row = rowOf(A, d, F.can, sec, common); S.rows.set(d.id, row); host.appendChild(row.el); };
@@ -709,7 +709,7 @@ function render() {
   if (!A.mode) return;
   const v = F.voice, make = A.mode === 'make', name = make || !v || !v.name ? (make ? 'Select a Voice…' : 'Voice not known') : shownVoice(v), eng = S.ui.voice ? S.ui.voice.engine(v && v.engine ? v.engine : A.kind) : '';
   if (S.el.name.textContent !== name) { S.el.name.textContent = name; S.el.name.title = name; }
-  const line = make ? '' : A.mode === 'preview' ? 'Made-up voice · preview' : P.voiceLine(v, eng);
+  const line = make ? '' : A.mode === 'preview' ? 'Made-up voice, preview' : P.voiceLine(v, eng);
   if (S.el.line.textContent !== line) { S.el.line.textContent = line; S.el.line.title = line; }
   if (S.el.miss) { const w = (A.mode === 'real' || A.mode === 'read') ? missingNote(v) : ''; if (S.el.miss.textContent !== w) S.el.miss.textContent = w; S.el.miss.hidden = !w; }
   const pic = !make && v && S.ui.voice ? S.ui.voice.picture(v) : null;
@@ -723,12 +723,12 @@ function render() {
   }
   if (S.el.letter) { const ch = make ? '' : name.trim().slice(0, 1).toUpperCase(); if (S.el.letter.textContent !== ch) S.el.letter.textContent = ch; } // (no picture: the name's first letter)
   if (S.el.change) {
-    const can = make || A.mode === 'real' || A.mode === 'preview', t = S.busy ? 'Changing the voice…' : make ? 'Select a voice: it sings this part’s notes, on a vocal track of its own' : can ? 'Change voice: pick another voice for this part — any installed one' : 'The voice can’t be changed from here';
+    const can = make || A.mode === 'real' || A.mode === 'preview', t = S.busy ? 'Changing the voice…' : make ? 'Select a voice: it sings this part’s notes, on a vocal track of its own' : can ? 'Change voice: pick another voice for this part. Any installed one' : 'The voice can’t be changed from here';
     S.el.change.disabled = off || !can;
     if (S.el.change.title !== t) { S.el.change.title = t; S.el.change.setAttribute('aria-label', t + (make ? '' : ' (now: ' + name + ')')); }
     S.el.change.classList.toggle('vp-none', make);
   }
-  if (S.el.ver) S.el.ver.set({ v: !make && v && v.version != null && String(v.version) ? String(v.version) : '—', off: true, title: 'The voice’s version (shown only)' });
+  if (S.el.ver) S.el.ver.set({ v: !make && v && v.version != null && String(v.version) ? String(v.version) : '-', off: true, title: 'The voice’s version (shown only)' });
   for (const d of F.defs) {
     const row = d && S.rows.get(d.id);
     if (!row) continue;

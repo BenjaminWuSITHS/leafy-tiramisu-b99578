@@ -565,7 +565,7 @@ P.lyricHints = (R, o) => {
     if (R.words === 'flow') {
       if (n > 1) { // ((1.1.5) what goes on which note, as it will be written: "hel- · lo · world")
         const go = Math.min(n - 1, Math.max(0, o.after | 0)), left = n - 1 - go;
-        hints.push((n > 6 ? W.slice(0, 6).join(' · ') + ' …' : W.join(' · ')) + ': this note' + (go ? ' and the next ' + (go === 1 ? 'one' : go) : '') + (left ? ' — ' + left + ' more ' + (left === 1 ? 'has' : 'have') + ' no note' : ''));
+        hints.push((n > 6 ? W.slice(0, 6).join(', ') + ' …' : W.join(', ')) + ': this note' + (go ? ' and the next ' + (go === 1 ? 'one' : go) : '') + (left ? ', ' + left + ' more ' + (left === 1 ? 'has' : 'have') + ' no note' : ''));
       } else hints.push(R.split === 'en' ? 'Space: The next word goes to the next note; a word of several syllables goes over as many' : 'Space: The next word goes to the next note');
     } else {
       const k = String(W[0] || '').trim().split(/[\s\u3000]+/).filter(Boolean).length;
@@ -575,7 +575,7 @@ P.lyricHints = (R, o) => {
   hints.push('Enter: Enter ' + (phon ? 'phonemes' : 'lyrics'), 'Esc: Abandon the changes', 'Tab: Apply and go to the next note', 'Shift + Tab: Apply and go to the previous note');
   if (phon && R) hints.push(R.phonemes === 'comma' ? 'A comma between phonemes' : 'A space between phonemes');
   if (!phon && R) for (const m of R.marks || []) hints.push(m[0] + ' : ' + m[1]);
-  return { place: (phon ? 'Phoneme Editor' : 'Lyrics Editor') + (R && R.label ? ' · ' + R.label : ''), hints };
+  return { place: (phon ? 'Phoneme Editor' : 'Lyrics Editor') + (R && R.label ? ', ' + R.label : ''), hints };
 };
 /* (1.1.5) A line that flows over notes ('flow' singers): its first word on the note typed in, the next ones on the notes
    that follow it, in time. at: [[id, the lyric it has] …] from that note on; words: what was typed, a word a note.
@@ -835,7 +835,7 @@ P.bySection = (defs, where, order, map) => {
 };
 /* A number as a slider says it: by the def's step, with its unit. */
 P.numText = (d, v) => {
-  if (v == null || !isFinite(+v)) return '—';
+  if (v == null || !isFinite(+v)) return '-';
   const st = d && d.step > 0 ? d.step : d && typeof d.min === 'number' && typeof d.max === 'number' && d.max - d.min <= 4 ? 0.01 : 1, dec = st >= 1 ? 0 : Math.min(4, Math.ceil(-Math.log10(st) - 1e-9));
   const u = d && d.unit ? String(d.unit) : '';
   return (+v).toFixed(dec).replace(/^-0(\.0+)?$/, '0$1') + (u ? (/^[%×'°]/.test(u) ? '' : ' ') + u : '');
@@ -4706,7 +4706,7 @@ async function delTrack(c, sure) {
     if (!ok) { say('Couldn’t delete “' + label + '”', 3000); if (mine) await reopen(); return false; }
     E.tstep = rec ? { park: rec, keep: kept, kind: c.target.kind, label, v: c.v, was } : null; E.tredo = null;
     if (mine && E.on) { E.gone = null; const next = near(choices()); if (!next || !(await openChoice(next))) leave(); }
-    say('Deleted “' + label + '”' + (E.tstep ? ' · Undo brings it back' : ''), E.tstep ? 3000 : 2600);
+    say('Deleted “' + label + '”' + (E.tstep ? '. Undo brings it back' : ''), E.tstep ? 3000 : 2600);
     ui();
     return true;
   }
@@ -4721,7 +4721,7 @@ async function delTrack(c, sure) {
   else if (scoreEd && edT != null) next = choices().find(x => !x.target && x.t === (edT > t ? edT - 1 : edT)) || near(choices());
   if (E.on && (mine || scoreEd) && (!next || !(await openChoice(next)))) { leave(); say('Deleted “' + label + '”', 2600); return true; }
   E.tstep = E.on && E.H.put ? { before, label, v: c.v, was } : null; E.tredo = null;
-  say('Deleted “' + label + '”' + (E.tstep ? ' · Undo brings it back' : ''), 3000);
+  say('Deleted “' + label + '”' + (E.tstep ? '. Undo brings it back' : ''), 3000);
   ui();
   return true;
 }
@@ -4749,7 +4749,7 @@ async function dropOne(c, label, near, was) {
   if (onIt) await back(r.session || null); else E.need = true; // (another part edited: the roll is made again without it)
   // ((1.1.5, hunt7) the pipe kept what went (r.undo): Undo brings it back, as for a score's part — the last thing done
   if (E.on && r.undo && typeof p.undropPart === 'function') E.tstep = { sing: { id, undo: r.undo }, label, v: c.v, was };
-  say('Deleted “' + label + '”' + (E.tstep ? ' · Undo brings it back' : ''), E.tstep ? 3000 : 2600);
+  say('Deleted “' + label + '”' + (E.tstep ? '. Undo brings it back' : ''), E.tstep ? 3000 : 2600);
   ui();
   return true;
 }
@@ -5332,7 +5332,7 @@ function ui() {
   if (el.save) el.save.hidden = !(E.on && !E.pipe);
   rendShow(); // (1.1.1, r4 render)
   if (el.status) {
-    const st = E.hold ? E.holdWords || 'Changing the voice…' : E.pipe ? E.status || 'Ready' : s && s.dirty ? 'Edited · not saved as a file yet' : '';
+    const st = E.hold ? E.holdWords || 'Changing the voice…' : E.pipe ? E.status || 'Ready' : s && s.dirty ? 'Edited, not saved as a file yet' : '';
     if (el.status.textContent !== st) { el.status.textContent = st; el.status.title = st; }
     el.status.classList.toggle('err', !!E.pipe && !E.hold && E.statusErr === true);
   }
@@ -5393,7 +5393,7 @@ function stripUI() {
   // ((1.1.1, voice) real buttons, a "+" drawn in each; New vocal track… opens the voice list beside the side column)
   const add = (label, title, fn) => { const b = mk('button', 've-add'); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.innerHTML = svg('<path d="M12 5v14M5 12h14"/>'); b.appendChild(mk('span', '', label)); b.addEventListener('click', e => { e.stopPropagation(); b.blur(); fn(b); }); box.appendChild(b); return b; };
   // ((1.1.1) one button: a new empty track with no voice yet (newPart) — its voice is picked in the Voice panel
-  if (canPart || (!sc && E.H.newScore) || canVocal) add('Vocal track', 'New vocal track: an empty track with no voice yet — draw its notes, then pick its voice in the Voice panel', b => newPart({ anchor: b }));
+  if (canPart || (!sc && E.H.newScore) || canVocal) add('Vocal track', 'New vocal track: an empty track with no voice yet. Draw its notes, then pick its voice in the Voice panel', b => newPart({ anchor: b }));
   stripMark(box);
 }
 /* ((1.1.5, solid) the strip's chips: the one edited marked (pressed, "Editing: …"), the others "Edit …" — in place */

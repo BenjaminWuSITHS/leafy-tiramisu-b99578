@@ -533,7 +533,7 @@ function isDouble(q, where) {
 }
 const panel = {
   id: 'phon', label: 'Phoneme Timing', place: 'Phoneme Timing',
-  title: 'Phoneme Timing: each note\u2019s phonemes along the time — drag their edges',
+  title: 'Phoneme Timing: each note\u2019s phonemes along the time. Drag their edges',
   icon: '<text x="12" y="17.5" text-anchor="middle" style="fill:currentColor;stroke:none;font:600 15px Georgia,\'Times New Roman\',serif">\u00e6</text>',
   height() { const lane = laneOpen(), m = P.modeOf(partNow()), str = !!P.STR[m]; return 3 + RowH + 2 + (str ? (lane ? StrH2 : StrH) : m ? 6 : 22) + (lane ? 0 : TabH); }, // (VoiSona: a line saying why it is only shown)
   hints: () => hoverHints(S.hover),

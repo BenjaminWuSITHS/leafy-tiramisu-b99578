@@ -1208,7 +1208,7 @@ const lanePanel = {
     const h = L.hover;
     if (h) {
       const pv = pitchA ? evalCurve(cur, h.t) : null, cv = pitchA ? (pv == null ? 0 : pv) : evalParam(cur, h.t, d.def);
-      read.textContent = (d.label || d.id) + ' ' + signed(d, snapValue(d, cv)) + '   ·   pointer ' + signed(d, h.v);
+      read.textContent = (d.label || d.id) + ' ' + signed(d, snapValue(d, cv)) + ', pointer ' + signed(d, h.v);
     } else { const n = sel.size; read.textContent = n ? (n === 1 ? '1 control point selected' : n + ' control points selected') : ''; }
     G.restore();
   },
@@ -1443,7 +1443,7 @@ function propsBuild(el, p, F) {
   for (const d of of('Note')) row(sN.body, d, 'Note');
   back(sN.body, (dD ? [dD] : []).concat(of('Note')));
   const lacks = [dM ? '' : 'mute', dD ? '' : 'detune'].filter(Boolean);
-  if (lacks.length) K.line([...new Set(lacks.map(why).filter(Boolean))].join(' · '), sN.body);
+  if (lacks.length) K.line([...new Set(lacks.map(why).filter(Boolean))].join(', '), sN.body);
   R.muteWhy = dM ? '' : why('mute');
   // the singer's own sections (Pitch Transition, More …)
   for (const g of Lay.groups) {
@@ -1479,7 +1479,7 @@ function propsFill() {
     const ps = padState(ns, R.padD), U = UI.pure || {}, num = (d, v) => (U.numText ? U.numText(d, v) : String(v));
     R.pad.set({ x: ps.x, y: ps.y, mixed: ps.mixed, off: n0 || !!R.padOff,
       title: n0 ? '' : R.padOff ? (typeof F.why === 'function' ? F.why('expression') : '') : (ps.mixed ? 'The selected notes differ: the dot is the first one’s. A drag sets them all.\n' : 'X ' + num(R.padD.x, ps.x) + '   Y ' + num(R.padD.y, ps.y) + (ps.set ? '' : ' (the voice’s own)') + '\n')
-        + 'Drag the dot: how the notes are sung · Double-click: the center (the voice’s own) · Arrow keys: a step' });
+        + 'Drag the dot: how the notes are sung. Double-click: the center (the voice’s own). Arrow keys: a step' });
   }
   const pm = mixed(ns.map(n => n.phon || ''));
   R.ph.set({ v: n0 ? '' : pm.value, mixed: pm.mixed, placeholder: n0 ? '' : 'Automatic', off: n0 || R.phOff });
@@ -1495,7 +1495,7 @@ function propsSig() {
 }
 const propsPanel = {
   id: 'props', label: 'Notes Panel', side: true, order: 20, icon: NOTE_ICON,
-  title: 'Notes Panel (Ctrl+B): the selected notes — pitch mode, vibrato, language, phonemes, mute, detune and the singer\'s own values. Alt+double-click a note opens it too',
+  title: 'Notes Panel (Ctrl+B): the selected notes. Pitch mode, vibrato, language, phonemes, mute, detune and the singer\'s own values. Alt+double-click a note opens it too',
   show(on) { S.props.open = !!on; if (on) { S.props.sig = propsSig(); propsFill(); } },
   paint() {
     if (!S.props.open) return;

@@ -534,11 +534,11 @@ function build() {
     S.fold = !S.fold; savePrefs(); dirty();
   });
   el.lanesB = button('va-ib', 'Show Tempo/Signature Lanes', ICON.lanes, () => { setLanes(!S.lanes); if (S.fold) { S.fold = false; savePrefs(); } });
-  el.add = button('va-add', 'Create a New Track: an empty track with no voice yet — draw its notes, then pick its voice in the Voice panel', ICON.plus, () => newTrack()); // ((1.1.5, wf-ui) its words were from before 1.1.1, when it opened the voice list
+  el.add = button('va-add', 'Create a New Track: an empty track with no voice yet. Draw its notes, then pick its voice in the Voice panel', ICON.plus, () => newTrack()); // ((1.1.5, wf-ui) its words were from before 1.1.1, when it opened the voice list
   head.append(el.fold, mk('span', 'va-cap', 'ARRANGEMENT'), mk('span', 'va-grow'), el.lanesB, el.add);
   el.sigL = mk('div', 'va-lab', 'Signature'); el.tmpL = mk('div', 'va-lab', 'Tempo');
-  el.sigL.title = 'Double-click: a new time signature · double-click a mark: change it · drag: move it · right-click: delete';
-  el.tmpL.title = 'Double-click: a new tempo · double-click a mark: change it · drag: move it · right-click: delete';
+  el.sigL.title = 'Double-click: a new time signature. Double-click a mark: change it. Drag: move it. Right-click: delete';
+  el.tmpL.title = 'Double-click: a new tempo. Double-click a mark: change it. Drag: move it. Right-click: delete';
   const rows = el.rows = mk('div', 'va-rows'), list = el.list = mk('div', 'va-list');
   rows.appendChild(list);
   left.append(head, el.sigL, el.tmpL, rows);
@@ -690,7 +690,7 @@ function rowEl(r, i) {
   row.setAttribute('role', 'option');
   row.style.setProperty('--c', r.color);
   const stripe = mk('i', 'va-stripe'), nm = mk('div', 'va-nm'), name = mk('div', 'va-name', r.name), voice = mk('div', 'va-voice' + (r.voice ? '' : ' none'));
-  name.title = r.name + (r.track || (r.vocal && r.score) ? ' — double-click: rename' : '');
+  name.title = r.name + (r.track || (r.vocal && r.score) ? '. Double-click: rename' : '');
   voice.innerHTML = svg(r.vocal ? ICON.mic : ICON.vol);
   voice.appendChild(mk('span', '', r.voice || '(No default voice)'));
   nm.append(name, voice);
@@ -1059,7 +1059,7 @@ function wire() {
       S.hover = null;
       const h = hitAt(a), gb = h && h.kind === 'block' && h.Bk && h.Bk.g && S.rows[h.i] && S.rows[h.i].vocal ? h : null;
       cv.style.cursor = h && (h.kind === 'tempo' || h.kind === 'meter') ? (h.first ? 'pointer' : 'ew-resize') : gb ? (edgeOf(gb, a) ? 'ew-resize' : 'grab') : h && h.kind === 'block' ? 'pointer' : a.zone === 'rows' && rowAt(a) != null ? 'pointer' : 'default';
-      const tip = gb ? groupTip(gb.Bk.g, S.rows[gb.i]) + (gb.Bk.hidden ? ' · ' + gb.Bk.hidden + ' note' + (gb.Bk.hidden > 1 ? 's' : '') + ' outside it: hidden, not sung (make it longer to bring ' + (gb.Bk.hidden > 1 ? 'them' : 'it') + ' back)' : '') : '';
+      const tip = gb ? groupTip(gb.Bk.g, S.rows[gb.i]) + (gb.Bk.hidden ? ', ' + gb.Bk.hidden + ' note' + (gb.Bk.hidden > 1 ? 's' : '') + ' outside it: hidden, not sung (make it longer to bring ' + (gb.Bk.hidden > 1 ? 'them' : 'it') + ' back)' : '') : '';
       if (cv.title !== tip) cv.title = tip;
     }
   });
@@ -1291,8 +1291,8 @@ function edgeOf(h, a) {
 }
 function groupTip(g, r) {
   const can = P.can(g);
-  return P.groupName(g, r && r.name) + (g.mute ? ' (muted)' : '') + (g.shared > 1 ? ' · linked: placed ' + g.shared + ' times' : '') + ' — drag: move it' + (can.size ? (g.snug ? ', its edges: cut it (the notes outside are deleted)' : ', its edges: its length') : '') + // ((1.1.5) VoiSona's song: no length of its own
-    ' (Alt: off the grid)' + (can.name || (r && (r.score || r.track)) ? ' · double-click its name: rename' : '') + ' · right-click: more';
+  return P.groupName(g, r && r.name) + (g.mute ? ' (muted)' : '') + (g.shared > 1 ? ', linked: placed ' + g.shared + ' times' : '') + '. Drag: move it' + (can.size ? (g.snug ? ', its edges: cut it (the notes outside are deleted)' : ', its edges: its length') : '') + // ((1.1.5) VoiSona's song: no length of its own
+    ' (Alt: off the grid)' + (can.name || (r && (r.score || r.track)) ? '. Double-click its name: rename' : '') + '. Right-click: more';
 }
 /* the place a group's start or edge snaps to: Adaptive (on the beat while the beats are 8 px apart, else on the bar), a
    bar, or a note value; Alt: anywhere */

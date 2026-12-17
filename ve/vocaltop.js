@@ -1354,7 +1354,7 @@ function paintTr(force) {
   pr(el.rec, !!T.rec); pr(el.loop, loopOn()); pr(el.metro, T.metro);
   const s = stopSel(), back = !!s && s.value !== 'stay';
   pr(el.back, back);
-  const bt = 'Reset Playhead When Pausing: ' + (back ? 'on — a pause goes back to where it started playing' : 'off — a pause stays where it stopped') + ' (Settings → Playback → When playback stops)';
+  const bt = 'Reset Playhead When Pausing: ' + (back ? 'on: a pause goes back to where it started playing' : 'off: a pause stays where it stopped') + ' (Settings → Playback → When playback stops)';
   if (el.back.title !== bt) { el.back.title = bt; el.back.setAttribute('aria-label', bt); }
   if (part) {
     const tick = P.tickOf(part, Math.max(0, now)), B = P.barAt(part, tick);
@@ -1368,7 +1368,7 @@ function paintTr(force) {
   const btt = bOn ? 'Tempo at the playhead: click to type one, or drag up or down (Shift: finer)' : 'Tempo at the playhead (changing it ' + WHY.arrange.toLowerCase() + ')';
   if (el.meter.title !== mt) el.meter.title = mt;
   if (el.bpm.title !== btt) el.bpm.title = btt;
-  const tt = T.clockMode === 'bars' ? 'Bars : beats : ticks — click for the time' : 'Time (minutes : seconds : hundredths) — click for bars and beats';
+  const tt = T.clockMode === 'bars' ? 'Bars : beats : ticks. Click for the time' : 'Time (minutes : seconds : hundredths). Click for bars and beats';
   if (el.time.title !== tt) el.time.title = tt;
 }
 

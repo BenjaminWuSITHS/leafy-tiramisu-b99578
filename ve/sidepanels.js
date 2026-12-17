@@ -24,12 +24,12 @@
 const P = {};
 const n = (k, one, many) => (k === 1 ? '1 ' + one : (k | 0) + ' ' + many);
 /* the Dreamtonics account's line, as the voice picker says it: "3 voices (2 on a free trial) · 1 trial expired" */
-P.acctLine = a => (!a ? 'Not signed in.' : 'Your Dreamtonics account: ' + n(a.count, 'voice', 'voices') + (a.trials > 0 ? ' (' + n(a.trials, 'on a free trial', 'on a free trial') + ')' : '') + (a.expired > 0 ? ' · ' + n(a.expired, 'trial expired', 'trials expired') : '') + '.');
+P.acctLine = a => (!a ? 'Not signed in.' : 'Your Dreamtonics account: ' + n(a.count, 'voice', 'voices') + (a.trials > 0 ? ' (' + n(a.trials, 'on a free trial', 'on a free trial') + ')' : '') + (a.expired > 0 ? ', ' + n(a.expired, 'trial expired', 'trials expired') : '') + '.');
 /* voices → "Synthesizer V: 12 · VOCALOID: 49 · VoiSona: 3" (names: engine → its name; only the installed ones count) */
 P.voiceCounts = (voices, names) => {
   const m = new Map();
   for (const v of Array.isArray(voices) ? voices : []) { if (!v || !v.engine || v.found === false || (v.plugin && v.plugin.installed === false)) continue; m.set(v.engine, (m.get(v.engine) || 0) + 1); }
-  return [...m].map(([e, k]) => ((names && names[e]) || e) + ': ' + k).join(' · ');
+  return [...m].map(([e, k]) => ((names && names[e]) || e) + ': ' + k).join(', ');
 };
 /* what Studio 2's Editor page lists, and how this editor has it: pref / view / rows — changed here; fixed: as it always
    is here (shown grayed: on / off) */
@@ -57,7 +57,7 @@ P.SETTINGS = [
 ];
 P.FIXED_WHY = {
   Editing: 'Notes of one part never overlap in this editor: these two are always on.',
-  Navigation: 'Mouse wheel: up and down · Shift: along the song · Ctrl: zoom · middle button: drag the view. No tone is played: these three can’t be changed here.',
+  Navigation: 'Mouse wheel: up and down. Shift: along the song. Ctrl: zoom. Middle button: drag the view. No tone is played: these three can’t be changed here.',
 };
 
 /* ===================================================================== the page ==================================== */
@@ -113,7 +113,7 @@ function renderPanel(root, R) {
     let st = null;
     try { const p = W().MAPVocalPipe; st = p && typeof p.status === 'function' ? p.status() : null; } catch (e) { st = null; }
     const rd = st && st.render, who = st && st.target ? String(st.target.label || st.target.plugin || 'This track') : '';
-    const t = rd ? who + '  ·  ' + (rd.mixing ? 'Mixing effects…' /* ((1.2) the app's own VOCALOID engine */ : Math.floor((+rd.frac || 0) * 100) + '% rendered') : '';
+    const t = rd ? who + ', ' + (rd.mixing ? 'Mixing effects…' /* ((1.2) the app's own VOCALOID engine */ : Math.floor((+rd.frac || 0) * 100) + '% rendered') : '';
     if (R.trackL.textContent !== t) R.trackL.textContent = t;
     R.tracks.off(rd ? '' : S.ui.targetId != null ? 'Nothing is rendering' : 'No singer’s track is open');
   }
@@ -301,7 +301,7 @@ P.takeLabel = note => {
   const one = L => (L && Array.isArray(L.takes) && (L.takes.length > 1 || (L.activeTakeId != null && L.activeTakeId !== 0)) ? (L.activeTakeId ? 'Take ' + L.activeTakeId : 'Default') : '');
   if (T.takes) return one(T.takes);
   const p = one(T.pitchTakes), b = one(T.timbreTakes);
-  return [p ? 'Pitch: ' + p : '', b ? 'Timbre: ' + b : ''].filter(Boolean).join(' · ');
+  return [p ? 'Pitch: ' + p : '', b ? 'Timbre: ' + b : ''].filter(Boolean).join(', ');
 };
 const TK = { style: null };
 const fmtOf = part => { const F = W().MAPVocalFormats || {}, f = part && part.kind ? F[part.kind] : null; return f && typeof f.retake === 'function' ? f : null; };

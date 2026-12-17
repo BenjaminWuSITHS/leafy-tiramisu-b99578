@@ -15,6 +15,17 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.1.12
+<!-- date: 2026-12-17T00:00 -->
+- Smoother video from your account: Play starts the sound at once with no "Getting ready" (the picture joins in as it loads), a short wait of the picture no longer stops and restarts the whole song, and the sound no longer comes back after Pause.
+- One audio engine everywhere, phones and the website included: every track plays from one clock, so they stay within a millisecond of each other, even 40 at once. It reads just ahead of where you are instead of holding whole songs in memory, so low-end devices keep up too. The Audio engine and Load files into memory settings are gone.
+- The music never plays faster, slower or jumps to stay with a video, on phones too: the picture follows the music instead, so you never hear it change.
+- The meter and waveform under each track have a new look: the song's time and the arrow on top, the waveform below. The panel slides open and shut, and each waveform now sits on the song's timeline, where that track really plays, so the tracks line up with each other.
+- Each project shows Files and its size; the arrow opens its files, grouped as Audio, Score and Video.
+- Shorter explanations everywhere: each hint is now a sentence or two. They can also be updated at any time without a new version.
+- The track tabs at the bottom are gone: each track's card has its own meter and waveform now. The visualizer always shows all tracks.
+- A project can be downloaded to a device up to 2 GB. A bigger one shows "Over 2 GB" by its Download button and still opens and plays, streaming from your account.
+
 ## 1.1.11
 <!-- date: 2026-12-16T12:00 -->
 - On the website, swiping sideways through a song with a touchpad or mouse no longer makes the browser show its back arrow and leave the page.
