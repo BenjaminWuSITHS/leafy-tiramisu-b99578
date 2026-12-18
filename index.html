@@ -252,6 +252,12 @@ body.no-seek #seek{transform:translateY(100%);visibility:hidden;transition:trans
 #thumb{position:absolute;left:0;bottom:-5px;margin-left:-7px;width:14px;height:14px;border-radius:50%;background:#f03;transform:scale(0);transition:transform .1s,bottom .1s}
 #sbar:hover::before,#sbar:hover #fill,#sbar.drag::before,#sbar.drag #fill,#sbar:hover #sbuf,#sbar.drag #sbuf{height:8px}
 #sbar:hover #thumb,#sbar.drag #thumb{transform:scale(1);bottom:-3px}
+/* ((1.1.13, thumbs) The preview picture over the seek bar, like YouTube's (spvShow): above the pointer, the time under it.
+   Shown and moved by inline style only (visibility, transform): nothing that the page's body:has(…) rules look at changes.
+   In the markup after #sbar, last in #seek: the time stays #seek's first child and #sbar right after it (phone-row). */
+#seekPrev{position:absolute;left:0;bottom:calc(100% + 6px);z-index:1;display:flex;flex-direction:column;align-items:center;gap:3px;visibility:hidden;pointer-events:none;will-change:transform}
+#seekPrev canvas{display:block;border-radius:8px;border:2px solid rgba(255,255,255,.92);background:#000;box-shadow:0 2px 12px rgba(0,0,0,.55)}
+#seekPrev span{font-size:.8rem;font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 0 3px #000,0 0 7px #000;white-space:nowrap}
 /* (1.0.28) Loop a section: the section, a shaded band on the bar with an edge at its start and its end */
 #loopBand{position:absolute;bottom:0;height:12px;box-sizing:border-box;min-width:3px;pointer-events:none;background:color-mix(in srgb,var(--fg) 28%,transparent);border-left:2px solid var(--fg);border-right:2px solid var(--fg);border-radius:2px 2px 0 0}
 #loopBand.marking{background:color-mix(in srgb,var(--fg) 45%,transparent)}
@@ -2613,6 +2619,36 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
     if (names(x.missing).length) out.missing = names(x.missing); // (packages its dsconfig.yaml names that the computer that packed it doesn't have: not in the pack)
     return out;
   }
+  /* ((1.1.13, thumbs) The seek bar's preview pictures of an account video (index.html @pure:thumbs): ONE file a video —
+     its pictures' sheets and what they are, packed — an account file like every other (encrypted, by its content id), named
+     in the map under 'thumbs:<the video's content id>|0|0'. A key in a file key's shape ON PURPOSE: every app since 1.1.7
+     keeps such an entry as it is through cleanMap and mergeMap, and writes it back with the map (mapEntry keeps id, size,
+     type and name — all there is in it). A key of a new kind, or a field added to the video's own entry, would be left out
+     by a 1.1.12 app the next time it writes the map (its files' pass does after every file it sends) — and mergeMap then
+     takes it out here too ("taken out there"). Two kinds:
+       being made:  { id: <the VIDEO's content id>, size: 0, type: THUMBS_MAKING, name: '<maker> <ms>' }
+       made:        { id: <the PICTURES' content id>, size, type: THUMBS_TYPE, name: '<maker> <ms>' }
+     A device takes the making (thumbsClaim) by writing "being made" with its own name: a map write is only taken on the
+     newest rev, and where two devices changed the same key the account's side wins (mapOut → mapIn) — so of two at it at
+     once, one gets it and the other finds that one's name and leaves it ("never two devices making them"). A claim not
+     renewed for an hour (a device that went away) may be taken over. An older app (1.1.7 – 1.1.12) keeps both kinds as they
+     are; only its once-a-day clean-up (dropOld) doesn't know that the pictures' file belongs to the video: 7 days on it
+     takes that file out of the account, and its entry with it — the next device that has the video whole then makes them
+     again (once). This app's clean-up keeps them as long as a project uses the video. */
+  const THUMBS = 'thumbs:', THUMBS_TYPE = 'application/x-map-thumbs', THUMBS_MAKING = 'application/x-map-thumbs-making', THUMBS_HOLD = 3600000;
+  const thumbsKey = vcid => (typeof vcid === 'string' && CID_RE.test(vcid) ? THUMBS + vcid + '|0|0' : '');
+  const thumbsVid = k => { const m = typeof k === 'string' ? /^thumbs:([A-Za-z0-9_-]{43})\|0\|0$/.exec(k) : null; return m ? m[1] : ''; };
+  /* An entry of that key → { state: 'none' | 'making' | 'done', by, at, mine (me made / makes them), stale (a claim no one
+     renewed for THUMBS_HOLD), entry (made: the file's own entry, for fetchNow) } */
+  function thumbsState(e, me, now) {
+    const out = { state: 'none', by: '', at: 0, mine: false, stale: false, entry: null };
+    if (!e || typeof e !== 'object' || typeof e.id !== 'string') return out;
+    const m = /^(\S{1,80}) (\d{1,16})$/.exec(typeof e.name === 'string' ? e.name : '');
+    out.by = m ? m[1] : ''; out.at = m ? +m[2] : 0; out.mine = !!me && out.by === me;
+    if (e.type === THUMBS_TYPE && e.size > 0) { out.state = 'done'; out.entry = { id: e.id, size: e.size, type: THUMBS_TYPE, name: 'thumbs.mapt' }; return out; }
+    if (e.type === THUMBS_MAKING) { out.state = 'making'; out.stale = !(now - out.at < THUMBS_HOLD) || out.at - now > THUMBS_HOLD; } // (a clock far ahead is no claim either)
+    return out;
+  }
   const cleanMap = m => {
     const out = {};
     if (m && typeof m === 'object' && !Array.isArray(m)) for (const k of Object.keys(m)) {
@@ -3620,7 +3656,7 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
       const ctx = newCtx(), M = mstate(uid);
       await mapIn(ctx, null, true);
       await listIn(ctx, '', true);
-      ctx.fx = fx; ctx.key = fx.key;
+      ctx.fx = fx; ctx.key = fx.key; ctx.ctr = fx.ctr || null;
       const old = fx.old || new Map();
       const todo = [...old].filter(([id, f]) => f.done && f.size > 0 && !fx.list.has(id));
       if (!todo.length) { M.files = true; msave(uid, M); return; }
@@ -3717,6 +3753,11 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
        every file the account's projects use that is here and not in the account goes up, every one in the account and not
        here comes down; once a day, content no project has used for 7 days leaves the account. */
     const sub = ((env.crypto || G.crypto) || {}).subtle || null;
+    /* ((1.1.13, stream2) the account's key once more, as AES-CTR: GCM is CTR underneath (byte k of a piece is XORed with
+       the keystream of counter IV ‖ 2 + ⌊k/16⌋), so a piece's bytes can be read AS THEY COME, before the whole piece and
+       its tag are here (partPlain) — a start, a seek, needs seconds of a file, not 4 MiB of each. Not extractable
+       either; null where the browser hasn't it (then pieces are read whole, as before). */
+    const ctrKey = raw => (sub ? Promise.resolve().then(() => sub.importKey('raw', raw, { name: 'AES-CTR' }, false, ['encrypt', 'decrypt'])).catch(() => null) : Promise.resolve(null));
     const FileC = env.File || G.File, BlobC = env.Blob || G.Blob;
     const filesOn = configured && !!sub && typeof FileC === 'function' && typeof BlobC === 'function'
       && ['fileKeysOf', 'readFile', 'storeFile', 'storedFileKeys'].every(k => typeof host[k] === 'function');
@@ -3876,7 +3917,7 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
       // 3. the account's files (and its key): asked when something is to move and what was known may be behind
       const sig = hashText(ups.join('\n') + '\n\n' + downs.map(k => k + '=' + map[k].id).join('\n'));
       if (!fx || fx.uid !== uid || fv.used == null || dropDue || now - fx.at >= HOUR || fx.sig !== sig) await listIn(ctx, sig);
-      ctx.fx = fx; ctx.key = fx.key; // (this pass's own: a sign-out meanwhile takes fx away, not from under it)
+      ctx.fx = fx; ctx.key = fx.key; ctx.ctr = fx.ctr || null; // (this pass's own: a sign-out meanwhile takes fx away, not from under it)
       const doneIn = id => { const f = ctx.fx.list.get(id); return !!(f && f.done && (cfOn || f.drive)); }; // ((1.1.10, cf) the Worker's: whole is whole)
       // in the map, but the account no longer has it (it left, or never finished): up again from here
       const upSet = new Set(ups);
@@ -3952,11 +3993,12 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
       const raw = typeof d.key === 'string' ? fromB64(d.key) : null;
       if (!raw || raw.length !== 32 || !Array.isArray(d.files)) throw fail('server', SAY.odd);
       const key = await sub.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']); // (not extractable: it stays inside the browser's crypto)
+      const ctr = await ctrKey(raw); // ((1.1.13, stream2)
       raw.fill(0);
       ctx.alive();
       const list = new Map();
       for (const f of d.files) if (f && typeof f.id === 'string' && CID_RE.test(f.id) && Number.isSafeInteger(f.size) && f.size > 0) list.set(f.id, { size: f.size, drive: typeof f.drive === 'string' ? f.drive : '', done: f.done === true, pub: f.pub !== false });
-      fx = { uid: ctx.uid, key, apiKey: typeof d.apiKey === 'string' ? d.apiKey : '', list, at: env.now(), sig };
+      fx = { uid: ctx.uid, key, ctr, apiKey: typeof d.apiKey === 'string' ? d.apiKey : '', list, at: env.now(), sig };
       if (Number.isSafeInteger(d.used) && d.used >= 0) setUsed(ctx.uid, d.used);
     }
 
@@ -4042,12 +4084,13 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
         !keyKnown || askOld ? ctx.fcall('files', {}).catch(e => { if (e.cloud === 'input') { fOff = true; emit(); throw fail('cancel', 'no files here'); } throw e; }) : null,
         ctx.dcall(t => cfx.files.list(t)),
       ]);
-      let key = keyKnown ? fx.key : null, apiKey = keyKnown ? fx.apiKey : '', old = null;
+      let key = keyKnown ? fx.key : null, apiKey = keyKnown ? fx.apiKey : '', old = null, ctr = keyKnown ? fx.ctr || null : null;
       if (d) {
         if (!keyKnown) {
           const raw = typeof d.key === 'string' ? fromB64(d.key) : null;
           if (!raw || raw.length !== 32) throw fail('server', SAY.odd);
           key = await sub.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']); // (not extractable: it stays inside the browser's crypto)
+          ctr = await ctrKey(raw); // ((1.1.13, stream2) the same key for reading a piece's bytes as they come: ctrKey
           raw.fill(0);
           apiKey = typeof d.apiKey === 'string' ? d.apiKey : '';
         }
@@ -4057,7 +4100,7 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
         }
       } else if (keyKnown) old = fx.old || null;
       ctx.alive();
-      fx = { uid: ctx.uid, key, apiKey, list: w.list, old, at: env.now(), sig, part: w.part || new Map(), run: w.run || 0, down: w.down || 0 }; // ((1.1.11, cfreq) part: begun, not whole; run: pieces the Worker takes in one request)
+      fx = { uid: ctx.uid, key, ctr, apiKey, list: w.list, old, at: env.now(), sig, part: w.part || new Map(), run: w.run || 0, down: w.down || 0 }; // ((1.1.11, cfreq) part: begun, not whole; run: pieces the Worker takes in one request)
       if (w.used != null) setUsed(ctx.uid, w.used);
       // (every file of the web app's store is in the Worker, or it has none: this device needn't read that store again)
       if (old && !M.files && M.docs && [...old].every(([id, f]) => !f.done || fx.list.has(id))) { M.files = true; msave(ctx.uid, M); }
@@ -4127,7 +4170,7 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
       return ctx.dcall(async tok => {
         const q = cfx.files.pieceReq(tok, id, j);
         let r = null, bytes = null;
-        if (go) ({ r, bytes } = await fetchIdle(q.url, q.init, go.idle > 0 ? go.idle : 10000, typeof go.onBytes === 'function' ? go.onBytes : null, go.signal || null, len));
+        if (go) ({ r, bytes } = await fetchIdle(q.url, q.init, go.idle > 0 ? go.idle : 10000, typeof go.onBytes === 'function' ? go.onBytes : null, go.signal || null, len, go.x || null)); // ((1.1.13, stream2) x: into its part, as it comes
         else {
           try {
             ({ r, bytes } = await within(BG_MS, async signal => {
@@ -4139,6 +4182,19 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
         try { cfx.files.answer(tok, r); }
         catch (e) { if (e.cloud === 'missing') throw fail('bad', "it isn't whole in the account"); throw e; }
         if (!bytes || bytes.length !== len) throw fail('net', SAY.net, { slow: true }); // (cut short: this piece again)
+        return bytes;
+      });
+    }
+    /* ((1.1.13, stream2) stored bytes [a, b) of piece j from the Worker — a Range of the piece, answered 206 — into
+       go.x.buf at a as they come (go.x.into(at, n)): a reader's part of a piece, or what a piece let go on its way lacks */
+    function cfRange(ctx, id, j, a, b, go) {
+      return ctx.dcall(async tok => {
+        const q = cfx.files.pieceReq(tok, id, j);
+        q.init.headers = Object.assign({}, q.init.headers, { Range: 'bytes=' + a + '-' + (b - 1) });
+        const { r, bytes } = await fetchIdle(q.url, q.init, go.idle > 0 ? go.idle : 10000, typeof go.onBytes === 'function' ? go.onBytes : null, go.signal || null, b - a, go.x || null);
+        try { cfx.files.answer(tok, r); }
+        catch (e) { if (e.cloud === 'missing') throw fail('bad', "it isn't whole in the account"); throw e; }
+        if (r.status !== 206 || !bytes || bytes.length !== b - a) throw fail('net', SAY.net, { slow: true }); // (cut short, or not the range: again)
         return bytes;
       });
     }
@@ -4259,7 +4315,10 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
     async function cfGetRun(ctx, id, first, count, size, go, onPiece) {
       go = go || {};
       if (count <= 1 || downRun(ctx) < 2) {
-        for (let k = 0; k < count; k++) await onPiece(k, await cfPiece(ctx, id, first + k, size, go.onBytes ? Object.assign({}, go, { onBytes: n => go.onBytes(n, k) }) : go.signal || go.idle ? go : null));
+        for (let k = 0; k < count; k++) {
+          const B = go.x ? go.x.bufFor(k) : null, gx = B ? { buf: B, at: 0, into: (at, n) => go.x.into(k, B, at, n) } : null; // ((1.1.13, stream2) into its part
+          await onPiece(k, await cfPiece(ctx, id, first + k, size, go.onBytes || gx ? Object.assign({}, go, { onBytes: go.onBytes ? n => go.onBytes(n, k) : null, x: gx }) : go.signal || go.idle ? go : null));
+        }
         return;
       }
       let miss = [];
@@ -4276,7 +4335,8 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
             await fetchRun(q.url, q.init, lens.slice(base), go.idle > 0 ? go.idle : 10000, go.signal || null,
               r => { try { cfx.files.answer(tok, r); } catch (e) { if (e.cloud === 'missing') throw fail('bad', "it isn't whole in the account"); throw e; } },
               async (k, c) => { const kk = base + k; came = kk + 1; pcPut(ctx, id, first + kk, size, c); await onPiece(kk, c); },
-              go.onBytes ? n => go.onBytes(n, came) : null);
+              go.onBytes ? n => go.onBytes(n, came) : null,
+              go.x ? { bufFor: k => go.x.bufFor(base + k), into: (k, b, at, n) => go.x.into(base + k, b, at, n) } : null); // ((1.1.13, stream2) each piece into its part, as it comes
           });
           return;
         } catch (e) { if (!e || !e.retry || t >= BUSY_TRIES || (go.signal && go.signal.aborted)) throw e; await pause(e.retry); } // ("again in a moment": the rest of it, a moment later)
@@ -4645,7 +4705,7 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
         if (!groups.size) return failRest("It isn't in your account");
         // 2. the account's key and where each file is in Drive: as known (filesWarm), else asked once
         if (!fx || fx.uid !== ctx.uid || [...groups.keys()].some(id => !(cfOn ? recOf(fx, id) : fx.list.has(id)))) await listIn(ctx, '');
-        ctx.fx = fx; ctx.key = fx.key;
+        ctx.fx = fx; ctx.key = fx.key; ctx.ctr = fx.ctr || null;
         // 3. every piece of every file, together — ((1.1.11, cfreq2) a piece this page holds already (a stream's) is taken
         // from there, not fetched again; the rest in batches of consecutive pieces where the Worker takes them (cfGetRun:
         // 4 a request), each batch counting as its pieces against the lanes: as many bytes on their way as before)
@@ -4822,6 +4882,64 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
        lower tier — never a start's first piece on its way before its file was asked for anything (it will be, a moment
        later: the other tracks of an opening project). */
     const goable = (r, tier) => r.tier > tier && r.got < 0.75 * r.len && !(r.tier === 1 && !r.st.asked);
+    /* ((1.1.13, nopause) the user (2026-12-17): "make streaming have NO pauses, especially with large video files, if
+       youtube can do it, the audio player can as well".) Bandwidth by NEED: the page tells each file it plays its PACE
+       (StreamFile.pace: its bytes a second of playing at the song's speed, where it plays now, a safety margin and, for
+       the audio, a lead) and the pieces come in the order they will be needed — EARLIEST DEADLINE FIRST over every file
+       together, far ahead, as long as the device holds them (the desktop: its disk cache, whole files; the website: its
+       window). A piece's deadline: (its first byte − where the file plays) / pace − safe; its place in line: deadline −
+       lead (the audio's 4 s: when the line falls short the picture waits before the sound does — never the other way;
+       ten WAV stems are as big as the video, so "all the audio whole first" would starve the picture on a line that
+       covers both). A player reading on (a warm ask) no longer lets go of pieces on their way (they were thrown away ¾
+       in and fetched again: a slow line lost a quarter of itself), it takes its place by its deadline; a cold ask (a
+       start, a seek, a stall) still has the line to itself. Files without a pace (not played yet, wanted whole: a kind
+       decoded whole) go first, in the order opened, as before. The page plans its start by the same order (streamPlan). */
+    const paced = () => { for (const st of SF.files.values()) if (st.pace && !st.closed && !st.bad && st.left) return true; return false; };
+    const keyAt = (st, b) => { const p = st.pace; if (!p) return -1e5; if (Math.floor(b / PIECE) < Math.floor(p.at / PIECE)) return 1e7 + b / PIECE; return (b - p.at) / p.bps - p.safe - p.lead; }; // (behind where it plays: after everything ahead)
+    // ((1.1.13, stream2) a piece's place in line: by its first byte not here yet (where it plays: from there on)
+    const sfKey = (st, i) => { const p = st.pace; if (!p) return -1e5; const P = st.part && st.part.get(i), s = i * PIECE; if (!P) return keyAt(st, s); const x = partNext(P, Math.max(0, Math.min(P.len, p.at - s))); return x >= P.len - TAG ? 1e7 + i : keyAt(st, s + x); };
+    /* the line as measured: the bytes of streamed pieces as they come, in 250 ms slots; rate(ms) = the bytes of the last
+       ms over the slots in it that had any (the time the line was in use: an idle line says nothing) — bytes a second */
+    const RX = { b: new Float64Array(240), k: new Float64Array(240).fill(-1) };
+    const sfRx = n => { const k = Math.floor(Date.now() / 250), s = k % 240; if (RX.k[s] !== k) { RX.k[s] = k; RX.b[s] = 0; } RX.b[s] += n; };
+    function sfRate(ms) {
+      const k = Math.floor(Date.now() / 250), m = Math.max(2, Math.min(230, Math.round((ms > 0 ? ms : 4000) / 250)));
+      let b = 0, used = 0;
+      for (let j = 1; j <= m; j++) { const kk = k - j, s = kk % 240; if (RX.k[s] === kk && RX.b[s] > 0) { b += RX.b[s]; used++; } } // (the slot now isn't over: left out)
+      return used >= 2 ? b / (used * 0.25) : 0;
+    }
+    /* The plan (the page's smart start): the files a start plays (their paces set for it) → { wait: s to wait so that,
+       the line staying at its measured rate × margin and the pieces coming in the order above, every piece is here by
+       its deadline (0: play at once; null: the rate isn't known yet), rate, bytes still to come, first: the deadline of
+       the first piece that would be late with no wait (s from the start, null: none), pieces }. (Each piece's arrival
+       is the bytes before it in line over the rate: the earliest-deadline order meets every deadline that can be met.) */
+    function sfPlan(list, o) {
+      o = o || {};
+      const r = o.rate > 0 ? o.rate : sfRate(o.ms), m = o.margin > 0 ? o.margin : 0.92;
+      const its = [];
+      let bytes = 0;
+      for (const f of list || []) {
+        const st = f && f.st;
+        if (!st || !st.pace || st.bad || st.isWhole) continue;
+        const p = st.pace, i0 = Math.max(0, Math.min(st.n - 1, Math.floor(p.at / PIECE)));
+        for (let i = i0; i < st.n; i++) {
+          if (st.got[i]) continue;
+          const run = SF.runs.get(st.id + ':' + i), P = st.part && st.part.get(i);
+          const b = Math.max(0, plainLen(st, i) + TAG - (P ? partGot(P) : run && !run.dropped ? run.got : 0)); // ((1.1.13, stream2) what came of it already (its part)
+          const x0 = P ? partNext(P, i === i0 ? Math.max(0, p.at - i * PIECE) : 0) : 0;
+          if (P && x0 >= P.len - TAG) continue; // (what is missing of it lies behind where it plays)
+          const d0 = (i * PIECE + x0 - p.at) / p.bps - p.safe, d = Math.max(0, d0); // (nothing is needed before now: the piece where it plays, at once)
+          its.push({ d, k: d0 - p.lead, b }); bytes += b;
+        }
+      }
+      if (!its.length) return { wait: 0, rate: r, bytes: 0, first: null, pieces: 0 };
+      if (!(r > 0)) return { wait: null, rate: 0, bytes, first: null, pieces: its.length };
+      its.sort((x, y) => x.k - y.k);
+      const re = r * m;
+      let M = 0, W = 0, first = null;
+      for (const it of its) { M += it.b; const late = M / re - it.d; if (late > W) W = late; if (late > 0 && first == null) first = it.d; }
+      return { wait: W, rate: r, bytes, first, pieces: its.length };
+    }
     /* (1.1.11, video) a windowed file: the pieces out of its window that nobody asked for or read lately, let go */
     /* ((1.1.11, cfreq2) streamed files kept in memory for the session after their project closed (streamClose) — a
        song opened again needs nothing fetched again: at most KEEP.max bytes of them (256 MB; a phone 32 MB — the page
@@ -4836,6 +4954,9 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
       for (const st of kept) {
         if (n <= KEEP.max) break;
         for (let i = 0; i < st.n; i++) if (st.got[i]) n -= plainLen(st, i);
+        for (const ws of st.wait.values()) for (const w of ws) w.rej(fail('cancel', 'stopped')); // ((1.1.13, stream2 review) a reader that came after the close: told, not left waiting for a file nobody serves
+        if (st.pw) { for (const w of st.pw) w.rej(fail('cancel', 'stopped')); st.pw.clear(); }
+        st.wait.clear();
         SF.files.delete(st.id);
       }
     }
@@ -4846,6 +4967,7 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
         if (!st.got[i] || (i >= lo && i <= hi) || st.wait.has(i) || st.need.has(i) || now - (st.touch[i] || 0) < WIN.rest) continue;
         st.mem[i] = null; st.got[i] = 0; st.left++;
       }
+      if (st.part) for (const i of [...st.part.keys()]) if ((i < lo || i > hi) && !SF.runs.has(st.id + ':' + i) && ![...st.pw].some(w => w.i === i) && now - (st.touch[i] || 0) >= WIN.rest) partDrop(st, i); // ((1.1.13, stream2) a part out of the window too
     }
     let storeSet = null; // (the page's, given after the engine is made: setStreamStore)
     const sfStore = () => { const x = storeSet || host.streamStore; return cfOn && x && typeof x.put === 'function' ? x : null; };
@@ -4863,6 +4985,7 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
       st.bad = st.bad || e;
       for (const ws of st.wait.values()) for (const w of ws) w.rej(e);
       st.wait.clear();
+      if (st.pw) { for (const w of st.pw) w.rej(e); st.pw.clear(); } // ((1.1.13, stream2)
       if (st.wholeRej) { st.wholeRej(e); st.wholeRej = null; }
       sfTell(st, true);
     }
@@ -4892,6 +5015,128 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
       return n ? { files: n, bytes, totalBytes: size } : null;
     }
     function sfEmit() { if (!SF.emitT) SF.emitT = env.setTimeout(() => { SF.emitT = 0; emit(); }, 250); }
+    /* ---- ((1.1.13, stream2) PARTS: a piece's bytes as they come ----
+       The user (2026-12-17): "do it how youtube does it, fast loading, no stops" and "make it so that seeking through the
+       video is way faster, no long waits". A piece is 4 MiB: 24 s of a WAV stem, 2 minutes of an M4A. A start or a seek
+       that waited for each file's whole piece waited for ~50 MB on a project of ten tracks and a video (16 s on a line
+       just above what the song needs). Now a file streaming from the Worker is read by its BYTES: what a reader wants
+       that isn't here is asked as a RANGE of its piece (the Worker answers a Range on a piece with 206) — the bytes it
+       needs and a little more —, and every piece's bytes are kept as they come in its PART (its stored bytes in one
+       buffer, and the stretches that came), read with the account's key as AES-CTR (partPlain) before the piece is whole.
+       Once all of a piece's bytes are here it is checked (AES-GCM, its tag) and kept as ever (sfTake); a piece let go on
+       its way keeps what came — the next run brings only what is missing: nothing is fetched twice. A part holds the
+       account's own bytes, over TLS, not checked yet: should its piece fail the check once whole, it is fetched whole once
+       more, and a second failure says the file is bad, as any bad piece does. Parts are held in memory (PART.max; the
+       least lately used go first: fetched again when read again). A file kept on Drive (older accounts), or a browser
+       without AES-CTR: whole pieces, as before. */
+    const PART = { max: env.partBytes > 0 ? env.partBytes : 160 * MiB, min: 256 * 1024, ivs: new Map(), lat: 0.1, ranges: 0 };
+    const partsOn = st => st.src === 'cf' && !!st.part && !!(SF.ctx && SF.ctx.ctr) && !(st.noPart && st.noPart.size > 64);
+    function partUsed() { let n = 0; for (const st of SF.files.values()) if (st.part) for (const P of st.part.values()) n += P.len; return n; }
+    function partOf(st, i, make) {
+      let P = st.part ? st.part.get(i) : null;
+      if (!P && make && st.part) { const len = plainLen(st, i) + TAG; P = { c: new Uint8Array(len), len, segs: [], t: Date.now(), runs: 0 }; st.part.set(i, P); partTrim(); }
+      return P || null;
+    }
+    /* stretch [a, b) of piece i's stored bytes came: joined with the others, and the readers it was for told */
+    function partAdd(st, i, P, a, b) {
+      if (!(b > a)) return;
+      const s = P.segs;
+      let k = 0;
+      while (k < s.length && s[k][1] < a) k++;
+      let x = a, y = b, j = k;
+      while (j < s.length && s[j][0] <= y) { x = Math.min(x, s[j][0]); y = Math.max(y, s[j][1]); j++; }
+      s.splice(k, j - k, [x, y]);
+      P.t = Date.now();
+      partWake(st, i, P);
+    }
+    const partHas = (P, a, b) => !!P && (b <= a || P.segs.some(([x, y]) => x <= a && y >= b));
+    const partGot = P => (P ? P.segs.reduce((n, [x, y]) => n + y - x, 0) : 0);
+    /* the first byte from a on that isn't here (P.len: all of it is) */
+    function partNext(P, a) { if (!P) return a; for (const [x, y] of P.segs) { if (x > a) return a; if (y > a) a = y; } return Math.min(a, P.len); }
+    /* where the stretch missing at a ends: the next one that came, or the piece's end */
+    function partGapEnd(P, a, len) { if (!P) return len; for (const [x] of P.segs) if (x > a) return x; return P.len; }
+    function partDrop(st, i) { if (st.part) st.part.delete(i); }
+    /* over PART.max: parts nobody fetches nor waits for go, the least lately used first */
+    function partTrim() {
+      let used = partUsed();
+      if (used <= PART.max) return;
+      const all = [];
+      for (const st of SF.files.values()) if (st.part) for (const [i, P] of st.part) if (!P.runs && !SF.runs.has(st.id + ':' + i) && ![...st.pw].some(w => w.i === i)) all.push([P.t, st, i, P.len]);
+      all.sort((x, y) => x[0] - y[0]);
+      for (const [, st, i, len] of all) { if (used <= PART.max) break; partDrop(st, i); used -= len; }
+    }
+    /* the readers waiting for bytes of piece i that are here now (or the piece whole): told */
+    function partWake(st, i, P) {
+      if (!st.pw || !st.pw.size) return;
+      for (const w of [...st.pw]) if (w.i === i && (st.got[i] || partHas(P, w.x, w.y))) { st.pw.delete(w); w.res(); }
+    }
+    async function ivFor(id, i) {
+      const k = id + ':' + i;
+      let v = PART.ivs.get(k);
+      if (!v) { v = await ivOf(sub, id, i); if (PART.ivs.size > 4096) PART.ivs.clear(); PART.ivs.set(k, v); }
+      return v;
+    }
+    /* plain bytes [a, b) of piece i read from its part (a: a multiple of 16, and the stored bytes there came) — GCM's
+       keystream: the counter block IV ‖ 2 + a/16 (block 1 is the tag's), 32 bits of it counting */
+    async function partPlain(st, i, P, a, b) {
+      const iv = await ivFor(st.id, i), ctr = new Uint8Array(16), blk = 2 + a / 16;
+      ctr.set(iv);
+      ctr[12] = (blk >>> 24) & 255; ctr[13] = (blk >>> 16) & 255; ctr[14] = (blk >>> 8) & 255; ctr[15] = blk & 255;
+      return new Uint8Array(await sub.decrypt({ name: 'AES-CTR', counter: ctr, length: 32 }, SF.ctx.ctr, P.c.subarray(a, b)));
+    }
+    /* a piece whose bytes all came by parts: checked and kept as one that came whole (sfTake); one that fails the check is
+       fetched whole once more (its part dropped; st.noPart) before the file is said bad */
+    async function partDone(st, i, r) {
+      const P = st.part.get(i);
+      if (!P || st.got[i] || !partHas(P, 0, P.len)) return;
+      try { await sfTake(SF.ctx, st, i, P.c, r); }
+      catch (e) {
+        if (!e || e.cloud !== 'bad') throw e;
+        partDrop(st, i);
+        if (!st.noPart) st.noPart = new Set();
+        if (st.noPart.has(i)) throw e;
+        st.noPart.add(i);
+      }
+    }
+    /* ((1.1.13, stream2) the readers waiting for bytes (st.pw): the one to fetch for next — a COLD one (nothing just before
+       its bytes here: a start, a seek, a jump; or its player can't play where it is: urgent) before anything else, a
+       warm one (a player reading on) by its deadline as the background is. → { st, i, x, y, tier, k, range: true } or
+       null; o.cold: set true when a cold one waits (on its way or not) */
+    function sfWaitNext(o) {
+      let best = null;
+      for (const st of SF.files.values()) {
+        if (st.bad || !st.rec || !st.pw || !st.pw.size || !partsOn(st)) continue;
+        for (const w of st.pw) {
+          if (st.got[w.i]) continue;
+          const P = st.part.get(w.i), x = Math.floor(partNext(P, w.x) / 16) * 16;
+          if (x >= w.y) continue;
+          const tier = w.cold || st.urgent ? 0 : 0.5;
+          if (!tier && o) o.cold = true;
+          if (SF.runs.has(st.id + ':' + w.i) || (st.retry.get(w.i) || 0) > Date.now()) continue; // (on its way: sfFocus lets it go when it won't bring these soon)
+          const k = !tier ? -2e5 + w.t / 1e13 : st.pace ? keyAt(st, w.i * PIECE + x) : -1.5e5 + w.t / 1e13;
+          if (!best || k < best.k) best = { st, i: w.i, x, y: w.y, z: w.z || 0, tier, k, range: true };
+        }
+      }
+      if (best && !best.tier) { // (every cold reader of that piece: from the first byte any of them lacks — one run for them all)
+        const st = best.st, P = st.part.get(best.i);
+        for (const w of st.pw) { if (w.i !== best.i || !(w.cold || st.urgent)) continue; const xx = Math.floor(partNext(P, w.x) / 16) * 16; if (xx < w.y && xx < best.x) best.x = xx; }
+      }
+      if (best) best.y = sfRangeEnd(best.st, best.i, best.x, Math.max(best.y, best.z)); // ((1.1.13, stream2) z: as far as its reader will read on (readSome)
+      return best;
+    }
+    /* how far a range goes: from x, what was asked (to y) and enough more that the next reads find it here — about 2 s of
+       the file at its pace, at least PART.min — not into what came already; the rest of the gap when little is left.
+       ((1.1.13, stream2) A file with no pace yet (being opened: a header, an index, the box headers before an MP4's moov)
+       only what was asked and 64 KiB: sixteen files opening at once each took 256 KiB of a slow line for a 16-byte read —
+       a project could be played 1.4 s after it opened on a line just above the song's need; its sound comes by its pace) */
+    function sfRangeEnd(st, i, x, y) { // ((1.1.14) not rangeEnd: that name is Drive's Range header reader above, which this one hid from the uploads
+      const P = st.part.get(i), len = plainLen(st, i) + TAG, ge = partGapEnd(P, x, len), p = st.pace;
+      let z = Math.max(y, x + (p ? Math.max(PART.min, Math.round(p.bps * 2)) : 65536));
+      if (p && p.goal > i * PIECE + x && Date.now() - p.gt < 3000 && !sfHas(st, p.at, p.goal)) z = Math.max(y, Math.min(z, p.goal - i * PIECE + 65536)); // ((1.1.13, stream2) a goal waits: no further than it (the line is the goals' until all are here)
+      z = Math.min(ge, Math.ceil(z / 65536) * 65536);
+      if (ge - z < 131072) z = ge;
+      return Math.max(Math.min(ge, y), z);
+    }
 
     async function stream(keys, o) {
       o = o || {};
@@ -4916,7 +5161,7 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
             const n = pieceCount(e.size);
             st = { id: e.id, size: e.size, type: e.type, n, src: '', drive: '', rec: null, got: new Uint8Array(n), hashes: new Array(n), mem: store ? null : new Array(n), store, left: n,
               wait: new Map(), need: new Map(), at: 0, retry: new Map(), ears: new Set(), tellT: 0, isWhole: false, bad: null, closed: false, opened: Date.now(),
-              win: e.size > WIN.whole, keepAll: false, play: 0, touch: new Float64Array(n), urgent: false }; // ((1.1.11, video) a big file in memory: a window (WIN) — the store's are whole on the disk
+              win: e.size > WIN.whole, keepAll: false, play: 0, touch: new Float64Array(n), urgent: false, part: new Map(), pw: new Set() }; // ((1.1.13, stream2) part: piece → its bytes as they came; pw: readers waiting for bytes // ((1.1.11, video) a big file in memory: a window (WIN) — the store's are whole on the disk
             st.wholeP = new Promise((res, rej) => { st.wholeRes = res; st.wholeRej = rej; });
             st.wholeP.catch(() => {});
             SF.files.set(e.id, st);
@@ -4936,7 +5181,7 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
         }
         if (later.length) { // (where the rest of each file is: the account's list as known, else asked once)
           if (!fx || fx.uid !== ctx.uid || later.some(st => !recOf(fx, st.id))) await listIn(ctx, '');
-          ctx.fx = fx; ctx.key = fx.key;
+          ctx.fx = fx; ctx.key = fx.key; ctx.ctr = fx.ctr || null;
           for (const st of later) {
             const rec = recOf(fx, st.id);
             if (!rec || rec.size !== storedSize(st.size)) { sfFail(st, fail('missing', "It isn't whole in your account yet")); continue; }
@@ -4973,6 +5218,7 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
     /* The next piece to fetch: { st, i, tier } — 0 asked for, 1 read-ahead, 2 the rest; null: none now. A tier waits
        while one before it has pieces waiting or on their way (the whole line to the playhead). */
     function sfNext() {
+      if (paced()) return sfNextPaced(); // ((1.1.13, nopause) the order of need
       const now = Date.now();
       const free = (st, i) => i >= 0 && i < st.n && !st.got[i] && !SF.runs.has(st.id + ':' + i) && !((st.retry.get(i) || 0) > now);
       const open = (st, i) => i >= 0 && i < st.n && !st.got[i]; // (waiting, on its way or not)
@@ -4989,9 +5235,12 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
           if (free(st, i) && (!best || tier < best.tier || (tier === best.tier && t < best.t))) best = { st, i, tier, t };
         }
       }
-      if (best && best.tier > 0 && cold) return null; // ((1.1.11, video) a cold ask on its way: the line is its own until it is here
+      const wo = {}, wn = sfWaitNext(wo); // ((1.1.13, stream2) readers waiting for bytes: a cold one as a cold ask, a warm one as a warm ask
+      if (wn && !wn.tier && !(best && !best.tier)) return wn;
+      if (best && best.tier > 0 && (cold || wo.cold)) return null; // ((1.1.11, video) a cold ask on its way: the line is its own until it is here
       if (best) return best;
-      if (busy0) return null;
+      if (wn && !wo.cold) return wn;
+      if (busy0 || wo.cold) return null;
       for (const st of SF.files.values()) { // (read-ahead: one piece of each file at a time, in order — the line isn't split many ways)
         if (st.bad || !st.left || st.closed || !st.rec) continue;
         for (let k = 0; k <= (st.asked ? AHEAD : 0); k++) { // (before the player asked for anything: its first piece only)
@@ -5009,7 +5258,7 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
       if (bgs.size >= bgLanes) return null; // (the rest: a few at a time — enough to fill the line, few to let go when the player asks for another place)
       // ((1.1.11, cfreq2) the rest comes in batches: from i, the consecutive pieces not here nor on their way, up to the
       // Worker's batch (4), not past hi)
-      const span = (st, i, hi) => { const per = st.src === 'cf' ? downRun(SF.ctx) : 1; let c = 1; while (c < per && i + c <= hi && free(st, i + c)) c++; return c; };
+      const span = (st, i, hi) => { const per = st.src === 'cf' && !(st.part && st.part.has(i)) ? downRun(SF.ctx) : 1; let c = 1; while (c < per && i + c <= hi && free(st, i + c) && !(st.part && st.part.has(i + c))) c++; return c; }; // ((1.1.13, stream2) a piece with a part: on its own (only what it lacks)
       for (const st of SF.files.values()) { // (the rest: each file from its playhead on, then from its start)
         if (st.bad || !st.left || st.closed || !st.rec) continue;
         if (windowed(st)) { // ((1.1.11, video) a window: from its playhead, only as far ahead as it holds
@@ -5021,6 +5270,120 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
       }
       return null;
     }
+    /* ((1.1.13, nopause) sfNext when the page plays streamed files at a pace: a cold ask first (the oldest; while one is
+       on its way nothing else starts, as before); then whatever comes soonest by deadline (sfKey) — a warm ask or the
+       next piece of a file from where it plays (then from its start: what is behind it, last) — up to its window (the
+       website). { st, i, tier, k[, count] | [, range, x, y] } or null.
+       ((1.1.13, stream2) By BYTES where the file is read by its bytes (parts): a reader waiting for bytes is asked as a
+       range (a cold one first of all; a warm one by its deadline); the background brings each file's next missing byte
+       from where it plays, the soonest needed first, and — while what it brings is needed within NEAR s — only about 2 s
+       of that file a run (at least PART.min), so ten stems and a video share the line by need, not 4 MiB of one stem
+       (24 s of it) while the picture runs dry; further ahead, whole pieces and batches (fewer requests). How much is on
+       its way: enough to keep the line busy over an answer's delay (the line's rate × (its measured delay + 0.25 s)),
+       at most 6 answers — not one at a time: on a line with 150 ms to the Worker that left it idle between answers.) */
+    const NEAR = 15;
+    function sfNextPaced() {
+      const now = Date.now();
+      const free = (st, i) => i >= 0 && i < st.n && !st.got[i] && !SF.runs.has(st.id + ':' + i) && !((st.retry.get(i) || 0) > now);
+      let cold = null, coldBusy = false, best = null, order = 0;
+      for (const st of SF.files.values()) {
+        if (st.bad || !st.left || !st.rec) continue;
+        const asked = new Map(st.need);
+        for (const i of st.wait.keys()) if (!asked.has(i)) asked.set(i, 0);
+        for (const [i, t] of asked) {
+          if (i < 0 || i >= st.n || st.got[i]) continue;
+          if (!askTier(st, i)) { coldBusy = true; if (free(st, i) && (!cold || t < cold.t)) cold = { st, i, tier: 0, t, k: -2e5 }; continue; }
+          if (!free(st, i)) continue;
+          const k = st.pace ? (x => (x < 1e6 ? x : 0))(sfKey(st, i)) : -1.5e5 + t / 1e13; // (a warm ask of a file with no pace: before any background, as before; behind where its file plays: its pace is old — now)
+          if (!best || k < best.k) best = { st, i, tier: 0.5, k };
+        }
+      }
+      const wo = {}, wn = sfWaitNext(wo); // ((1.1.13, stream2) readers waiting for bytes
+      if (wn && !wn.tier && !cold) cold = wn;
+      if (cold) return cold;
+      if (coldBusy || wo.cold) return null;
+      const goals = sfGoals();
+      // ((1.1.13, stream2) while goals wait, a player reading on past its goal, or in a file played with no goal, waits too
+      // (a file being opened — no pace yet: its header, its index — never waits: the project opens first)
+      if (wn && (!goals.size || !wn.st.pace || (goals.has(wn.st) && wn.i * PIECE + wn.x < wn.st.pace.goal)) && (!best || wn.k < best.k)) best = wn;
+      // (what is on its way besides what a player asks for, and whether there is room for more)
+      const jobs = new Set();
+      let minK = Infinity, fly = 0;
+      for (const r of SF.runs.values()) {
+        if (r.dropped || r.tier < 0.5) continue;
+        jobs.add(r.job || r);
+        if (!r.st.got[r.i]) { fly += Math.max(0, r.len - r.got); const k = runKey(r); if (k < minK) minK = k; }
+      }
+      if (best && best.tier === 0.5 && jobs.size && best.k > 3 && best.k > minK + 4) best = null; // (a warm ask goes beside it only when it is needed within 3 s or not much later than what comes now)
+      const want = Math.max(2 * PART.min, Math.max(1e6, sfRate(3000)) * (PART.lat + 0.25));
+      // (enough on its way: only what is due within half a second goes beside it — ((1.1.13, stream2) a player reading on
+      // ahead (each track's window 3 s ahead) went at once whatever was on its way: ten tracks' ranges beside the video's
+      // shared the line ten ways, and the picture, two thirds of what the song needs, got a tenth: a stall's wheel a
+      // second after most seeks on a line just above the song's need)
+      // …and only as soon-needed as what comes now: answers on their way share the line evenly, so one for something
+      // needed later takes the line from what is needed first)
+      const full = fly >= want || jobs.size >= 6, near = x => x > -5e4 && x <= Math.max(minK, -1) + 1 && jobs.size < 10; // ((1.1.13, stream2) a full line: only what is needed within a second of what comes now — the background too, below (a file with no pace: never beside a full line)
+      if (full && !(best && near(best.k)) && goals.size) return null;
+      // (a batch: the next pieces of the same file while each is needed before the soonest piece of any other file)
+      const span = (st, i, hi, lim) => { const per = st.src === 'cf' ? downRun(SF.ctx) : 1; let c = 1; while (c < per && i + c <= hi && free(st, i + c) && !(st.part && st.part.has(i + c)) && (!st.pace || sfKey(st, i + c) <= lim)) c++; return c; };
+      let second = Infinity;
+      // ((1.1.13, stream2) a start or a seek waits for its first seconds (the page's wheel: its files' paces carry a GOAL,
+      // the byte it waits for): only what those goals lack comes, every file's side by side by how far into its goal it
+      // is (no lead, no margin) — the start needs them all — and nothing else until every goal is here (the user: "do it
+      // how youtube does it, fast loading"; "make it so that seeking through the video is way faster, no long waits")
+      for (const st of SF.files.values()) {
+        order++;
+        if (st.bad || !st.left || st.closed || !st.rec) continue;
+        if (goals.size && !goals.has(st)) continue;
+        const p = st.pace, from = p ? Math.max(0, Math.min(st.n - 1, Math.floor(p.at / PIECE))) : st.at, parts = partsOn(st);
+        const hi = goals.size ? Math.min(st.n - 1, Math.floor((p.goal - 1) / PIECE)) : windowed(st) ? Math.min(st.n - 1, Math.max(st.play, from) + Math.ceil(WIN.ahead / PIECE)) : st.n - 1;
+        let i = -1, x = 0;
+        for (let j = from; j <= hi; j++) {
+          if (!free(st, j)) continue;
+          if (parts) { // ((1.1.13, stream2) its first byte not here, from where it plays
+            const P = st.part.get(j), off = j === from && p ? Math.max(0, Math.floor((p.at - j * PIECE - 65536) / 16) * 16) : 0, xx = partNext(P, Math.min(off, P ? P.len : off));
+            if (P && xx >= P.len) continue;
+            x = Math.floor(xx / 16) * 16;
+          }
+          if (goals.size && j * PIECE + x >= p.goal) break; // ((1.1.13, stream2) all of its goal is here or on its way: nothing of it now (a 16-byte range past the goal was asked again and again while its piece's run came)
+          i = j; break;
+        }
+        if (i < 0 && !windowed(st) && !goals.size) for (let j = 0; j <= Math.min(from, st.n - 1); j++) { // (then what is behind where it plays)
+          if (!free(st, j)) continue;
+          if (parts) { const P = st.part.get(j), xx = partNext(P, 0); if (P && xx >= P.len) continue; x = Math.floor(xx / 16) * 16; }
+          i = j; break;
+        }
+        if (i < 0) continue;
+        const k = goals.size ? (i * PIECE + x - p.at) / p.bps : !p ? -1e5 + order : i < from || (i === from && parts && i * PIECE + x < p.at - 65536) ? 1e7 + i : parts ? keyAt(st, i * PIECE + x) : sfKey(st, i); // (no pace: first, in the order opened — something may wait for it whole)
+        if (!best || k < best.k) { if (best && best.tier === 2) second = Math.min(second, best.k); best = { st, i, x, tier: 2, k, hi: i >= from ? hi : from - 1 }; }
+        else second = Math.min(second, k);
+      }
+      if (best && best.tier === 2) {
+        const st = best.st, P = st.part && st.part.get(best.i), len = plainLen(st, best.i) + TAG;
+        if (partsOn(st) && !(st.noPart && st.noPart.has(best.i)) && (P || best.x > 0 || (best.k < NEAR && st.pace))) { // ((1.1.13, stream2) a run of bytes
+          const ge = partGapEnd(P, best.x, len);
+          let y = ge;
+          if (best.k < NEAR && st.pace) { y = Math.min(ge, Math.ceil((best.x + Math.max(PART.min, st.pace.bps * 2)) / 65536) * 65536); if (ge - y < 131072) y = ge; }
+          if (goals.size) y = Math.max(Math.min(ge, best.x + 16), Math.min(y, ge, Math.ceil((st.pace.goal - best.i * PIECE) / 65536) * 65536)); // ((1.1.13, stream2) no further than its goal
+          best.range = true; best.y = y;
+        } else best.count = span(best.st, best.i, best.hi, second);
+      }
+      return full && best && !near(best.k) ? null : best;
+    }
+    /* ((1.1.13, stream2) the files whose goal (a start's or a seek's first seconds: StreamFile.pace) isn't here yet — a goal
+       nobody said again for 3 s is let go (the page says it again while it waits: a page gone quiet never starves the rest) */
+    function sfGoals() {
+      const out = new Set(), now = Date.now();
+      for (const st of SF.files.values()) { const p = st.pace; if (p && p.goal > p.at && now - p.gt < 3000 && !st.bad && !st.closed && st.rec && st.left && !sfHas(st, p.at, p.goal)) out.add(st); }
+      return out;
+    }
+    /* ((1.1.13, stream2) a run on its way whose bytes its file needs within a second (by its pace): never let go for a cold
+       ask — after a seek, a track's read across a piece's edge (cold) let the video's next run go, and the picture, a
+       second ahead, ran dry and stopped the song a second after it started */
+    const soonRun = r => !!r.st.pace && !r.st.closed && paced() && runKey(r) < 1;
+    /* ((1.1.13, stream2) how soon what a run brings next is needed NOW, by its file's pace (its key when it was made goes
+       stale — and a start's goal ranks by seconds into the goal, not by deadline) */
+    const runKey = r => (r.st.pace ? (r.range ? keyAt(r.st, r.i * PIECE + r.x0 + r.got) : sfKey(r.st, r.i)) : r.k != null ? r.k : -1e5);
     /* Something asked for isn't here: the line is all its — background and read-ahead pieces on their way that are less
        than ¾ in are let go (asked again later), so it isn't one of sixteen sharing the line. */
     function sfFocus() {
@@ -5031,7 +5394,42 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
         for (const i of st.wait.keys()) if (!st.got[i]) { hot = true; if (!askTier(st, i)) cold = true; }
         if (cold) break;
       }
-      if (hot) for (const r of [...SF.runs.values()]) if (goable(r, cold ? 0 : 0.5)) sfLetGo(r);
+      // ((1.1.13, stream2) readers waiting for bytes: a cold one is a cold ask — and the run of its own piece that won't
+      // bring its bytes in a moment is let go for it (it keeps what came)
+      // ((1.1.13, stream2) …but a run that brings ANY cold reader's bytes in a moment stays: two readers of one piece (the
+      // video's player and its index, both at the moov) had each one's run let go for the other, again and again at once —
+      // the page froze)
+      const soon = Math.max(PART.min, sfRate(2000) * 0.3), keep = new Set(), drop = new Set();
+      for (const st of SF.files.values()) {
+        if (st.bad || !st.rec || !st.pw || !st.pw.size || !partsOn(st)) continue;
+        for (const w of st.pw) {
+          if (st.got[w.i]) continue;
+          const c = w.cold || st.urgent;
+          hot = true; if (c) cold = true;
+          const r = SF.runs.get(st.id + ':' + w.i);
+          if (!c || !r || r.dropped) continue;
+          const x = partNext(st.part.get(w.i), w.x);
+          if (x >= w.y) continue;
+          const pos = r.range ? r.x0 + r.got : r.got, end = r.range ? r.y0 : r.len;
+          if (pos <= x && x < end && x - pos <= soon) keep.add(r); // (it brings them in a moment)
+          else drop.add(r);
+        }
+      }
+      for (const r of drop) if (!keep.has(r)) sfLetGo(r);
+      if (hot && (cold || !paced())) for (const r of [...SF.runs.values()]) if (goable(r, cold ? 0 : 0.5) && !soonRun(r)) sfLetGo(r); // ((1.1.13, nopause) played at a pace: a warm ask takes its place by its deadline, nothing on its way is thrown away for it
+      // ((1.1.13, stream2) a start or a seek waits for its goals: everything else waits — the background on its way that
+      // isn't for a goal and would hold the line a while yet is let go (it keeps what came: the next run brings the rest).
+      // The user: "make it so that seeking through the video is way faster, no long waits"
+      const goals = sfGoals();
+      if (goals.size) {
+        const left = Math.max(PART.min, sfRate(2000) * 0.3);
+        for (const r of [...SF.runs.values()]) {
+          if (r.dropped || r.tier < 2 || r.len - r.got <= left) continue;
+          const p = goals.has(r.st) ? r.st.pace : null;
+          if (p && r.i >= Math.floor(p.at / PIECE) && r.i <= Math.floor((p.goal - 1) / PIECE)) continue; // (its own goal's piece)
+          sfLetGo(r);
+        }
+      }
     }
     function sfPump() {
       if (!SF.ctx) return;
@@ -5042,15 +5440,20 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
           const nx = sfNext();
           if (!nx || nx.tier === 2) return;
           let gave = false;
-          for (const r of SF.runs.values()) if (goable(r, nx.tier)) { sfLetGo(r); gave = true; break; }
+          if (nx.tier > 0 && paced()) { // ((1.1.13, nopause) a warm ask: in place of the piece on its way needed the latest, if that is later than it
+            let worst = null;
+            for (const r of SF.runs.values()) if (goable(r, nx.tier) && runKey(r) > nx.k && (!worst || runKey(r) > runKey(worst))) worst = r;
+            if (worst) { sfLetGo(worst); gave = true; }
+          } else for (const r of SF.runs.values()) if (goable(r, nx.tier)) { sfLetGo(r); gave = true; break; }
           if (!gave) return;
           continue;
         }
         const nx = sfNext();
         if (!nx) return;
-        if (nx.tier < 2) for (const r of [...SF.runs.values()]) if (goable(r, nx.tier)) sfLetGo(r); // (the line to the playhead)
-        if (nx.count > 1) sfFetchRun(nx.st, nx.i, nx.count); // ((1.1.11, cfreq2) the rest, a batch at a time
-        else sfFetch(nx.st, nx.i, nx.tier);
+        if (nx.tier < 2 && (nx.tier === 0 || !paced())) for (const r of [...SF.runs.values()]) if (goable(r, nx.tier) && !soonRun(r)) sfLetGo(r); // (the line to the playhead — (1.1.13, nopause) at a pace: for a cold ask only)
+        if (nx.range) sfFetchRange(nx.st, nx.i, nx.x, nx.y, nx.tier, nx.k); // ((1.1.13, stream2) bytes of a piece
+        else if (nx.count > 1) sfFetchRun(nx.st, nx.i, nx.count); // ((1.1.11, cfreq2) the rest, a batch at a time
+        else sfFetch(nx.st, nx.i, nx.tier, nx.k);
       }
     }
     function sfLetGo(r) {
@@ -5087,6 +5490,7 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
       if (r.dropped || st.got[i] || st.bad) return;
       st.got[i] = 1; st.hashes[i] = h; st.left--; st.retry.delete(i); st.need.delete(i);
       st.touch[i] = Date.now();
+      partDrop(st, i); partWake(st, i, null); // ((1.1.13, stream2) whole: its part goes, its readers read it whole
       const ws = st.wait.get(i);
       if (ws) { st.wait.delete(i); for (const w of ws) w.res(); }
       sfTrim(st); // ((1.1.11, video) a window: what it no longer needs goes
@@ -5101,10 +5505,11 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
       const job = { st, first: i0, end: i0 + count, cur: i0, stopAt: i0 + count, ac: typeof AC === 'function' ? new AC() : null, runs: [], dropped: false, cut: false };
       for (let k = 0; k < count; k++) {
         const i = i0 + k, key = st.id + ':' + i;
-        const r = { key, st, i, tier: 2, len: plainLen(st, i) + TAG, got: 0, ac: null, dropped: false, job };
+        const r = { key, st, i, tier: 2, len: plainLen(st, i) + TAG, got: 0, ac: null, dropped: false, job, k: sfKey(st, i) };
         SF.runs.set(key, r); job.runs.push(r);
       }
-      const go = { idle: 15000, signal: job.ac ? job.ac.signal : null, onBytes: (n, k) => { const r = job.runs[k]; if (r) r.got += n; } };
+      const go = { idle: 15000, signal: job.ac ? job.ac.signal : null, onBytes: (n, k) => { const r = job.runs[k]; if (r) r.got += n; sfRx(n); } };
+      if (partsOn(st)) go.x = { bufFor: k => { const P = partOf(st, i0 + k, true); return P ? P.c : null; }, into: (k, b, at, n) => { const P = st.part.get(i0 + k); if (P && P.c === b) partAdd(st, i0 + k, P, at, at + n); } }; // ((1.1.13, stream2) each piece readable as it comes; one cut on its way keeps what came
       (async () => {
         await cfGetRun(ctx, st.id, i0, count, st.size, go, async (k, c) => {
           const r = job.runs[k];
@@ -5130,11 +5535,15 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
         sfPump();
       });
     }
-    function sfFetch(st, i, tier) {
+    function sfFetch(st, i, tier, k) {
       const ctx = SF.ctx, key = st.id + ':' + i, AC = G.AbortController;
-      const r = { key, st, i, tier, len: plainLen(st, i) + TAG, got: 0, ac: typeof AC === 'function' ? new AC() : null, dropped: false };
+      let P = partsOn(st) && !(st.noPart && st.noPart.has(i)) ? partOf(st, i, false) : null;
+      if (P && P.segs.length) { const x = partNext(P, 0); return sfFetchRange(st, i, x, partGapEnd(P, x, P.len), tier, k); } // ((1.1.13, stream2) some of it came: only what is missing
+      if (!P && partsOn(st) && !(st.noPart && st.noPart.has(i))) P = partOf(st, i, true);
+      const r = { key, st, i, tier, len: plainLen(st, i) + TAG, got: 0, ac: typeof AC === 'function' ? new AC() : null, dropped: false, k: k != null ? k : sfKey(st, i) };
       SF.runs.set(key, r);
-      const go = { idle: 15000, onBytes: n => { r.got += n; }, signal: r.ac ? r.ac.signal : null };
+      if (P) P.runs++;
+      const go = { idle: 15000, onBytes: n => { r.got += n; sfRx(n); }, signal: r.ac ? r.ac.signal : null, x: P ? { buf: P.c, at: 0, into: (at, n) => partAdd(st, i, P, at, at + n), onHead: sfLat } : { onHead: sfLat } }; // ((1.1.13, stream2) readable as it comes (its part)
       (async () => {
         const c = await pieceFrom(ctx, st, i, go);
         if (r.dropped) return;
@@ -5148,11 +5557,42 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
         const t = G.setTimeout(() => sfPump(), Math.min(5000, 250 * Math.pow(2, Math.min(5, n - 1))) + 5);
         if (t && typeof t.unref === 'function') t.unref();
       }).finally(() => {
+        if (P) P.runs--;
         if (SF.runs.get(key) === r) SF.runs.delete(key);
         if (!r.dropped && st.got[i]) st.tries = 0;
         sfPump();
       });
     }
+    /* ((1.1.13, stream2) stored bytes [x, y) of piece i (a reader's part of it, or what a piece let go on its way lacks):
+       a range of the piece, into its part; the piece checked and kept once all of it came */
+    function sfFetchRange(st, i, x, y, tier, k) {
+      const ctx = SF.ctx, key = st.id + ':' + i, AC = G.AbortController, P = partOf(st, i, true);
+      if (!P) return sfFetch(st, i, tier, k);
+      const r = { key, st, i, tier, x0: x, y0: y, len: y - x, got: 0, ac: typeof AC === 'function' ? new AC() : null, dropped: false, k: k != null ? k : keyAt(st, i * PIECE + x), range: true };
+      SF.runs.set(key, r);
+      P.runs++; PART.ranges++;
+      const go = { idle: 15000, onBytes: n => { r.got += n; sfRx(n); }, signal: r.ac ? r.ac.signal : null, x: { buf: P.c, at: x, into: (at, n) => partAdd(st, i, P, at, at + n), onHead: sfLat } };
+      (async () => {
+        if (y > x) await cfRange(ctx, st.id, i, x, y, go); // (nothing missing: only checked and kept)
+        if (r.dropped) return;
+        await partDone(st, i, r);
+      })().catch(e => {
+        if (r.dropped) return;
+        if (e && (e.cloud === 'cancel' || e.cloud === 'auth')) { if (SF.ctx === ctx) sfFresh(); return; }
+        if (e && e.cloud === 'bad') { badIds.add(st.id); sfFail(st, e); return; }
+        const n = (st.tries = (st.tries || 0) + 1), wait = Math.min(5000, 250 * Math.pow(2, Math.min(5, n - 1)));
+        st.retry.set(i, Date.now() + wait);
+        const t = G.setTimeout(() => sfPump(), wait + 5);
+        if (t && typeof t.unref === 'function') t.unref();
+      }).finally(() => {
+        P.runs--;
+        if (SF.runs.get(key) === r) SF.runs.delete(key);
+        if (!r.dropped && (st.got[i] || partHas(P, x, y))) st.tries = 0;
+        sfPump();
+      });
+    }
+    /* ((1.1.13, stream2) the time to an answer's first byte, as measured (s): how much is kept on its way (sfNextPaced) */
+    function sfLat(ms) { if (ms >= 0 && ms < 30000) PART.lat = PART.lat * 0.8 + (ms / 1000) * 0.2; }
     /* Piece i is asked for (on: false — no longer: the player went elsewhere). Its own (tier 0), and where the playhead is. */
     function sfNeed(st, i, on) {
       if (!Number.isSafeInteger(i) || i < 0 || i >= st.n) return;
@@ -5169,9 +5609,10 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
       sfPump();
     }
     /* bytes [a, b) of a stream, as soon as their pieces are here */
-    async function sfRead(st, a, b, signal) {
+    async function sfRead(st, a, b, signal, upTo) {
       a = Math.max(0, Math.min(st.size, Math.floor(a))); b = Math.max(a, Math.min(st.size, Math.floor(b)));
       if (b === a) return new Uint8Array(0);
+      if (partsOn(st)) return sfReadPart(st, a, b, signal, upTo); // ((1.1.13, stream2) by its bytes
       const first = Math.floor(a / PIECE), last = Math.floor((b - 1) / PIECE);
       if (!st.got[first]) { st.at = first; st.asked = true; }
       for (let round = 0; ; round++) { // ((1.1.11, video) a window may have let a piece go meanwhile: again until all are here
@@ -5223,6 +5664,94 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
       }
       return out;
     }
+    /* ((1.1.13, stream2) sfRead of a file read by its bytes (PARTS, above): the pieces that are whole are read as ever;
+       of the others, the bytes the read needs — here in their part, or waited for (st.pw: { i, x, y, t, cold }), which
+       the line brings next (sfWaitNext: a cold one first of all) — read with the key as AES-CTR */
+    async function sfReadPart(st, a, b, signal, upTo) {
+      const first = Math.floor(a / PIECE), last = Math.floor((b - 1) / PIECE);
+      st.asked = true;
+      if (!st.got[first]) st.at = first;
+      for (let round = 0; ; round++) {
+        if (st.bad) throw st.bad;
+        const mine = [], now = Date.now();
+        for (let i = first; i <= last; i++) {
+          st.touch[i] = now;
+          if (st.got[i]) continue;
+          const s = i * PIECE, x = Math.floor((Math.max(a, s) - s) / 16) * 16, y = Math.min(b, s + plainLen(st, i)) - s, P = st.part.get(i);
+          if (P && partHas(P, x, y)) { P.t = now; continue; }
+          // cold: nothing just before it here (a start, a seek, a jump) — warm: a player reading on
+          const before = x > 0 ? !!P && partNext(P, Math.max(0, x - 16)) >= x : i > 0 && (st.got[i - 1] || partHas(st.part.get(i - 1), plainLen(st, i - 1) - 16, plainLen(st, i - 1)));
+          mine.push({ i, x, y, z: upTo > b ? Math.min(upTo, s + plainLen(st, i)) - s : 0, t: now, cold: !before, res: null, rej: null }); // (z: the range asked goes on to there — the reader waits only for y)
+        }
+        if (!mine.length) break;
+        if (signal && signal.aborted) throw fail('cancel', 'stopped');
+        const waits = mine.map(w => new Promise((res, rej) => { w.res = res; w.rej = rej; st.pw.add(w); }));
+        let off = null;
+        if (signal) {
+          off = () => {
+            for (const w of mine) if (st.pw.delete(w)) w.rej(fail('cancel', 'stopped'));
+            // ((1.1.13, stream2) a run made for readers that all gave up (a seek elsewhere) is background now: it may be let go
+            // for what is needed (it went on for seconds after a seek, a 4 MiB range of the old place beside the new one's)
+            for (const w of mine) { const r = SF.runs.get(st.id + ':' + w.i); if (r && !r.dropped && r.tier < 2 && ![...st.pw].some(v => v.i === w.i) && !st.wait.has(w.i) && !st.need.has(w.i)) { r.tier = 2; r.k = st.pace ? keyAt(st, w.i * PIECE + (r.range ? r.x0 + r.got : r.got)) : r.k; } }
+            sfPump();
+          };
+          signal.addEventListener('abort', off, { once: true });
+        }
+        sfPump();
+        try { await Promise.all(waits); } finally { if (off) signal.removeEventListener('abort', off); }
+        if (round > 40) throw fail('server', SAY.odd);
+      }
+      const out = new Uint8Array(b - a), store = st.store;
+      for (let i = first; i <= last; i++) {
+        const s = i * PIECE, from = Math.max(a, s), to = Math.min(b, s + plainLen(st, i));
+        if (st.got[i]) {
+          if (store) {
+            if (typeof store.read !== 'function') throw fail('server', SAY.odd);
+            const u = await store.read(st.id, from, to), v = u instanceof Uint8Array ? u : new Uint8Array(u);
+            if (v.length !== to - from) throw fail('server', SAY.odd);
+            out.set(v, from - a);
+            continue;
+          }
+          const m = st.mem[i];
+          if (m) { out.set(new Uint8Array(await m.slice(from - s, to - s).arrayBuffer()), from - a); continue; }
+        } else {
+          const P = st.part.get(i), x = Math.floor((from - s) / 16) * 16;
+          if (P && partHas(P, x, to - s)) { const u = await partPlain(st, i, P, x, to - s); out.set(u.subarray(from - s - x), from - a); continue; }
+        }
+        return sfReadPart(st, a, b, signal, upTo); // (let go meanwhile — a window, the parts' limit: again)
+      }
+      return out;
+    }
+    function sfHas(st, a, b) {
+      const i0 = Math.max(0, Math.floor(Math.max(0, a) / PIECE)), i1 = Math.min(st.n - 1, Math.floor((Math.max(a + 1, b) - 1) / PIECE));
+      for (let i = i0; i <= i1; i++) {
+        if (st.got[i]) continue;
+        const s0 = i * PIECE, P = st.part && st.part.get(i); // ((1.1.13, stream2) or those bytes of its part
+        if (!P || !partHas(P, Math.floor((Math.max(a, s0) - s0) / 16) * 16, Math.min(Math.max(a + 1, b), s0 + plainLen(st, i)) - s0)) return false;
+      }
+      return true;
+    }
+    async function sfReadSome(st, a, b, signal, min) {
+      a = Math.max(0, Math.min(st.size, Math.floor(+a || 0))); b = Math.max(a, Math.min(st.size, Math.floor(+b || 0)));
+      const first = Math.min(b, a + (min > 0 ? min : 65536));
+      if (first <= a) return new Uint8Array(0);
+      if (!sfHas(st, a, first)) await sfRead(st, a, first, signal, b); // (the range asked: all it wants — it waits for its first bytes only)
+      return sfRead(st, a, Math.max(first, sfHereEnd(st, a, b)), signal);
+    }
+    /* ((1.1.13, stream2) the end of the bytes here in one stretch from a (≤ b): whole pieces, then a part's bytes that came */
+    function sfHereEnd(st, a, b) {
+      let e = a;
+      for (let i = Math.floor(a / PIECE); e < b && i < st.n; i++) {
+        const s0 = i * PIECE, len = plainLen(st, i);
+        if (st.got[i]) { e = s0 + len; continue; }
+        const P = st.part && st.part.get(i);
+        if (!P) break;
+        const x = Math.floor((Math.max(e, s0) - s0) / 16) * 16, y = Math.min(len, partNext(P, x));
+        if (y > e - s0) e = s0 + y;
+        if (y < len) break;
+      }
+      return Math.min(b, e);
+    }
     /* What the page keeps as a track's file while it streams (see above). */
     class StreamFile {
       constructor(st, name, lastModified, type) {
@@ -5242,6 +5771,22 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
         sfPump();
       }
       read(a, b, signal) { return sfRead(this.st, a, b, signal); }
+      /* ((1.1.13, nopause) its pace while the song plays it: { bps — its bytes a second of playing (at the song's speed),
+         at — the byte where it plays, safe — s before its bytes are played that they must be here, lead — s its pieces
+         go ahead of others' needed at the same moment (the audio's) } (null: none) — the line serves files by need */
+      pace(o) {
+        const st = this.st, was = st.pace;
+        st.pace = o && o.bps > 0 ? { bps: +o.bps, at: Math.max(0, Math.min(st.size, +o.at || 0)), safe: Math.max(0, +o.safe || 0), lead: Math.max(0, +o.lead || 0), goal: Math.max(0, Math.min(st.size, Math.floor(+o.goal || 0))), gt: Date.now() } : null; // ((1.1.13, stream2) goal: the byte a start or a seek waits for (see sfNextPaced, sfGoals), 0: none; gt: when it was said
+        if (!was !== !st.pace || (was && st.pace && (Math.floor(was.at / PIECE) !== Math.floor(st.pace.at / PIECE) || !was.goal !== !st.pace.goal))) sfPump(); // (a new piece where it plays, a goal set or gone: the order may change)
+      }
+      /* ((1.1.13, stream2) bytes from a on, as soon as some are here: [a, e) with e the end of what is here in one stretch
+         from a (up to b), once at least the first `min` bytes (64 KiB, or to b) are — a player's next request finds the
+         rest. The website's service worker answers the video with this: its first bytes, an MP4's moov at its end, a
+         seek's first frames came only once all of a 1 MiB answer was here (the video's first answer took 1.7 s of a slow
+         line while the tracks opened, before its index could even be asked for) */
+      readSome(a, b, signal, min) { return sfReadSome(this.st, a, b, signal, min); }
+      /* ((1.1.13, nopause) whether bytes [a, b) are here now (nothing asked for) */
+      has(a, b) { return sfHas(this.st, a, b); }
       /* ((1.1.11, video) its player can't play where it is (a seek, a stall, its first frame): what it asks for goes as
          a cold ask does — before the other players' reading on (they have seconds of it already) */
       urgent(on) { const st = this.st; on = !!on; if (st.urgent === on) return; st.urgent = on; if (on) for (const i of st.need.keys()) sfAsk(st, i, 0); sfPump(); }
@@ -5372,12 +5917,78 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
         }
       }
     }
+    /* ---- ((1.1.13, thumbs) a video's preview pictures (see THUMBS above) ----
+       The maker's name in a claim: this device's own (kept in its storage, the same in all its windows and after a restart:
+       a claim of its own it left unfinished is its own to go on with). */
+    const K_THUMBS_BY = 'map-cloud-thumbs-by';
+    const thumbsMe = () => { let d = ls.get(K_THUMBS_BY); if (typeof d !== 'string' || !/^[A-Za-z0-9_-]{8,40}$/.test(d)) { d = rnd(12); ls.set(K_THUMBS_BY, d); } return d; };
+    const thumbsOk = () => filesOn && !!session && !fOff;
+    /* thumbsOf(video content id, { fresh }) → thumbsState (above) as the map says — as known here, or (fresh) asked of the
+       account first; null: no account files on this page (signed out, files off), or not a content id. */
+    async function thumbsOf(vcid, o) {
+      const k = thumbsKey(vcid);
+      if (!k || !thumbsOk()) return null;
+      const ctx = newCtx();
+      if (o && o.fresh) await mapIn(ctx, null, true);
+      return thumbsState(ctx.fm.map[k], thumbsMe(), env.now());
+    }
+    /* thumbsClaim(video content id) → true: this device makes them now (its claim is in the account's map — new, renewed,
+       or one gone stale taken over); false: they are made already, or another device is making them. Thrown: no account
+       (as a sync's errors: 'net', 'auth' …). */
+    async function thumbsClaim(vcid) {
+      const k = thumbsKey(vcid);
+      if (!k || !thumbsOk()) throw fail('input', "Files don't travel on this page");
+      const ctx = newCtx(), me = thumbsMe();
+      await mapIn(ctx, null, true);
+      const was = thumbsState(ctx.fm.map[k], me, env.now());
+      if (was.state === 'done' || (was.state === 'making' && !was.mine && !was.stale)) return false;
+      ctx.fm.map[k] = { id: vcid, size: 0, type: THUMBS_MAKING, name: me + ' ' + Math.round(env.now()) };
+      await flush(ctx); // (written on the newest rev only; another device's claim that got there first wins the merge)
+      const now = thumbsState(ctx.fm.map[k], me, env.now());
+      return now.state === 'making' && now.mine;
+    }
+    /* thumbsPut(video content id, bytes (Uint8Array | Blob)) → { entry (the map's, made), sent (this device's bytes went
+       up) }: sent once — another device's made ones already in the map are kept (and come back here, sent false). */
+    async function thumbsPut(vcid, bytes) {
+      const k = thumbsKey(vcid);
+      if (!k || !thumbsOk()) throw fail('input', "Files don't travel on this page");
+      const file = bytes instanceof BlobC ? bytes : new BlobC([bytes], { type: THUMBS_TYPE });
+      if (!(file.size > 0) || file.size > 32 * MiB) throw fail('input', 'Those pictures are no file to keep');
+      const ctx = newCtx(), me = thumbsMe();
+      await mapIn(ctx, null, true);
+      let st = thumbsState(ctx.fm.map[k], me, env.now());
+      if (st.state === 'done' && !st.mine) return { entry: st.entry, sent: false };
+      if (!fx || fx.uid !== ctx.uid || !fx.key) await listIn(ctx, '');
+      ctx.fx = fx; ctx.key = fx.key;
+      const id = await contentIdOf(sub, file);
+      ctx.alive();
+      if (st.state === 'done' && st.entry.id === id) return { entry: st.entry, sent: false };
+      await sendFile(ctx, file, id, () => {});
+      await mapIn(ctx, null, true); // (made meanwhile by another device: theirs stays, these bytes go with the next clean-up)
+      st = thumbsState(ctx.fm.map[k], me, env.now());
+      if (st.state === 'done' && !st.mine) return { entry: st.entry, sent: true };
+      ctx.fm.map[k] = { id, size: file.size, type: THUMBS_TYPE, name: me + ' ' + Math.round(env.now()) };
+      await flush(ctx);
+      st = thumbsState(ctx.fm.map[k], me, env.now());
+      return { entry: st.entry, sent: true };
+    }
+    /* thumbsGet(entry (thumbsState's), { signal }) → Uint8Array — the pictures' file from the account (fetchNow's way: its
+       pieces checked, the whole checked by its content id). Thrown: { cloud, message } as fetchNow says why. */
+    async function thumbsGet(entry, o) {
+      const e = entry ? mapEntry(entry) : null;
+      if (!e || !(e.size > 0)) throw fail('input', "Those aren't pictures in your account");
+      const key = 'thumbs.mapt|' + e.size + '|0'; // (a file key fetchNow takes; what it is comes with it, as for a voicebank's pack)
+      const r = await fetchNow([key], { entries: { [key]: e }, signal: o && o.signal, stopped: o && o.stopped });
+      const f = r.files.get(key);
+      if (!f) { const why = r.failed.get(key) || "It didn't come"; throw fail(why === 'stopped' ? 'cancel' : /connection|reach/i.test(why) ? 'net' : 'server', why); }
+      return new Uint8Array(await f.arrayBuffer());
+    }
     /* ((1.1.9) fetchNow's way) A Drive request whose only time limit is SILENCE: nothing come for idle ms — no answer
        yet, or no more of its bytes — and it is given up (slow), however long the whole takes on a line shared by many
        pieces (a byte keeps coming there). The stall is told BEFORE the request is aborted, so what aborting it throws
        is never taken for another failure. outer: fetchNow's own signal (another project opened): 'cancel'. A browser
        that can't read a body bit by bit: the whole at once (its silence watched until the answer comes). */
-    function fetchIdle(url, init, idle, onBytes, outer, want) { // (want: (1.1.10, cf) the length the answer should have — known, its bytes go straight into one buffer: a piece is held once, not twice)
+    function fetchIdle(url, init, idle, onBytes, outer, want, x) { // (want: (1.1.10, cf) the length the answer should have — known, its bytes go straight into one buffer: a piece is held once, not twice) ((1.1.13, stream2) x: { buf, at — that buffer from there (a piece's part), into(at, n) — told as each bit is in it, onHead(ms) — the answer's first byte came after ms })
       const G1 = typeof globalThis !== 'undefined' ? globalThis : {}, ac = typeof G1.AbortController === 'function' ? new G1.AbortController() : null;
       return new Promise((res, rej) => {
         let last = Date.now(), over = false, rd = null;
@@ -5388,14 +5999,16 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
         if (iv && typeof iv.unref === 'function') iv.unref();
         if (outer) { if (outer.aborted) { onOuter(); return; } outer.addEventListener('abort', onOuter); }
         (async () => {
+          const t0 = Date.now();
           const r = await env.fetch(url, Object.assign({}, init, ac ? { signal: ac.signal } : {}));
           last = Date.now();
+          if (x && x.onHead) x.onHead(last - t0);
           if (!(r.status === 206 || r.status === 200)) return { r, bytes: null };
           if (!(r.body && typeof r.body.getReader === 'function')) return { r, bytes: new Uint8Array(await r.arrayBuffer()) };
           rd = r.body.getReader();
           const cl = want > 0 && Number(r.headers.get('Content-Length')) === want ? want : 0;
           if (cl) {
-            const out = new Uint8Array(cl);
+            const at0 = x && x.buf ? x.at || 0 : 0, out = x && x.buf && x.buf.length >= at0 + cl ? x.buf.subarray(at0, at0 + cl) : new Uint8Array(cl);
             let k = 0;
             for (;;) {
               const { done: end, value } = await rd.read();
@@ -5403,7 +6016,9 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
               if (end) break;
               if (value && value.length) {
                 if (k + value.length > cl) return { r, bytes: new Uint8Array(0) }; // (more than it said: not a piece)
-                out.set(value, k); k += value.length; last = Date.now(); if (onBytes) onBytes(value.length);
+                out.set(value, k);
+                if (x && x.into && x.buf && out.buffer === x.buf.buffer) x.into(at0 + k, value.length); // ((1.1.13, stream2) readable now
+                k += value.length; last = Date.now(); if (onBytes) onBytes(value.length);
               }
             }
             return { r, bytes: k === cl ? out : out.subarray(0, k) };
@@ -5428,7 +6043,7 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
        as soon as it is whole, and awaited (its decrypting holds the reading a moment, not the line). The same silence
        watch as fetchIdle (idle ms), outer: an AbortSignal (cancel). check(r) throws for an answer that isn't one. A batch
        cut part way: what came whole was handed on; the rest is thrown ('net'). onBytes(n): bytes as they come. */
-    function fetchRun(url, init, lens, idle, outer, check, onPiece, onBytes) {
+    function fetchRun(url, init, lens, idle, outer, check, onPiece, onBytes, x) { // ((1.1.13, stream2) x: { bufFor(k) — the buffer piece k of the batch goes into (its part), into(k, at, n) }
       const G1 = typeof globalThis !== 'undefined' ? globalThis : {}, ac = typeof G1.AbortController === 'function' ? new G1.AbortController() : null;
       return new Promise((res, rej) => {
         let last = Date.now(), over = false, rd = null;
@@ -5445,13 +6060,16 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
           let said = '';
           try { said = String(r.headers.get('X-Lengths') || ''); } catch (e) {}
           if (said !== lens.join(',')) { stop(); throw fail('net', SAY.net, { slow: true }); } // (not the batch asked for)
-          let k = 0, at = 0, buf = new Uint8Array(lens[0]);
+          const bufOf = j => { const b = x && x.bufFor ? x.bufFor(j) : null; return b && b.length === lens[j] ? b : new Uint8Array(lens[j]); };
+          let k = 0, at = 0, buf = bufOf(0);
           const take = async v => {
             while (v.length) {
               if (k >= lens.length) throw fail('net', SAY.net, { slow: true }); // (more than it said)
               const n = Math.min(v.length, lens[k] - at);
-              buf.set(v.subarray(0, n), at); at += n; v = v.subarray(n);
-              if (at === lens[k]) { const piece = buf; k++; at = 0; buf = k < lens.length ? new Uint8Array(lens[k]) : null; await onPiece(k - 1, piece); last = Date.now(); if (over) return; }
+              buf.set(v.subarray(0, n), at);
+              if (x && x.into) x.into(k, buf, at, n); // ((1.1.13, stream2) readable now
+              at += n; v = v.subarray(n);
+              if (at === lens[k]) { const piece = buf; k++; at = 0; buf = k < lens.length ? bufOf(k) : null; await onPiece(k - 1, piece); last = Date.now(); if (over) return; }
             }
           };
           if (!(r.body && typeof r.body.getReader === 'function')) await take(new Uint8Array(await r.arrayBuffer()));
@@ -5519,6 +6137,7 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
       const used = new Set();
       for (const k of live) { if (map[k]) used.add(map[k].id); if (cids.has(k)) used.add(cids.get(k)); }
       if (banksLive) for (const bk of banksLive.keys()) if (map[bk] && map[bk].cid) used.add(map[bk].cid); // ((1.1.10) the packs of the voicebanks the projects sing with
+      for (const k of Object.keys(map)) { const v = thumbsVid(k); if (v && used.has(v) && map[k] && map[k].id) used.add(map[k].id); } // ((1.1.13, thumbs) a used video's preview pictures
       for (const id of fx.list.keys()) { if (used.has(id)) delete F.since[id]; else if (!F.since[id]) F.since[id] = now; }
       for (const id of Object.keys(F.since)) if (!fx.list.has(id)) delete F.since[id];
       F.checked = now; F.used = fv.used;
@@ -5956,6 +6575,13 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
          bankPack(singerId, { onProgress, signal, force }) → Promise<Blob>; bankOf(singerId) → its entry or null (above) */
       bankPack: (singerId, o) => bankPack(singerId, o),
       bankOf: singerId => bankOf(singerId),
+      /* ((1.1.13, thumbs)) a video's preview pictures, by the video's content id (above): thumbsOf(vcid, { fresh }) →
+         { state, mine, stale, entry } | null; thumbsClaim(vcid) → whether this device makes them; thumbsPut(vcid, bytes) →
+         { entry, sent }; thumbsGet(entry, { signal }) → Uint8Array */
+      thumbsOf: (vcid, o) => thumbsOf(vcid, o),
+      thumbsClaim: vcid => thumbsClaim(vcid),
+      thumbsPut: (vcid, bytes) => thumbsPut(vcid, bytes),
+      thumbsGet: (entry, o) => thumbsGet(entry, o),
       /* ((1.1.10, cloudfirst) the desktop app) which of these file keys the account holds whole (inAccount above) */
       inAccount: (keys, o) => inAccount(keys, o),
       /* ((1.1.10, cf)) streamed files (stream above): stream(keys) → { files: Map key → StreamFile, failed }; streamNeed(cid,
@@ -5963,6 +6589,13 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
          on); canStream: the account is on the Worker and files travel on this page */
       stream: (keys, o) => stream(keys, o),
       streamNeed(cid, i, on) { const st = SF.files.get(cid); if (st) sfNeed(st, i, on); },
+      /* ((1.1.13, stream2)) the desktop's cache asks for a piece's bytes before it is whole (main.js cloud:read): what is
+         here from a on as soon as some is (StreamFile.readSome) — null: this file isn't read by its bytes (whole pieces) */
+      streamSome(cid, a, b, signal) { const st = SF.files.get(cid); return st && !st.bad && !st.closed && partsOn(st) ? sfReadSome(st, a, b, signal) : Promise.resolve(null); },
+      /* ((1.1.13, nopause)) the smart start: streamPlan(files, { rate, ms, margin }) → { wait, rate, bytes, first, pieces }
+         (sfPlan); streamRate(ms) — the line's bytes a second, as measured over the last ms (0: not known) */
+      streamPlan: (files, o) => sfPlan(files, o),
+      streamRate: ms => sfRate(ms),
       /* ((1.1.10, cf)) another project is open: the streams of files it doesn't play stop (keep: their content ids go on)
          — kept on the disk, they go on where they were when opened again; kept in memory (the website), they go */
       streamClose(keep) {
@@ -5972,6 +6605,7 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
           for (const r of [...SF.runs.values()]) if (r.st === st) sfLetGo(r);
           if (st.mem && st.size <= keepFile() && !st.bad) { // ((1.1.11, cfreq2) a small one stays for the session (what it has of it): opened again, nothing is fetched again
             for (const ws of st.wait.values()) for (const w of ws) w.rej(fail('cancel', 'stopped'));
+            if (st.pw) { for (const w of st.pw) w.rej(fail('cancel', 'stopped')); st.pw.clear(); } // ((1.1.13, stream2 review) and those waiting for bytes (parts), as those waiting for pieces: never left waiting (sfKeepTrim may let the file go at once)
             st.wait.clear(); st.need.clear(); st.closed = true; st.kept = Date.now();
             continue;
           }
@@ -6062,6 +6696,8 @@ html.tx-edit .tipped[data-tx],html.tx-edit .tipped:has(>[data-tx]){display:block
     mergeMap, keyParts, storedSize, contentIdOf: file => contentIdOf(globalThis.crypto.subtle, file), PIECE,
     // ((1.1.10, websing) voicebanks: a singer's map key, the singers a project's OpenUtau-engine tracks name, a .ustx's)
     bankKey, bankSingersOf, ustxSingers, cleanMap,
+    // ((1.1.13, thumbs) a video's preview pictures in the map: their key, and what an entry of it says
+    thumbsKey, thumbsState, THUMBS_TYPE, THUMBS_MAKING,
     // ((1.1.10, cloudfirst) the look for news: what it compares
     revsOf, newsOf,
     // ((1.1.10, cf) the Worker's transport and its address as CLOUD_CFG.cf has it
@@ -6390,6 +7026,9 @@ const MAP_TEXTS = {
   "set.lyrTxt": "Shows the words of a .txt file in place of the score's, line by line, in time with the notes.",
   "set.lrc": "Shows the lines of an .lrc file as the main lyrics, in time with the audio. Projects keep it.",
   "set.stopTo": "Where the song goes when you pause or it ends. The Stop button always goes back to the start.",
+  "play.pausedCall": "Paused for a call",
+  "play.pausedUnplug": "Paused: headphones unplugged",
+  "play.pausedSystem": "Paused by your device",
   "set.loop": "Plays the part from Start to End over and over. Times are minutes:seconds or seconds.",
   "set.loopKeys": "Or Shift-drag along the progress bar, or press [ and ].",
   "set.freeSpeed": "Turns off syncing so each track can have its own speed. Sync (S) lines them up again.",
@@ -7164,7 +7803,7 @@ const tx = MAPTexts.t;
   </section>
 </main>
 
-<div id="seek"><span id="time">0:00 / 0:00</span><div id="sbar"><div id="loopBand" hidden></div><div id="sbuf" hidden></div><div id="fill"></div><div id="thumbPos"><div id="thumb"></div></div></div></div>
+<div id="seek"><span id="time">0:00 / 0:00</span><div id="sbar"><div id="loopBand" hidden></div><div id="sbuf" hidden></div><div id="fill"></div><div id="thumbPos"><div id="thumb"></div></div></div><div id="seekPrev" aria-hidden="true"><canvas width="160" height="90"></canvas><span> </span></div></div>
 
 <div id="railBg" aria-hidden="true"></div>
 <nav id="rail" aria-label="Controls">
@@ -8402,7 +9041,7 @@ function tmwSeekHands(a, box) {
   });
   box.addEventListener('pointermove', e => {
     if (U.drag === 'wait') { if (Math.abs(lpoint(e).x - U.x0) > 6) start(e); return; }
-    if (U.drag && dragging) go(e);
+    if (U.drag && dragging) { if (typeof DRAGV === 'object') DRAGV.move = true; go(e); } // ((1.1.13, stream2) a move: the picture only (dragPeek), the place when let go
   });
   const end = e => {
     if (U.drag === 'wait') { U.drag = false; if (e.type === 'pointerup') { start(e); if (U.drag) { U.drag = false; endDrag(); } } return; } // (cancelled: the list scrolled — nothing)
@@ -10766,12 +11405,29 @@ function offGone() {
    PCM files (WAV, AIFF) are read straight from their bytes at the context's rate — no decoding at all; at another rate
    each window goes through the browser's own resampler (decodeAudioData of that stretch as a float WAV, with a margin on
    each side, cut on whole frames of both rates so the windows join sample-exact). */
-const FEED = { all: new Set(), t: 0, q: [], busy: 0, lanes: 10, ahead: 20, delay: null, reads: 0 };
+const FEED = { all: new Set(), t: 0, q: [], busy: 0, lanes: 10, calm: 4, ahead: 20, aheadS: 40, delay: null, reads: 0, recent: [], recentS: 0 };
+/* ((1.1.13, stream2) the user (2026-12-17): "make it so that seeking through the video is way faster, no long waits" —
+   a seek back, or to a place played a moment ago, is instant: the windows at the last places the song was at before its
+   jumps (FEED.recent, song clock) are kept — FEED.recentS s from each, when the memory has room for them beside the
+   window ahead (feedAheadNow) — and reads not needed soon (FEED_CALM s) take FEED.calm lanes at most (feedNext) */
+const FEED_CALM = 1.5, FEED_RECENT = 3;
+function feedRecent(pos) {
+  if (!(pos >= 0) || !FEED.all.size) return;
+  FEED.recent = [pos, ...FEED.recent.filter(p => Math.abs(p - pos) > 2)].slice(0, FEED_RECENT);
+}
+/* ((1.1.13, nopause) a track streaming from the account is made into sound further ahead (up to FEED_AHEAD_S s, as the
+   memory allows): what its stream has here costs nothing to read and convert, and the song never waits for a window of
+   it whose bytes are here; its windows further than FEED_NEAR s ahead are read only once their bytes are here, so a
+   read never sits on a lane waiting for the line (its pieces come by need: cloudsync.js StreamFile.pace) */
+const FEED_AHEAD_S = 40, FEED_NEAR = 1; // ((1.1.13, stream2) 1 s, was 3: reads 1-3 s ahead waiting for the line sat on every lane (ten tracks, ten lanes) while a track whose bytes were here waited for one — the song's clock stood a second with its bytes here; the line brings them by need anyway (StreamFile.pace)
 /* memory for every track's window together (bytes), and so how far ahead each track's goes */
 const feedBudget = () => (IS_TOUCH || (navigator.deviceMemory || 8) <= 4 ? 48 : 160) * 1048576;
 function feedAheadNow() {
-  const n = Math.max(1, FEED.all.size), bps = actx.sampleRate * 4; // (two channels of 16 bits)
-  return Math.max(3, Math.min(20, feedBudget() / (n * bps) - FEED_BEHIND));
+  const n = Math.max(1, FEED.all.size), bps = actx.sampleRate * 4, per = feedBudget() / (n * bps); // (two channels of 16 bits)
+  FEED.recentS = Math.max(0, Math.min(3, (per - FEED_BEHIND - 8) / FEED_RECENT - 0.5)); // ((1.1.13, stream2) the recent places' windows, when at least 8 s ahead stay
+  const rec = FEED.recentS >= 0.5 ? FEED_RECENT * (FEED.recentS + 0.5) : (FEED.recentS = 0);
+  FEED.aheadS = Math.max(3, Math.min(FEED_AHEAD_S, per - FEED_BEHIND - rec)); // ((1.1.13, nopause) streamed tracks: further, as the memory allows
+  return Math.max(3, Math.min(20, per - FEED_BEHIND - rec));
 }
 const gcd = (a, b) => { a = Math.round(a); b = Math.round(b); while (b) [a, b] = [b, a % b]; return a; };
 /* a file's bytes a … b (a Blob or File; a streamed file reads its own pieces) */
@@ -11326,14 +11982,14 @@ async function feedOpen(a, file) {
   }
   if (!I.frames) return null;
   const sr = actx.sampleRate, len = I.rate === sr ? I.frames : Math.round(I.frames * sr / I.rate);
-  const ch = !T ? 4 : T.byEnd ? 16 : 8; // (blocks a read: PCM in small reads — the first sound after a seek soonest —, compressed in bigger ones: what a decoder needs before a stretch is decoded again with every read; Ogg's pages are a second each)
+  const ch = !T ? 4 : T.byEnd ? 16 : 4; // (blocks a read: PCM in small reads — the first sound after a seek soonest —, compressed in bigger ones: what a decoder needs before a stretch is decoded again with every read; Ogg's pages are a second each) ((1.1.13, stream2) compressed 4, as PCM: a seek's first read decodes half as much — measured the most of a local seek's time —, and reads not needed at once go together anyway, up to ~3 s (feedNext)
   return { a, file, I, T, how, sr, len, ch, nb: Math.ceil(len / FEED_BLK), st: new Uint8Array(Math.ceil(Math.ceil(len / FEED_BLK) / ch)), live: new Set(), bytes: 0, gone: false, err: 0 };
 }
 /* where a track's window lies now: [from, to) in its own frames, soonest first, and what is kept (a little more) */
 function feedSpans(F) {
   const a = F.a, sr = F.sr, len = F.len, clk = ENG.playing ? engNow() : ENG.pausedAt;
   const sp = Math.max(0.25, (FREE.on ? a._spd || 1 : 1) * (ENG.playing ? ENG.speed : ENG.user)), cur = Math.floor(trackPos(a, clk) * sr);
-  const fl = Math.max(0, Math.floor(trackFloor(a) * sr)), ah = Math.ceil(FEED.ahead * sp * sr), bh = Math.ceil(FEED_BEHIND * sp * sr);
+  const fl = Math.max(0, Math.floor(trackFloor(a) * sr)), ah = Math.ceil((F.file.streamed ? FEED.aheadS : FEED.ahead) * sp * sr), bh = Math.ceil(FEED_BEHIND * sp * sr);
   const out = [];
   const put = (x, y) => { x = Math.max(x, fl, 0); y = Math.min(y, len); if (y > x) out.push([x, y]); };
   if (a.loop && len > fl) { // (a track that loops on itself: the window goes round)
@@ -11345,7 +12001,10 @@ function feedSpans(F) {
   } else { put(cur, cur + ah); put(cur - bh, cur); }
   const F0 = ENG.from; // (a jump planned for a moment still to come — Loop a section's —: where it lands, too)
   if (ENG.playing && F0 && F0.pre) { const k = Math.floor(trackPos(a, F0.pos) * sr); put(k, k + Math.ceil(2 * sr)); }
-  return { want: out, cur, sp };
+  // ((1.1.13, stream2) the windows at the recent places (FEED.recent): kept if they are here, never read for that
+  const rest = [];
+  if (FEED.recentS > 0) for (const p of FEED.recent) { const k = Math.floor(trackPos(a, p) * sr), x = Math.max(k - Math.ceil(0.5 * sp * sr), fl, 0), y = Math.min(len, k + Math.ceil(FEED.recentS * sp * sr)); if (y > x) rest.push([x, y]); }
+  return { want: out, cur, sp, rest };
 }
 /* the soonest-needed reads of every track first (a read: F.ch blocks), and what fell out of each window let go */
 function feedPump() {
@@ -11356,12 +12015,17 @@ function feedPump() {
   for (const F of FEED.all) {
     if (F.gone || !F.a._node) continue;
     const span = FEED_BLK * F.ch;
-    const { want, cur, sp } = feedSpans(F), keep = new Set();
-    if (F.file.streamed) feedStreamAt(F, cur);
+    const { want, cur, sp, rest } = feedSpans(F), keep = new Set();
+    for (const [x, y] of rest) for (let c = Math.floor(x / span); c * span < y; c++) keep.add(c); // ((1.1.13, stream2) the recent places' windows stay
+    const far = F.file.streamed && typeof F.file.has === 'function'; // ((1.1.13, nopause) see FEED_NEAR
+    if (F.file.streamed) feedStreamAt(F, cur, sp);
     want.forEach(([x, y], k) => {
       for (let c = Math.floor(x / span); c * span < y; c++) {
         keep.add(c);
-        if (!F.st[c]) asks.push({ F, c, t: k === 0 || c * span >= cur ? Math.max(0, c * span - cur) / (F.sr * sp) : 60 + k }); // (behind the playhead: after everything ahead)
+        if (F.st[c]) continue;
+        const t = k === 0 || c * span >= cur ? Math.max(0, c * span - cur) / (F.sr * sp) : 60 + k; // (behind the playhead: after everything ahead)
+        if (far && t > FEED_NEAR && !F.file.has(feedByteAt(F, c * span, -1), feedByteAt(F, Math.min(F.len, (c + 1) * span), 1))) continue;
+        asks.push({ F, c, t });
       }
     });
     for (const c of F.live) { // (the window moved on: what is out of it goes)
@@ -11381,11 +12045,15 @@ function feedPump() {
 /* the next reads in line, while lanes are free (a read done frees one: the next goes at once) */
 function feedNext() {
   const q = FEED.q || [];
-  while (FEED.busy < FEED.lanes && q.length) {
+  // ((1.1.13, stream2) reads not needed within FEED_CALM s (the window ahead filling) take FEED.calm lanes at most: the
+  // decoder isn't full of them when a seek comes — its reads (needed now) start at once and get the device to themselves;
+  // measured on 30 local tracks, a seek 2.5 s after another waited 300-680 ms behind ten big reads of the old place)
+  while (q.length && FEED.busy < (q[0].t < FEED_CALM ? FEED.lanes : FEED.calm)) {
     const x = q.shift(), F = x.F;
     if (F.gone || F.st[x.c]) continue;
     let m = 1; // (not needed within a second: with the chunks after it that are missing too, in one read — up to ~3 s of sound)
     if (x.t > 1) { const most = Math.max(1, Math.floor(32 / F.ch)); while (m < most && x.c + m < F.st.length && !F.st[x.c + m] && q.some(y => y.F === F && y.c === x.c + m)) m++; }
+    else if (x.t <= 0 && F.ch <= 4 && x.c + 1 < F.st.length && !F.st[x.c + 1] && q.some(y => y.F === F && y.c === x.c + 1)) m = 2; // ((1.1.13, stream2) the playhead's read and the one after it, together: what the clock needs to go on (G.res) in one decode, not two
     feedRead(F, x.c, m);
   }
 }
@@ -11393,13 +12061,32 @@ const feedPoke = () => { clearTimeout(FEED.t); FEED.t = setTimeout(feedPump, 0);
 /* (1.1.12, engine1) a track streaming from the account: its stream holds a window around where the song is in it (playAt —
    the website lets go of pieces far from it), and what it asks for goes first while the song waits for its sound here
    (urgent: the clock stands, ENG.held, and this track's window at the playhead isn't here) */
-function feedStreamAt(F, cur) {
-  const f = F.file, T = F.T, I = F.I, n = Math.max(0, Math.floor(cur * I.rate / F.sr));
-  let byte = 0;
-  if (!T) byte = I.dataAt + Math.min(n, I.frames) * I.bpf;
-  else { let lo = 0, hi = T.n; const s = n + T.delay; while (lo < hi) { const m = (lo + hi) >> 1; if (T.at[m + 1] <= s) lo = m + 1; else hi = m; } byte = T.off[Math.min(T.n - 1, lo)]; }
+function feedStreamAt(F, cur, sp) {
+  const f = F.file, T = F.T, I = F.I, byte = feedByteAt(F, cur, 0);
   if (typeof f.playAt === 'function') f.playAt(byte);
+  // ((1.1.13, nopause) its pace: the bytes a second it plays at the song's speed (a compressed file: on average), with 1 s
+  // to spare and a lead of 4 s over the picture's pieces needed at the same moment (the picture waits before the sound)
+  // ((1.1.13, stream2) while a start or a seek waits for its first seconds (bufWait): no lead — every file's first seconds
+  // are needed together — and a goal, the byte that wait needs (cloudsync.js: only goals come until all are here)
+  // ((1.1.13, stream2) …and paused (a project just opened, a seek while paused): the first seconds a Play there needs are
+  // its goal too — the line brings every file's first seconds before anything else, so Play starts at once (the brief:
+  // "fetch the first seconds of every file as soon as a project is OPENED")
+  const gS = bufGoalS(), wait = gS > 0, goal = wait ? feedByteAt(F, Math.min(F.len, Math.max(0, cur) + Math.ceil(gS * Math.max(0.25, sp || 1) * F.sr)), 1) : 0;
+  // ((1.1.13, stream2) no lead over the picture any more: the song stops TOGETHER now (the wheel), so a picture left short
+  // stops the sound as well — after a seek on a line just above the song's need the audio's 4 s lead starved the picture
+  // (its first second only) and a stall's wheel came a second later, 8 of 10 seeks
+  if (typeof f.pace === 'function') f.pace({ bps: (T ? f.size / Math.max(0.001, I.frames / I.rate) : I.bpf * I.rate) * Math.max(0.25, sp || 1), at: byte, safe: 1, lead: 0, goal });
   if (typeof f.urgent === 'function') { const c = Math.floor(Math.max(0, cur) / (FEED_BLK * F.ch)); f.urgent(!!(wantPlay && ENG.held && F.st[c] !== 2)); }
+}
+/* ((1.1.13, nopause) the byte of a fed track's file its frame `fr` (the context's rate) is in — side −1: where a read of
+   the sound from there starts (a compressed file: its packets before, that the decoder needs first), +1: where it ends */
+function feedByteAt(F, fr, side) {
+  const T = F.T, I = F.I, n = Math.max(0, Math.floor(fr * I.rate / F.sr));
+  if (!T) return Math.min(F.file.size, I.dataAt + Math.min(n, I.frames) * I.bpf + (side > 0 ? 512 * I.bpf : side < 0 ? -512 * I.bpf : 0)); // (the resampler's margin)
+  let lo = 0, hi = T.n; const s = n + T.delay;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (T.at[m + 1] <= s) lo = m + 1; else hi = m; }
+  const k = side < 0 ? Math.max(0, lo - (T.pre || 0)) : side > 0 ? Math.min(T.n, lo + 2) : Math.min(T.n - 1, lo);
+  return k >= T.n ? F.file.size : T.off[k];
 }
 /* one read: blocks of chunks c … c + m − 1 made into sound and handed to the track's player, a chunk at a time */
 async function feedRead(F, c, m) {
@@ -11915,6 +12602,7 @@ function engJump(pos, xf, when) {
   pos = Math.max(-audioOffset, pos);
   if (!ENG.playing) { ENG.pausedAt = pos; if (FREE.on) freeReset(pos); return 0; }
   const ct = actx.currentTime, t = Math.max(ct + 0.03, ENG.from ? ENG.from.t : 0, when || 0); // (not before a pending start, see engStop)
+  if (typeof feedRecent === 'function') { feedRecent(engNow(ct)); feedRecent(pos); } // ((1.1.13, stream2) where it was and where it goes: their windows kept a while (a seek back is instant)
   const pre = when ? { pos: engNow(ct), t: ct, sp: ENG.speed } : null;
   ENG.seq++;
   freePost('jump', pos, engFrame(t), false, xf || 0.02);
@@ -12092,12 +12780,15 @@ function engVideoSync() {
    starting — that's what made playback race at the start and then jump. */
 async function engLaunch(start, keep) {
   const tok = ++playToken;
+  const why = BUF.next || 'start'; // ((1.1.13, stream2) what this start is: a Play, a seek, the song going on after a stall
+  BUF.next = '';
   launching = tok;
   wantPlay = true;
   sinkWake(true); // (the real sound device, should the page be on the stand-in one: see sinkWake)
   videoFree(); // (a start or a seek of the video that was on its way: this start takes over)
   const done = () => { if (launching === tok) launching = 0; refreshTrackStates(); };
   if (ENG.playing) engStop();
+  if (why === 'seek' && typeof feedRecent === 'function') { feedRecent(ENG.pausedAt); feedRecent(start - audioOffset); } // ((1.1.13, stream2) where it was and where it goes: their windows kept a while
   refreshTrackStates();
   const t0 = performance.now();
   while (ENG.pending && performance.now() - t0 < 180000) { // pre-load: every track decoded
@@ -12106,18 +12797,21 @@ async function engLaunch(start, keep) {
   }
   if (!tracks.some(a => a._node)) { wantPlay = false; say("Couldn't prepare the audio"); return done(); }
   ENG.pausedAt = start - audioOffset;
-  if (FEED.all.size && !(await feedWait(ENG.pausedAt, tok, 1500))) return done(); // ((1.1.12, engine1) every track's window at the start here first — a moment, as a rule; not in time: the start goes all the same and the clock waits for them, all together)
   const vid = hasVideo && !!bg.getAttribute('src'), late = vid && videoWaits(start + vsync.go * rate); // (late: it comes in later; the audio starts without it. By the test videoWaiting uses while playing: in the last moment before its entrance it no longer waits there, so this is an ordinary start with the video — else nothing would time it at all)
   const useVid = vid && !late && (!vidDur() || start + videoOffset < vidDur() - 0.3);
   // Safari: a video that the tap has just started (startAll) stays started — paused there, it may not be let to start again
   // without another tap. So there it goes as it always did: put a little earlier, started at once, and it closes in afterwards.
   const held = useVid && VID_HELD;
   let learn = false;
-  if (useVid) {
+  if (useVid) { // ((1.1.13, stream2) the picture is put in place first: it loads while the sound's bytes come
     VW.on = false;
     if (held) { if (!bg.paused) bg.pause(); vsync.hold = Infinity; } // (a start while it plays: it waits at its place, as the sound does, and nothing else starts it until this start does — videoGo below)
     setVideoRate(rate);
     videoSeekTo(held ? start + videoOffset : Math.max(0, start + videoOffset - (0.06 + LIM.d + outLatency()) * rate)); // (held: exactly where it starts, nothing is put earlier or later to make up for a delay)
+  }
+  if (!(await bufWait(start, tok, why))) return done(); // ((1.1.13, stream2) what streams: its first seconds here, the wheel meanwhile
+  if (FEED.all.size && !(await feedWait(ENG.pausedAt, tok, 1500))) return done(); // ((1.1.12, engine1) every track's window at the start here first — a moment, as a rule; not in time: the start goes all the same and the clock waits for them, all together)
+  if (useVid) {
     const ready = await waitVideoReady(tok, 3000); // ((1.1.11) as long as for any video: one streaming from the account no longer holds the song up for 20 s — it joins in as its data comes
     vidWaitTick();
     if (tok !== playToken) return done();
@@ -12163,7 +12857,160 @@ async function engLaunch(start, keep) {
   const until = held ? songUntil(start) : 0; // (s until the start is heard, by the clock the picture runs on, now that the sound has its time)
   if (held && !VW.on) videoGo(until - vsync.go + Math.max(0, -(start + videoOffset)) / rate, learn); // (VW.on: its number was changed while this got ready, and it comes in later now — videoWaiting has it. The part added: a start in the last moment before a late video's entrance — it stands on its first frame, and moves when its entrance is heard, that much after `start` is; nothing for any other start)
   evs.leadUntil = useVid ? performance.now() + Math.max(0, held ? until : songUntil(start)) * 1000 + 3000 : 0; // (3 s from when both are going: Safari's video goes at once, so there from when the sound is heard)
+  BUF.lastGo = performance.now(); bufArm(); // ((1.1.13, stream2) a stall from here on: the wheel
   done();
+}
+/* ---- (1.1.13, stream2) Streaming like YouTube: a fast start, no stops, ONE loading wheel ----
+   The user (2026-12-17): "make streaming have NO pauses, especially with large video files, if youtube can do it, the
+   audio player can as well", then "try to not put a very long wait at the start as well, do it how youtube does it, fast
+   loading, no stops" and "just make it a loading wheel, like youtube". (The first round's planned wait — up to a minute
+   with a countdown — is gone.) Every start waits only for what it needs, with the wheel in the middle of the picture (of
+   the stage when there is no video: #vidWait, vidWaitTick) when that takes more than a moment:
+   - Play: about 2 s of every streamed file at the start place (BUF_START) — the line fetched the first seconds of each
+     file as the project opened (their paces: feedStreamAt, videoPace), so that is there already as a rule;
+   - a seek into what isn't here: about 1 s there (BUF_SEEK);
+   - a stall — the line too slow for the song: the sound (the engine's clock stands for a streamed track's window whose
+     bytes aren't here) or the picture (the video ran out of data) — the song stops TOGETHER, sound and picture in step,
+     the wheel spins, and it goes on BY ITSELF once BUF_STALL s are in AND, at the rate the line is measured at, it would
+     not run dry again right away (cloudsync.js streamPlan: the wait that would carry it to the end) — that last part
+     CAPPED at a few seconds (bufCap), so a wheel is short, as YouTube's is, never a minute-long countdown.
+   The picture's pieces are in the line's order like the sound's (cloudsync.js: earliest deadline first, by bytes). */
+var BUF = { on: false, why: '', at: 0, t0: 0, next: '', waits: [], stalls: [], heldAt: 0, wt: 0, lastGo: 0, n: 0, goalS: 0, tok: 0 }; // (var: vidWaitTick may ask before this line has run) (goalS: the seconds a wait waits for — its files' paces carry them as goals)
+const PLAN_GO = 0.3;
+const BUF_START = 2, BUF_SEEK = 1, BUF_STALL = 3;
+/* ((1.1.13, stream2) the seconds from where each streamed file is that its pace carries as a goal (cloudsync.js: only goals
+   come until all are here): a start's or a seek's wait — what it waits for —, and while paused what a Play there needs */
+const bufGoalS = () => (BUF.on && BUF.goalS > 0 ? BUF.goalS : !wantPlay && !launching ? BUF_START + 0.25 : 0);
+/* the website's read-ahead window for big streamed files (bytes), by the device's memory: see acctMake's streamWindow */
+function streamAheadFor(touch) {
+  const gb = Math.max(0.5, Math.min(8, +navigator.deviceMemory || 4)), MB = 1048576;
+  return touch ? Math.max(64 * MB, Math.min(192 * MB, Math.round(gb * 32) * MB)) : Math.max(256 * MB, Math.min(768 * MB, Math.round(gb * 96) * MB));
+}
+/* every streamed file a start at song time `start` plays, its pace set for that place → the files */
+function streamPaceAll(start) {
+  const out = [], sp = Math.max(0.25, ENG.user || 1);
+  for (const F of FEED.all) {
+    if (F.gone || !F.file || !F.file.streamed || typeof F.file.pace !== 'function') continue;
+    const at = Math.max(trackPos(F.a, start - audioOffset), trackFloor(F.a), 0);
+    if (at * F.sr >= F.len && !F.a.loop) continue; // (over by then)
+    feedStreamAt(F, Math.floor(Math.min(at * F.sr, F.len - 1)), sp * (FREE.on ? F.a._spd || 1 : 1));
+    out.push(F.file);
+  }
+  if (hasVideo && bg.getAttribute('src') && bgFile && bgFile.streamed) { // ((1.1.13, stream2) its length from its player, or from its own index before that
+    const vt = start + videoOffset, X = vidIndex(bgFile), d = bg.duration > 0 && isFinite(bg.duration) ? bg.duration : X ? X.dur : 0;
+    if (vt >= 0 && vt < d && videoPace(vt)) out.push(bgFile);
+  }
+  return out;
+}
+const streamPlanAt = (start, o) => (typeof CLOUD === 'object' && CLOUD && typeof CLOUD.streamPlan === 'function' ? (fs => (fs.length ? CLOUD.streamPlan(fs, o) : null))(streamPaceAll(start)) : null);
+const bufStreams = () => vidStreamed() || [...FEED.all].some(F => !F.gone && F.file && F.file.streamed);
+/* whether every streamed file a start at song time `start` plays has `s` seconds from there here: a track's bytes (its
+   window's, the packets a decoder needs before it included), the video's frames (what its player holds: buffered) */
+function bufHas(start, s) {
+  for (const F of FEED.all) {
+    if (F.gone || !F.file || !F.file.streamed || typeof F.file.has !== 'function') continue;
+    const at = Math.max(trackPos(F.a, start - audioOffset), trackFloor(F.a), 0), sp = Math.max(0.25, (FREE.on ? F.a._spd || 1 : 1) * (ENG.user || 1));
+    const x = Math.floor(at * F.sr);
+    if (x >= F.len && !F.a.loop) continue; // (over by then)
+    const y = Math.min(F.len, x + Math.ceil(s * sp * F.sr));
+    if (y > x && !F.file.has(feedByteAt(F, x, -1), feedByteAt(F, y, 1))) return false;
+  }
+  if (vidStreamed() && bg.getAttribute('src') && !bg.error && !VWT.fill) {
+    const d = bg.duration, vt = start + videoOffset;
+    if (!(d > 0)) return false; // (not even its index yet)
+    if (vt >= 0 && vt < d - 0.3) {
+      if (bg.seeking || bg.readyState < 3) return false;
+      const want = Math.min(s * (rate || 1), d - vt - 0.2), b = bg.buffered;
+      let ok = bg.readyState >= 4 && s <= BUF_SEEK; // (its player says it can play on: enough for a seek)
+      for (let k = 0; k < b.length && !ok; k++) if (b.start(k) <= vt + 0.1 && b.end(k) >= vt + want) ok = true;
+      if (!ok) return false;
+    }
+  }
+  return true;
+}
+/* ((1.1.13, stream2) a seek's first second, and up to a second more on a line that carries the song with little to spare
+   (measured: its bytes a second over what every streamed file needs at its pace) — on a line 10 % over the song's need,
+   a second in at the new place ran dry again a second after the seek (the picture's player wants more ahead than that):
+   two wheels, the second one longer. From 1.6 × the need on, 1 s */
+function bufSeekMore() {
+  const r = typeof CLOUD === 'object' && CLOUD && typeof CLOUD.streamRate === 'function' ? CLOUD.streamRate(8000) : 0;
+  let need = 0;
+  for (const F of FEED.all) { const st = !F.gone && F.file && F.file.streamed && F.file.st; if (st && st.pace) need += st.pace.bps; }
+  if (vidStreamed() && bgFile.st && bgFile.st.pace) need += bgFile.st.pace.bps;
+  return r > 0 && need > 0 ? Math.max(0, Math.min(1, (1.6 - r / need) * 2)) : 0;
+}
+/* how long a stall's wheel waits at most for the line to carry the rest (s): a few seconds — a little longer when it
+   stalled again lately, as YouTube's buffer grows */
+const bufCap = () => { const now = Date.now(), n = BUF.stalls.filter(t => now - t < 120000).length; return Math.min(8, 3 + 1.5 * Math.max(0, n - 1)); };
+/* a start's wait for what streams (tok: the start's; a newer one ends it) → false: the start was taken over */
+async function bufWait(start, tok, why) {
+  if (!bufStreams()) return true;
+  const goal = why === 'stall' ? BUF_STALL : why === 'seek' ? BUF_SEEK + bufSeekMore() : BUF_START, t0 = performance.now();
+  streamPaceAll(start); // (every file's line from that place: its pieces come first)
+  if (bufHas(start, goal) && why !== 'stall') return true;
+  const rec = { why, at: start, t0: Date.now(), ms: 0 };
+  if (VID_HELD && hasVideo && bg.getAttribute('src') && !bg.paused) bg.pause(); // (the picture waits too — Safari's goes on: it may not start again without a tap)
+  BUF.on = true; BUF.why = why; BUF.at = start; BUF.t0 = t0; BUF.goalS = goal + 0.25; BUF.tok = tok;
+  streamPaceAll(start); // (now with their goals: only those come until all are here)
+  vidWaitTick();
+  let paced = performance.now();
+  try {
+    for (;;) {
+      if (tok !== playToken) return false;
+      const waited = (performance.now() - t0) / 1000;
+      if (bufHas(start, goal)) {
+        if (why !== 'stall' || waited >= bufCap()) break;
+        const p = streamPlanAt(start, { ms: 8000 }); // (a stall: on once the line, as measured, carries the rest — or the cap is reached)
+        if (!p || (p.wait !== null && p.wait <= PLAN_GO)) break;
+      } else if (waited > 60) break; // (nothing came for a minute: it goes — the engine waits for its windows, as ever)
+      // ((1.1.13, stream2) the goals told again now and then: the video's index may have come meanwhile (videoPace: its
+      // keyframe's byte), and cloudsync.js lets a goal go that nobody said again for a while)
+      if (performance.now() - paced > 500) { paced = performance.now(); streamPaceAll(start); }
+      await sleep(50);
+    }
+  } finally {
+    // ((1.1.13, stream2) a newer start's wait may have begun meanwhile (a second seek while this one waited): its state stays
+    if (BUF.tok === tok) {
+      BUF.on = false; BUF.goalS = 0; BUF.tok = 0;
+      if (tok === playToken) streamPaceAll(start); // (the goals gone: the line back to every file's need)
+    }
+    rec.ms = Date.now() - rec.t0;
+    BUF.waits.push(rec); if (BUF.waits.length > 60) BUF.waits.shift();
+    vidWaitTick();
+  }
+  return true;
+}
+/* while playing something streamed: a stall of the sound — the engine's clock standing (ENG.held) for a streamed
+   track whose bytes at the playhead aren't here — stops the song with the wheel (bufStall) */
+function bufArm() { if (!BUF.wt && wantPlay && bufStreams()) BUF.wt = setTimeout(bufWatch, 100); }
+function bufWatch() {
+  BUF.wt = 0;
+  if (!wantPlay || !bufStreams()) { BUF.heldAt = 0; return; }
+  if (!launching && !BUF.on && ENG.playing && ENG.held && bufShort()) {
+    const now = performance.now();
+    if (!BUF.heldAt) BUF.heldAt = now;
+    else if (now - BUF.heldAt > 150) { BUF.heldAt = 0; bufStall(); }
+  } else BUF.heldAt = 0;
+  bufArm();
+}
+/* a streamed track whose window at the playhead lacks its bytes (not a slow decode: that is over in a moment) */
+function bufShort() {
+  const clk = engNow();
+  for (const F of FEED.all) {
+    if (F.gone || !F.file || !F.file.streamed || typeof F.file.has !== 'function') continue;
+    const x = Math.max(0, Math.floor(trackPos(F.a, clk) * F.sr));
+    if (x >= F.len) continue;
+    if (!F.file.has(feedByteAt(F, x, -1), feedByteAt(F, Math.min(F.len, x + Math.ceil(0.5 * F.sr)), 1))) return true;
+  }
+  return false;
+}
+/* the line couldn't keep up: the song stops together, the wheel spins, it goes on by itself (bufWait 'stall') */
+function bufStall() {
+  if (!wantPlay || launching || BUF.on || performance.now() - BUF.lastGo < 600) return;
+  BUF.stalls.push(Date.now()); if (BUF.stalls.length > 40) BUF.stalls.shift();
+  BUF.n++;
+  BUF.next = 'stall';
+  engLaunch(songTime(), FREE.on);
 }
 /* Resolves true once the video has its frames at the new position (seeked, enough data to
    play), false after `ms`. */
@@ -12377,10 +13224,12 @@ function loadVideo(f) {
   artVis(); // (1.0.25: the song's cover steps aside: a video always wins — (1.1.11, video) once a streamed one has a frame to show: VWT.poster)
   applyAmbient();
   bgClear.hidden = false;
-  if (f && f.streamed && !f.url) { vidFill(f); syncNotify(); return; } // ((1.1.11, video) the website with no service worker: it comes whole, then plays
+  if (f && f.streamed && !f.url) { vidFill(f); syncNotify(); spvSet(f); return; } // ((1.1.11, video) the website with no service worker: it comes whole, then plays — ((1.1.13, thumbs) spvSet: its preview pictures
   attachMedia(bg, f, IS_TOUCH ? 100e6 : 200e6).then(() => syncVideo()); // (a bigger video plays straight from its file: no copy in memory)
+  vidIndex(f); // ((1.1.13, stream2) its own index, read at once: a streamed one's first seconds come from the open on (videoPace), a drag shows keyframes (dragPeek)
   vidWaitTick();
   syncNotify();
+  spvSet(f); // ((1.1.13, thumbs) its preview pictures over the seek bar
 }
 /* =====================================================================
    ((1.1.11, video) the user (2026-12-16): "make the video load in and stream in, instead of not showing at all, like
@@ -12413,7 +13262,7 @@ function vidWaitTick() {
   if (need && !VWT.need) VWT.since = now;
   VWT.need = need;
   const framed = bg.classList.contains('on');
-  const show = need && (!framed || now - VWT.since > 300); // (a short wait — a seek that lands at once — shows nothing)
+  const show = (need && (!framed || now - VWT.since > 300)) || (BUF.on && now - BUF.t0 > 300); // (a short wait — a seek that lands at once — shows nothing) ((1.1.13, stream2) a start's wait for what streams: the same wheel, over the picture or where it would be
   if (show !== VWT.on) { VWT.on = show; el.classList.toggle('on', show); }
   const poster = streamed && !framed;
   if (poster !== VWT.poster) { VWT.poster = poster; artVis(); }
@@ -12428,8 +13277,8 @@ function vidWaitTick() {
   let any = streamed;
   if (streamed) streamPlayhead(bg);
   for (const a of tracks) if (!a._eng && a._file && a._file.streamed) { any = true; streamPlayhead(a); } // (each streamed player's place, and whether it can play there)
-  if ((any || VWT.on) && !VWT.iv) VWT.iv = setInterval(vidWaitTick, 200); // (while something streams: a seek, a stall, a resize)
-  else if (!any && !VWT.on && VWT.iv) { clearInterval(VWT.iv); VWT.iv = 0; }
+  if ((any || VWT.on || BUF.on) && !VWT.iv) VWT.iv = setInterval(vidWaitTick, 200); // (while something streams: a seek, a stall, a resize)
+  else if (!any && !VWT.on && !BUF.on && VWT.iv) { clearInterval(VWT.iv); VWT.iv = 0; }
 }
 for (const ev of ['loadedmetadata', 'loadeddata', 'canplay', 'playing', 'seeking', 'seeked', 'pause', 'emptied', 'error']) bg.addEventListener(ev, () => {
   if (ev !== 'seeking') VWT.stall = false;
@@ -12449,7 +13298,10 @@ bg.addEventListener('waiting', () => {
    stutter and freeze (the user: "it loads in and freezes on a frame … it is not smooth at all"). The sound goes on, the
    spinner shows over the picture (vidWaitTick: VWT.stall), and the picture is lined up with the song again by the video's
    own sync once its data is there.) */
-function vidStall() {}
+function vidStall() { // ((1.1.13, stream2) …the user's final word (2026-12-17): "just make it a loading wheel, like youtube" — the song stops TOGETHER with the picture, the wheel spins, both go on by themselves (bufStall)
+  if (!wantPlay || launching || BUF.on || !ENG.playing || dragging || vsync.hold > performance.now()) return; // (not while a start of its own is still lining it up; ((1.1.13, stream2) nor while a drag shows the picture elsewhere: dragPeek)
+  bufStall();
+}
 /* ((1.1.11, video) The seek bar's "here already" (#sbuf), as YouTube's lighter bar: the parts of the song every streamed
    player can play now — each file's pieces that are here (have(), bytes) put on the song's time by its share of the
    file (its own time ∝ its bytes: near enough for a bar), the video's from where it comes in (and round again: it
@@ -12493,9 +13345,100 @@ function streamPlayhead(el) {
   const f = el && el._file, d = el && el.duration;
   if (!f || !f.streamed) return;
   if (typeof f.urgent === 'function') f.urgent(el.readyState >= 1 && (el === bg ? vidNeedsData() : !el.error && el.readyState < 3 && (wantPlay || el.seeking))); // (before its metadata a player only jumps about its file: those asks are cold by themselves)
+  if (el === bg && !BUF.on) videoPace(bg.readyState >= 1 ? el.currentTime : Math.max(0, nowT + videoOffset)); // ((1.1.13, nopause) (a start's wait holds the pace where the start will be) ((1.1.13, stream2) before its metadata too, by its own index
   if (typeof f.playAt !== 'function' || !(d > 0) || !isFinite(d)) return;
   f.playAt(Math.max(0, Math.min(1, el.currentTime / d)) * f.size);
 }
+/* ((1.1.13, nopause) the streamed video's pace (cloudsync.js StreamFile.pace) for its time vt: its bytes a second on
+   average at the song's speed, 2 s to spare (the player decodes a little ahead) */
+function videoPace(vt) {
+  const f = bgFile, X = f && f.streamed ? vidIndex(f) : null, d = bg.duration > 0 && isFinite(bg.duration) ? bg.duration : X ? X.dur : 0; // ((1.1.13, stream2) its own index says its length before its player does: its first seconds come from the open on
+  if (!f || !f.streamed || typeof f.pace !== 'function' || !(d > 0) || !isFinite(d)) return false;
+  const sp = Math.max(0.25, rate || 1), goalS = bufGoalS();
+  let bps = f.size / d * sp, at = Math.max(0, Math.min(1, vt / d)) * f.size, goal = goalS ? at + goalS * bps : 0;
+  // ((1.1.13, stream2) with its index (vidIndex): from the keyframe at or before vt — where its player reads from, the
+  // frames it decodes before vt included —, its own bytes a second there, and a wait's goal the bytes up to the frame
+  // goalS s on (a video's bytes a second vary: by its average, a seek's first second could be fetched from the wrong place)
+  if (X && X.n) {
+    const k = vixKey(X, vt), j = vixAt(X, vt), j8 = vixAt(X, vt + 8 * sp);
+    at = X.off[k];
+    if (j8 > j) bps = Math.max(bps * 0.25, (X.off[j8] - X.off[j]) / Math.max(0.5, X.t[j8] - X.t[j]) * sp);
+    if (goalS) { const g = vixAt(X, vt + goalS * sp); goal = Math.max(at + 1, X.off[g] + X.len[g]); }
+  }
+  f.pace({ bps, at, safe: 2, lead: 0, goal }); // ((1.1.13, stream2) goal: see feedStreamAt
+  return true;
+}
+/* ((1.1.13, stream2) A video file's own index — its MP4/MOV moov, read once through the file (a streamed one: the bytes its
+   player read already, nothing fetched twice; a local one: a slice of it) → { n, t (each frame's time, s, as the player
+   counts it), off, len (its bytes), key (the keyframes' numbers, in order; null: every frame is one), kt (their times) }:
+   where a place's bytes start (the keyframe at or before it: vixKey) — so a stream's pace and a seek's goal are the bytes
+   its player needs —, and where a drag along the seek bar can show a frame at once (dragPeek). null while it is read, or
+   for a file with none (WebM, a broken one): the average does. */
+const VIX = new WeakMap();
+function vidIndex(f) {
+  if (!f || typeof f !== 'object' || !(f.size > 64)) return null;
+  const x = VIX.get(f);
+  if (x !== undefined) return x || null;
+  VIX.set(f, null);
+  vidIndexRead(f).then(v => VIX.set(f, v || false), () => VIX.set(f, false));
+  return null;
+}
+async function vidIndexRead(f) {
+  const size = f.size, rd = async (a, b) => new Uint8Array(await feedBytes(f, a, Math.min(size, b)));
+  for (let p = 0, k = 0; p + 8 <= size && k < 64; k++) { // (the top-level boxes' headers: to the moov, at the start or the end)
+    const h = await rd(p, p + 16), ty = tag4(h, 4);
+    let sz = be32(h, 0);
+    if (!k && ty !== 'ftyp') return null;
+    if (sz === 1 && h.length >= 16) sz = be32(h, 8) * 4294967296 + be32(h, 12); else if (sz === 0) sz = size - p;
+    if (sz < 8 || p + sz > size) return null;
+    if (ty === 'moov') return sz > 64 * 1048576 ? null : vixParse(await rd(p, p + sz));
+    p += sz;
+  }
+  return null;
+}
+function vixParse(b) {
+  const top = mp4Boxes(b, 0, b.length)[0];
+  if (!top || top.ty !== 'moov') return null;
+  for (const trak of mp4Boxes(b, top.s, top.e).filter(x => x.ty === 'trak')) {
+    const mdia = mp4Find(b, trak, 'mdia'), hdlr = mdia && mp4Find(b, mdia, 'hdlr');
+    if (!hdlr || tag4(b, hdlr.s + 8) !== 'vide') continue;
+    const mdhd = mp4Find(b, mdia, 'mdhd'), minf = mp4Find(b, mdia, 'minf'), stbl = minf && mp4Find(b, minf, 'stbl');
+    if (!mdhd || !stbl) return null;
+    const ts = b[mdhd.s] === 1 ? be32(b, mdhd.s + 20) : be32(b, mdhd.s + 12), box = ty => mp4Find(b, stbl, ty);
+    const stsz = box('stsz'), stsc = box('stsc'), stco = box('stco'), co64 = box('co64'), stts = box('stts'), stss = box('stss'), ctts = box('ctts');
+    if (!(ts > 0) || !stsz || !stsc || !(stco || co64) || !stts) return null;
+    const fixed = be32(b, stsz.s + 4), n = be32(b, stsz.s + 8);
+    if (!n) return null;
+    const off = new Float64Array(n), len = new Uint32Array(n), t = new Float64Array(n);
+    for (let i = 0; i < n; i++) len[i] = fixed || be32(b, stsz.s + 12 + 4 * i);
+    const nc = be32(b, (stco || co64).s + 4), chunk = k => (stco ? be32(b, stco.s + 8 + 4 * k) : be32(b, co64.s + 8 + 8 * k) * 4294967296 + be32(b, co64.s + 12 + 8 * k));
+    const ne = be32(b, stsc.s + 4);
+    for (let e = 0, i = 0; e < ne && i < n; e++) {
+      const first = be32(b, stsc.s + 8 + 12 * e) - 1, per = be32(b, stsc.s + 12 + 12 * e), last = e + 1 < ne ? be32(b, stsc.s + 8 + 12 * (e + 1)) - 1 : nc;
+      for (let k = first; k < last && i < n; k++) { let o = chunk(k); for (let j = 0; j < per && i < n; j++, i++) { off[i] = o; o += len[i]; } }
+    }
+    for (let e = 0, i = 0, at = 0, m = be32(b, stts.s + 4); e < m; e++) {
+      const cnt = be32(b, stts.s + 8 + 8 * e), dd = be32(b, stts.s + 12 + 8 * e);
+      for (let k = 0; k < cnt && i < n; k++, i++) { t[i] = at / ts; at += dd; }
+    }
+    // (the times the player counts: its composition offsets on, the edit list's start off — near enough for where to read)
+    let shift = 0;
+    const edts = mp4Find(b, trak, 'edts'), elst = edts && mp4Find(b, edts, 'elst');
+    if (elst && be32(b, elst.s + 4) > 0) { const v1 = b[elst.s] === 1, mt = v1 ? be32(b, elst.s + 16) * 4294967296 + be32(b, elst.s + 20) : be32(b, elst.s + 12); if (mt !== 0xFFFFFFFF && !(v1 && be32(b, elst.s + 16) === 0xFFFFFFFF)) shift = mt / ts; }
+    const cto = new Float64Array(n);
+    if (ctts) for (let e = 0, i = 0, m = be32(b, ctts.s + 4); e < m && i < n; e++) { const cnt = be32(b, ctts.s + 8 + 8 * e), v = be32(b, ctts.s + 12 + 8 * e) | 0; for (let k = 0; k < cnt && i < n; k++, i++) cto[i] = v / ts; }
+    let key = null;
+    if (stss) { const m = be32(b, stss.s + 4); key = new Uint32Array(m); for (let e = 0; e < m; e++) key[e] = Math.min(n - 1, Math.max(0, be32(b, stss.s + 8 + 4 * e) - 1)); }
+    const kt = key ? Float64Array.from(key, i => t[i] + cto[i] - shift) : null;
+    for (let i = 0; i < n; i++) t[i] -= shift; // (decode times, the start taken off: a frame's place in the file by its time)
+    return { n, t, off, len, key, kt, dur: n > 1 ? t[n - 1] + (t[n - 1] - t[n - 2]) : 0 };
+  }
+  return null;
+}
+/* the frame at or before time vt (its decode time), and the keyframe a player decodes from for vt */
+function vixAt(X, vt) { let lo = 0, hi = X.n - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (X.t[m] <= vt) lo = m; else hi = m - 1; } return lo; }
+function vixKeyN(X, vt) { let lo = 0, hi = X.key.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (X.kt[m] <= vt + 0.001) lo = m; else hi = m - 1; } return lo; }
+function vixKey(X, vt) { return X.key ? X.key[vixKeyN(X, vt)] : vixAt(X, vt); }
 /* The website with no service worker (a private window of some browsers, one that blocks them): nothing can answer the
    player part by part, so the video comes whole into memory (its stream, wanted whole: whole()) while the song plays
    without it, its place showing the cover or a dark frame, the spinner and how far it is; then it plays, lined up. */
@@ -12523,6 +13466,7 @@ function vidFill(f) {
 bgClear.onclick = () => {
   bgFile = null;
   bg._file = null;
+  spvSet(null); // ((1.1.13, thumbs) no preview pictures
   if (bg._mem) { MEM.used -= bg._mem; bg._mem = 0; }
   bg.classList.remove('on', 'wait');
   hasVideo = false;
@@ -13751,6 +14695,7 @@ function startAll(from, mine) {
   stopCancel(); // (1.0.23: a move after a stop that is still on its way is off: this start wins)
   if (mine) STOPS.from = start; // (a start of yours — not the page's own going on after files loaded or the sound device came back: where it began, for When playback stops)
   unlockAudio();
+  if (NP_PHONE) { NP_KEEP.no = false; npKeep(true); } // ((1.1.13, interrupt) the phone's keeper started inside the tap: an iPhone lets it play by itself from then on)
   if (ndPlay(start)) return true; // (No-delay AirPlay, its mix not ready yet: playing starts once it is)
   // Inside the tap: let the video play later (iOS Low Power Mode blocks videos started otherwise)
   if (bg.getAttribute('src') && hasVideo && !primed.has(bg)) playP(bg);
@@ -13787,12 +14732,20 @@ function seekTo(frac) {
   const t = frac * total();
   nowT = t;
   if (scoreOnly()) { sckSet(t); return; } // ((1.0.28) just a score: its clock goes there)
+  if (dragging && typeof DRAGV === 'object' && DRAGV.move) { DRAGV.move = false; DRAGV.moved = true; dragPeek(t); return; } // ((1.1.13, stream2) a drag's move: the picture only — the place and the sound when it is let go (endDrag)
   if (ndSeek(t)) return; // (No-delay AirPlay: its <audio> goes there too, and what follows it follows — or, play waiting for its mix, it starts there)
   {
-    if (!wantPlay) { ENG.pausedAt = t - audioOffset; if (FREE.on) freeReset(ENG.pausedAt); if (typeof feedPoke === 'function') feedPoke(); videoAt(t); placeTell(); return; } // ((1.1.12, engine1) the windows there at once: Play finds them
-    if (launching && !dragging) { engLaunch(t); return; } // still getting ready: start there instead
+    if (!wantPlay) { if (typeof feedRecent === 'function') { feedRecent(ENG.pausedAt); feedRecent(t - audioOffset); } ENG.pausedAt = t - audioOffset; if (FREE.on) freeReset(ENG.pausedAt); if (typeof feedPoke === 'function') feedPoke(); videoAt(t); placeTell(); return; } // ((1.1.12, engine1) the windows there at once: Play finds them
+    if (launching && !dragging) { if (typeof BUF === 'object' && BUF.on && BUF.why === 'seek') BUF.next = 'seek'; engLaunch(t); return; } // still getting ready: start there instead ((1.1.13, stream2 review) a seek's wait taken over by another seek: a seek's too)
+    // ((1.1.13, stream2 review) a PRESS on the seek bar (or a track's waveform) while it plays, into a place whose first second
+    // isn't here: a seek's start there (its first second, the wheel), as any seek into nothing — not the jump below, which
+    // left the engine's clock standing until the stall watch's restart took over (a stall's 3 s, counted as a stall).
+    // dragJumpF / DRAGV.tok: the release adds nothing to it (1.0.23: a click jumps once; dragLet)
+    if (dragging && typeof DRAGV === 'object') DRAGV.tok = 0; // (a press: its own start, if it makes one, below)
+    if (dragging && ENG.playing && !launching && typeof bufStreams === 'function' && typeof DRAGV === 'object' && !DRAGV.move && bufStreams() && !bufHas(t, BUF_SEEK) && !(hasVideo && bg.getAttribute('src') && audioFollowsVideo())) { dragJumpF = frac; BUF.next = 'seek'; engLaunch(t); DRAGV.tok = playToken; return; }
     if (dragging) { dragJumpF = ENG.playing && !launching && !(hasVideo && bg.getAttribute('src') && audioFollowsVideo()) ? frac : -1; engJump(t - audioOffset, 0.015); if (vsync.hold) videoFree(); videoAt(t); return; } // scrubbing (1.0.23, playhead review: dragJumpF only when the jump moved sound that plays — one during a start still getting ready is the start's to overwrite) (a start or a seek of the video's that was on its way is off: it shows where you drag, and lands when you let go)
     if (hasVideo && bg.getAttribute('src') && audioFollowsVideo()) { engLaunch(t); return; }
+    if (typeof bufStreams === 'function' && bufStreams() && !bufHas(t, BUF_SEEK)) { BUF.next = 'seek'; engLaunch(t); return; } // ((1.1.13, stream2) a seek into what isn't here: a start there — its first second, the wheel meanwhile — both together
     engJump(t - audioOffset, 0.015);
     // (the sound's jump is heard a moment from now — until then the song's clock waits at the new place — and the video's
     // seek takes a moment: it lands in step with the sound, videoLand. Wherever that is: near the video's own start it
@@ -13800,6 +14753,40 @@ function seekTo(frac) {
     if (!hasVideo || !bg.getAttribute('src') || VW.on || videoWaits(t + vsync.go * rate)) videoAt(t); // (a video that comes in later, by the test videoWaiting uses while playing: in the last moment before its entrance it lands like any other — it would only be put on its first frame and left running there)
     else videoLand();
   }
+}
+/* ((1.1.13, stream2) Dragging along the seek bar (or a track's waveform), like YouTube: the user (2026-12-17) "make it so
+   that seeking through the video is way faster, no long waits". The press jumps as ever (a click: one jump, FL Studio's
+   way); each MOVE after it only shows the picture where the pointer is — fast and near enough: the keyframe there (the
+   browser's fastSeek where it has one, else the video's own index, vidIndex: a keyframe needs no frames decoded before
+   it), one seek at a time and only the latest place (DRAGV.want, taken when the one on its way lands); the sound stays
+   where it is and nothing is fetched or decoded for each step. Let go: the exact place, the sound and the picture
+   together (endDrag → seekTo; paused: dragLet). The picture of a playing song waits paused meanwhile (engVideoSync and
+   a stall's wheel leave a drag alone), and lands with the sound (videoLand). */
+var DRAGV = { move: false, moved: false, want: -1, tok: 0 }; // (var: a seek may come before this line has run) (tok: the start a press made, seekTo)
+function dragPeek(t) {
+  if (!hasVideo || !bg.getAttribute('src') || bg.readyState < 1) return;
+  const d = vidDur();
+  const vt = d ? Math.max(0, t + videoOffset) % d : Math.max(0, t + videoOffset); // (as videoSeekTo: before its start its first frame; past a shorter video's end it loops)
+  if (wantPlay && !bg.paused) bg.pause(); // (it waits where you drag; it lands with the sound when let go)
+  if (bg.seeking) { DRAGV.want = vt; return; } // (one at a time: the latest place, once this one lands)
+  DRAGV.want = -1;
+  dragPeekGo(vt);
+}
+function dragPeekGo(vt) {
+  if (typeof bg.fastSeek === 'function') { bg.fastSeek(vt); return; }
+  const X = vidIndex(bgFile);
+  if (X && X.kt) { const kt = X.kt[vixKeyN(X, vt)]; if (isFinite(kt) && vt - kt < 6) vt = Math.max(0, kt + 0.001); } // (the keyframe at or before it: shown at once)
+  bg.currentTime = vt;
+}
+bg.addEventListener('seeked', () => { if (DRAGV.want < 0) return; const vt = DRAGV.want; DRAGV.want = -1; if (dragging) dragPeekGo(vt); });
+/* let go after moves: paused, the exact place now (playing: endDrag's own seek) → true when it saw to it */
+function dragLet() {
+  const moved = DRAGV.moved, tk = DRAGV.tok;
+  DRAGV.moved = false; DRAGV.move = false; DRAGV.want = -1; DRAGV.tok = 0;
+  if (!moved && tk && tk === playToken) return true; // ((1.1.13, stream2 review) the press started a seek there (seekTo) and nothing since: it lands there, waiting or playing — nothing more
+  if (!moved || wantPlay) return false;
+  seekTo(dragFrac);
+  return true;
 }
 /* (1.0.23, instant) A move while paused reaches the plugins' host at once (desktop app), not at its next beat 50 ms on:
    a singer's own playhead (Synthesizer V) follows it at once. */
@@ -13828,6 +14815,7 @@ sbar.addEventListener('pointermove', e => {
   if (LOOPS.mark) { LOOPS.mark.f1 = fracFrom(e); loopUI(); return; } // (1.0.28)
   if (!dragging) return;
   dragFrac = fracFrom(e);
+  if (typeof DRAGV === 'object') DRAGV.move = true; // ((1.1.13, stream2) a move: dragPeek
   seekTo(dragFrac);
 });
 const endDrag = () => {
@@ -13835,6 +14823,7 @@ const endDrag = () => {
   if (!dragging) return;
   dragging = false;
   sbar.classList.remove('drag');
+  if (typeof dragLet === 'function' && dragLet()) return; // ((1.1.13, stream2) moved while paused: the exact place now
   if (!wantPlay) return;
   // (1.0.23, playhead review) A click while it plays jumps once, as in FL Studio: the sound and the plugins already went
   // there at the press (or the last move) and play on from there — a second jump at the release went back by as long as
@@ -14031,6 +15020,513 @@ function rollLoopBand(G, at, lo, hi, down) {
   }
   rc.globalAlpha = 1;
 }
+/* =====================================================================
+   ((1.1.13, thumbs) Preview pictures over the seek bar, like YouTube's — the user (2026-12-17): "yes, add small preview
+   pictures". Hovering the seek bar (a mouse) or dragging it (a mouse or a finger) shows a small picture of the project's
+   video at that time above the pointer, with the time under it. Without pictures for that time — a project with no video,
+   pictures not made yet — the bar is as it was (the time in the corner, and the drag's place there while dragging).
+   The pictures: one every 2 s (farther apart in a video over ~16 minutes: 500 at most), 160 px on the long side (the video's
+   own shape), 100 to a sheet (10 × 10, WebP, else JPEG), the sheets packed in ONE small file (spvPack: a 4-minute video,
+   120 pictures, a few hundred KB). Made HERE, in the page — the desktop app and the website alike — from the video's own
+   file: a hidden <video> of it, put on each picture's time in turn and drawn small into its sheet (spvMake). Why not
+   WebCodecs (decoding the file's own packets): the page reads only audio packets (@pure:demux), a video reader for every
+   kind the player plays (MP4, MOV, WebM, MKV) would be a new thing to keep; the browser's own player already reads them
+   all, decodes them on the graphics hardware, and here costs the page a 160-px draw a picture. Coarse to fine (every
+   16th first …, spvOrder): early on, the whole bar has a picture near enough (spvNear), not just the start.
+   In the background only: never while a song plays (spvBusy — the hidden <video> is let go at once, so the playing song
+   never shares the decoder with it, nor loses a frame or a sample), nor while files load; it goes on where it was.
+   Where they come from, in this order (spvJob):
+   1. this device's copy (spvCache: the desktop app's cache folder through main — mapApp.thumbsGet/Put, main.js thumbs:*,
+      thumbcache.js —; the website's Cache Storage, 'mapthumbs-1'), by the video's file key;
+   2. the account (a video in it — the map says which content it is): the pictures' file the map names
+      ('thumbs:<the video's content id>|0|0', cloudsync.js THUMBS) — fetched once and kept here;
+   3. made here, when this device has the whole video (a file of its own, or a streamed one that came whole): for an
+      account video only once this device has the making in the account's map (thumbsClaim — another device making them
+      already: they come from the account when it is done; never two devices making them), then sent once (thumbsPut).
+      A video made before it was in the account (just added, not uploaded yet): sent once it is (spvShare, as the account
+      changes). Until then: no picture, just the bar as it was. ===================================================================== */
+/* @pure:thumbs begin */
+const SPV_V = 1, SPV_EVERY = 2, SPV_MAX = 500, SPV_BOX = 160, SPV_COLS = 10, SPV_ROWS = 10;
+/* A video of dur seconds, vw × vh → the pictures' plan { v, every (s), count, w, h (px), cols, rows (a sheet), dur }: one
+   every 2 s from 0 (farther apart past SPV_MAX pictures, in half seconds), 160 px on the long side; null: no length. */
+function spvPlan(dur, vw, vh) {
+  if (!(dur > 0) || !isFinite(dur)) return null;
+  const every = Math.max(SPV_EVERY, Math.ceil(dur / SPV_MAX * 2) / 2), count = Math.max(1, Math.ceil(dur / every - 1e-6));
+  const a = Math.max(0.25, Math.min(4, vw > 0 && vh > 0 ? vw / vh : 16 / 9)), even = x => Math.max(16, Math.round(x / 2) * 2);
+  return { v: SPV_V, every, count, w: a >= 1 ? SPV_BOX : even(SPV_BOX * a), h: a >= 1 ? even(SPV_BOX / a) : SPV_BOX, cols: SPV_COLS, rows: SPV_ROWS, dur };
+}
+/* The picture for the video's own time v (s): the nearest one made at its time → { i, sheet, x, y } (px in its sheet). */
+function spvCell(m, v) {
+  if (!m || !(m.count > 0)) return null;
+  const i = Math.max(0, Math.min(m.count - 1, Math.round((isFinite(v) ? v : 0) / m.every)));
+  return spvAt(m, i);
+}
+function spvAt(m, i) {
+  const per = m.cols * m.rows, c = i % per;
+  return { i, sheet: Math.floor(i / per), x: (c % m.cols) * m.w, y: Math.floor(c / m.cols) * m.h };
+}
+/* Sheet s's size in px: its pictures' rows only (the last sheet is shorter). */
+function spvSheetSize(m, s) {
+  const per = m.cols * m.rows, n = Math.max(0, Math.min(per, m.count - s * per));
+  return { w: m.cols * m.w, h: Math.ceil(n / m.cols) * m.h, n };
+}
+/* The order they are made in: every 64th (… the biggest power of 2 below count) first, then the ones halfway between,
+   and so on — every picture once. */
+function spvOrder(count) {
+  const out = [], seen = new Uint8Array(Math.max(0, count));
+  let step = 1;
+  while (step * 2 < count) step *= 2;
+  for (; step >= 1; step /= 2) for (let i = 0; i < count; i += step) if (!seen[i]) { seen[i] = 1; out.push(i); }
+  return out;
+}
+/* The picture made (have[k] = 1) nearest to i, at most maxD away (an earlier one first, as the bar goes); -1: none. */
+function spvNear(have, i, maxD) {
+  if (!have) return -1;
+  for (let d = 0; d <= maxD; d++) {
+    if (i - d >= 0 && have[i - d]) return i - d;
+    if (i + d < have.length && have[i + d]) return i + d;
+  }
+  return -1;
+}
+/* Song time t → the video's own (videoAt's way: off = videoOffset; before its entrance it waits on its first frame; a
+   shorter video goes round again). */
+function spvVideoTime(t, off, dur) {
+  let v = (isFinite(t) ? t : 0) + (isFinite(off) ? off : 0);
+  if (!(v > 0)) return 0;
+  if (dur > 0 && v >= dur) v %= dur;
+  return v;
+}
+/* The pictures' one file: 'MAPT', its version, 3 bytes 0, the header's length (4 bytes, little end first), the header
+   (JSON: the plan and each sheet's { type, len }), then the sheets' bytes one after another. sheets: [{ type, bytes }]. */
+function spvPack(m, sheets) {
+  const head = new TextEncoder().encode(JSON.stringify({ v: SPV_V, every: m.every, count: m.count, w: m.w, h: m.h, cols: m.cols, rows: m.rows, dur: m.dur,
+    sheets: sheets.map(s => ({ type: s.type, len: s.bytes.length })) }));
+  let n = 12 + head.length;
+  for (const s of sheets) n += s.bytes.length;
+  const out = new Uint8Array(n);
+  out.set([77, 65, 80, 84, SPV_V], 0);
+  new DataView(out.buffer).setUint32(8, head.length, true);
+  out.set(head, 12);
+  let at = 12 + head.length;
+  for (const s of sheets) { out.set(s.bytes, at); at += s.bytes.length; }
+  return out;
+}
+/* → { m (the plan), sheets: [{ type, bytes }] } — or null: not such a file, a newer kind, or not whole. */
+function spvUnpack(b) {
+  try {
+    if (!(b instanceof Uint8Array) || b.length < 13 || b[0] !== 77 || b[1] !== 65 || b[2] !== 80 || b[3] !== 84 || b[4] !== SPV_V) return null;
+    const hl = new DataView(b.buffer, b.byteOffset, b.byteLength).getUint32(8, true);
+    if (!(hl > 0) || 12 + hl > b.length) return null;
+    const h = JSON.parse(new TextDecoder().decode(b.subarray(12, 12 + hl)));
+    const num = (x, lo, hi) => typeof x === 'number' && isFinite(x) && x >= lo && x <= hi;
+    if (!h || !num(h.every, 0.1, 3600) || !Number.isInteger(h.count) || !num(h.count, 1, 20000) || !Number.isInteger(h.w) || !num(h.w, 8, 1024) || !Number.isInteger(h.h) || !num(h.h, 8, 1024)
+      || !Number.isInteger(h.cols) || !num(h.cols, 1, 64) || !Number.isInteger(h.rows) || !num(h.rows, 1, 64) || !Array.isArray(h.sheets)) return null;
+    const m = { v: SPV_V, every: h.every, count: h.count, w: h.w, h: h.h, cols: h.cols, rows: h.rows, dur: num(h.dur, 0, 1e7) ? h.dur : h.count * h.every };
+    if (h.sheets.length !== Math.ceil(m.count / (m.cols * m.rows))) return null;
+    const sheets = [];
+    let at = 12 + hl;
+    for (const s of h.sheets) {
+      if (!s || typeof s.type !== 'string' || !/^image\/[a-z0-9.+-]{1,30}$/.test(s.type) || !Number.isInteger(s.len) || s.len <= 0 || at + s.len > b.length) return null;
+      sheets.push({ type: s.type, bytes: b.subarray(at, at + s.len) });
+      at += s.len;
+    }
+    return at === b.length ? { m, sheets } : null;
+  } catch (e) { return null; }
+}
+/* The making's loop: the pictures of order in turn — NEVER while o.busy() (a song plays): o.letGo() first (the hidden
+   video goes: the decoder is the song's alone), then it waits (o.wait(ms)) and goes on with the same picture once nothing
+   plays. o.step(i) → true (made), false (let go meanwhile: the same one again), null (it won't come: left out — more than
+   o.maxMiss of those, it gives up); o.stop() → true: another video (→ null). → how many were made. */
+async function spvLoop(order, o) {
+  let made = 0, miss = 0;
+  for (let n = 0; n < order.length;) {
+    if (o.stop()) return null;
+    if (o.busy()) { o.letGo(); await o.wait(300); continue; }
+    const r = await o.step(order[n]);
+    if (o.stop()) return null;
+    if (r === true) { made++; n++; } else if (r === null) { n++; if (++miss > o.maxMiss) break; }
+    if (o.breath) await o.breath();
+  }
+  return made;
+}
+/* One video's pictures, step by step (see the top of this part). o: key (the video's file key: this device's copy), cache
+   { get(key), put(key, bytes) }, cloud (null: no account here) { vcid() → the video's content id or '', of(vcid, fresh) →
+   cloudsync's thumbsState | null, claim(vcid) → true: this device makes them, put(vcid, bytes), get(entry) → bytes },
+   whole() → this device has the whole video now, make() → the packed pictures (null: stopped), use(bytes, from),
+   alive() → still this video. → 'cache' | 'account' | 'made' | 'wait' (another device is making them, or this one hasn't
+   the whole video: asked again later) | 'none' (no account and not here whole) | 'gone' (another video now, or stopped). */
+async function spvJob(o) {
+  const ok = b => !!b && !!spvUnpack(b);
+  let b = null;
+  try { b = await o.cache.get(o.key); } catch (e) { b = null; }
+  if (!o.alive()) return 'gone';
+  if (ok(b)) { o.use(b, 'cache'); await spvShare(o, b); return 'cache'; }
+  const C = o.cloud;
+  let vcid = '';
+  if (C) { try { vcid = (await C.vcid()) || ''; } catch (e) { vcid = ''; } }
+  for (let round = 0; round < 2; round++) {
+    if (vcid) {
+      let st = null;
+      try { st = await C.of(vcid, true); } catch (e) { st = null; }
+      if (!o.alive()) return 'gone';
+      if (st && st.state === 'done') {
+        try { b = await C.get(st.entry); } catch (e) { b = null; }
+        if (!o.alive()) return 'gone';
+        if (ok(b)) { o.use(b, 'account'); try { await o.cache.put(o.key, b); } catch (e) {} return 'account'; }
+        if (!o.whole()) return 'wait'; // (it didn't come: again later — or made here, below, where the video is)
+      } else if (st && st.state === 'making' && !st.mine && !st.stale) return 'wait'; // (another device is making them: they come when it is done)
+    }
+    if (!o.whole()) return vcid ? 'wait' : 'none'; // (the next device that has the whole video makes them)
+    if (!vcid) break;
+    let mine = null;
+    try { mine = await C.claim(vcid); } catch (e) { mine = null; } // (the account can't be asked: made here all the same, and offered later — spvShare)
+    if (!o.alive()) return 'gone';
+    if (mine !== false) break;
+    if (round) return 'wait';
+  }
+  b = await o.make();
+  if (!o.alive()) return 'gone';
+  if (!b) return o.lost && o.lost() ? 'wait' : 'gone'; // ((1.1.13, thumbs, review) stopped because the claim went to another device (spvHold): theirs come from the account — asked again (spvAgain), never given up on
+  o.use(b, 'made');
+  try { await o.cache.put(o.key, b); } catch (e) {}
+  await spvShare(o, b);
+  return 'made';
+}
+/* Pictures this device has, for a video in the account that has none there (or only this device's claim): sent once.
+   → whether they went up. */
+async function spvShare(o, b) {
+  const C = o.cloud;
+  if (!C) return false;
+  let vcid = '';
+  try { vcid = (await C.vcid()) || ''; } catch (e) { vcid = ''; }
+  if (!vcid || !o.alive()) return false;
+  let st = null;
+  try { st = await C.of(vcid, false); } catch (e) { st = null; }
+  if (!st || st.state === 'done' || (st.state === 'making' && !st.mine && !st.stale)) return false;
+  try { const r = await C.put(vcid, b); return !!(r && r.sent); } catch (e) { return false; }
+}
+/* ((1.1.13, thumbs, review) The video's own first frame (#bg) is waited for (nothing made meanwhile: spvBusy) only while it
+   may still come: not once #bg gave up (an error: a file this browser can't play — the hidden video can't either), nor
+   longer than SPV_FIRST from when that address was first seen waiting (a phone that loads no more than the metadata until a
+   tap). Before, both waited for ever: the making never ended, and spvHold renewed this device's claim in the account every
+   20 minutes, so no other device ever made them. mark { src, at }: kept between calls (spvBusy's SPV_FW); src: #bg's
+   address ('' none), ready: its readyState, err: it has an error, now (ms) → true: wait. */
+const SPV_FIRST = 30000;
+function spvFirstWait(mark, src, ready, err, now) {
+  if (!src || ready >= 2 || err) { mark.src = ''; return false; }
+  if (mark.src !== src) { mark.src = src; mark.at = now; }
+  return now - mark.at < SPV_FIRST;
+}
+/* @pure:thumbs end */
+/* What the page keeps of it. file / key: the video (bgFile) and its file key; gen: goes up with every other video (what
+   was on its way for the last one stops); job: the making under way ({ plan, have, sheets (canvases) … }); data: the
+   pictures to show ({ m, srcs: each sheet's canvas or ImageBitmap (or its promise), have: null — all there }); state:
+   spvJob's last answer; shared: they went up (or the account had them); vis/last: the popup as it is now. */
+var SPV = null;
+function spvInit() {
+  if (SPV) return SPV;
+  const el = $('seekPrev');
+  SPV = { el, cv: el.querySelector('canvas'), tx: el.querySelector('span').firstChild, file: null, key: '', gen: 0, job: null, data: null, state: '', running: false,
+    lastRun: 0, shared: false, failed: false, vis: false, drawn: '', txt: '', x: NaN, touch: false, over: false, cloudAt: 0, bytes: null };
+  SPV.cv.getContext('2d', { alpha: false });
+  return SPV;
+}
+/* The video changed (loadVideo, bgClear). The same file again (another project with it): what was made stays. */
+function spvSet(f) {
+  if (!$('seekPrev')) return;
+  const S = spvInit(), key = f ? f.name + '|' + f.size + '|' + f.lastModified : '';
+  if (key && key === S.key) { S.file = f; if (!S.data && !S.running && !S.failed) spvSoon(1500); return; }
+  S.gen++;
+  if (S.job) { S.job.stop = true; spvLetGo(S.job); }
+  spvDrop(S.data);
+  Object.assign(S, { file: f || null, key, job: null, data: null, state: '', running: false, lastRun: 0, shared: false, failed: false, bytes: null, drawn: '', claimed: null, waits: 0, wasWhole: false });
+  spvHide();
+  if (f && !SUBWIN) spvSoon(1500); // (a moment: the video's own first frame and the project's files first)
+}
+function spvSoon(ms) {
+  const S = SPV, gen = S.gen;
+  clearTimeout(S.soonT);
+  S.soonT = setTimeout(() => { if (S.gen === gen) spvRun(); }, ms);
+}
+/* this device has the whole video: its own file, or a streamed one that came whole */
+const spvWhole = f => !!f && (!f.streamed || (typeof f.have === 'function' && !!(f.have() || {}).whole));
+/* the account's side of spvJob (null: not signed in, or an older cloudsync.js) */
+function spvCloud(f) {
+  if (!f || !CLOUD || typeof CLOUD.thumbsOf !== 'function' || !CLOUD.state().signedIn) return null;
+  const key = f.name + '|' + f.size + '|' + f.lastModified;
+  return {
+    vcid: async () => (f.cid || (typeof CLOUD.idsOf === 'function' ? [...CLOUD.idsOf([key])][0] : '') || ''),
+    of: (vcid, fresh) => CLOUD.thumbsOf(vcid, { fresh }),
+    claim: async vcid => { const gen = SPV.gen, r = await CLOUD.thumbsClaim(vcid); if (r && SPV.gen === gen) SPV.claimed = { vcid, at: Date.now() }; return r; },
+    put: async (vcid, b) => { const r = await CLOUD.thumbsPut(vcid, b); if (r) SPV.shared = true; return r; },
+    get: e => CLOUD.thumbsGet(e),
+  };
+}
+function spvRun() {
+  const S = SPV;
+  if (!S || !S.file || S.running || S.failed || SUBWIN) return;
+  const f = S.file, gen = S.gen;
+  S.running = true; S.lastRun = performance.now(); S.lost = 0;
+  spvJob({
+    key: S.key, cache: SPV_CACHE, cloud: spvCloud(f), whole: () => spvWhole(f), alive: () => S.gen === gen,
+    make: () => spvMake(f, gen), lost: () => S.lost === gen, // ((1.1.13, thumbs, review) spvHold: the claim went to another device
+
+    use: (b, from) => { if (S.gen !== gen) return; S.bytes = b; if (from !== 'made') spvUse(b); if (from === 'account') S.shared = true; },
+  }).then(r => { if (S.gen === gen) { S.state = r; S.waits = r === 'wait' ? (S.waits || 0) + 1 : 0; } }, () => { if (S.gen === gen) S.state = 'wait'; })
+    .finally(() => { if (S.gen === gen) S.running = false; });
+}
+/* Asked again: pictures still to come from the account, or to go up — every 5 s at most (the timer below), the account asked
+   at most once a minute while waiting (then less and less often: 10 minutes at most), or at once when the streamed
+   video has just come whole; and as the bar is hovered (at most once a minute). */
+function spvAgain(why) {
+  const S = SPV;
+  if (!S || !S.file || S.running || S.failed) return;
+  const now = performance.now();
+  if (S.bytes && !S.shared && (S.state === 'cache' || S.state === 'made')) {
+    if (now - S.cloudAt < 30000) return;
+    S.cloudAt = now;
+    const f = S.file, gen = S.gen, cloud = spvCloud(f);
+    if (cloud) spvShare({ cloud, alive: () => S.gen === gen }, S.bytes).catch(() => {});
+    return;
+  }
+  if (S.state !== 'wait' && S.state !== 'none') return;
+  const whole = spvWhole(S.file), due = why === 'hover' ? 60000 : Math.min(600000, 60000 * Math.pow(2, Math.max(0, (S.waits || 1) - 1)));
+  if ((whole && !S.wasWhole) || now - S.lastRun >= due) { S.wasWhole = whole; spvRun(); }
+}
+/* every 5 s: spvAgain while a video is open and the page in view; a sign-out drops the website's copies (they may be
+   another account's videos) */
+let spvIn = false;
+setInterval(() => {
+  const inNow = !!(CLOUD && CLOUD.state().signedIn);
+  if (spvIn && !inNow) SPV_CACHE.forget();
+  spvIn = inNow;
+  if (SPV && SPV.file && !document.hidden) spvAgain('tick');
+}, 5000);
+/* Not while a song plays, a start is getting ready or files load, nor before the video's own first frame (while it may
+   still come: spvFirstWait). */
+const SPV_FW = { src: '', at: 0 };
+const spvBusy = () => playOn() || !!launching || isLoading() || spvFirstWait(SPV_FW, bg.getAttribute('src') || '', bg.readyState, !!bg.error, performance.now());
+/* The hidden <video> goes: the decoder is the playing song's alone (opened again when it is paused). */
+function spvLetGo(job) {
+  const v = job && job.v;
+  if (!v) return;
+  job.v = null;
+  try { v.removeAttribute('src'); v.load(); } catch (e) {}
+  if (job.url && job.revoke) { URL.revokeObjectURL(job.url); job.url = ''; }
+}
+/* The loop's busy(): spvBusy — and a claim of this device's in the account renewed every 20 minutes meanwhile, so no
+   other device takes it over while this one only waits for songs to end. */
+function spvHold(job) {
+  const c = job.claimed;
+  if (c && Date.now() - c.at > 20 * 60000 && CLOUD && typeof CLOUD.thumbsClaim === 'function') { c.at = Date.now(); CLOUD.thumbsClaim(c.vcid).then(r => { if (r === false) { job.stop = true; if (SPV && SPV.gen === job.gen) SPV.lost = job.gen; } }, () => {}); } // (theirs now, or made: this one stops, and spvJob's next look takes them from the account — (1.1.13, thumbs, review) SPV.lost: that look comes (spvJob → 'wait'), the run isn't given up as 'gone')
+  return spvBusy();
+}
+/* The hidden <video> of the file (its own address: a file here, or the stream's — the desktop app's cache, the website's
+   service worker — once whole), its size known → true. */
+async function spvOpen(job) {
+  const f = job.f;
+  let url = '', revoke = false;
+  if (!f.streamed) { url = URL.createObjectURL(f); revoke = true; }
+  else if (f.url) url = f.url;
+  else if (spvWhole(f) && typeof f.blob === 'function') { try { url = URL.createObjectURL(await f.blob()); revoke = true; } catch (e) { url = ''; } }
+  if (!url || job.stop) { if (revoke && url) URL.revokeObjectURL(url); return false; }
+  const v = document.createElement('video');
+  v.muted = true; v.playsInline = true; v.preload = 'auto';
+  if (f.streamed) v.crossOrigin = 'anonymous'; // (as #bg asks it: the pictures may be read back from the canvas)
+  job.v = v; job.url = url; job.revoke = revoke;
+  const ok = await new Promise(res => {
+    const end = r => { clearTimeout(t); clearInterval(iv); res(r); };
+    const t = setTimeout(() => end(false), 20000), iv = setInterval(() => { if (job.stop || spvBusy()) end(false); }, 50); // (a song started meanwhile: let go at once)
+    v.addEventListener('loadeddata', () => end(!job.stop && !spvBusy()), { once: true });
+    v.addEventListener('error', () => end(false), { once: true });
+    v.src = url;
+  });
+  if (!ok || job.v !== v || !(v.duration > 0)) { if (job.v === v) spvLetGo(job); return false; }
+  return true;
+}
+/* The video put on time t, its frame there ready to draw → true; false: it didn't get there (8 s), or a song started
+   meanwhile (the video is let go at once: that picture is made again later). */
+function spvSeek(job, t) {
+  const v = job.v;
+  return new Promise(res => {
+    let over = false;
+    const done = ok => { if (over) return; over = true; clearInterval(iv); clearTimeout(to); v.removeEventListener('seeked', on); v.removeEventListener('error', bad); res(ok); };
+    const free = () => !job.stop && !spvBusy(); // (a song started while this seek was on its way: nothing drawn, the video let go — that picture again later)
+    const on = () => { if (!free()) { spvLetGo(job); done(false); } else if (v.readyState >= 2) done(true); else v.addEventListener('canplay', () => { if (!free()) spvLetGo(job); done(job.v === v); }, { once: true }); };
+    const bad = () => done(false);
+    const iv = setInterval(() => { if (!free()) { spvLetGo(job); done(false); } }, 50);
+    const to = setTimeout(() => done(false), 8000);
+    v.addEventListener('seeked', on);
+    v.addEventListener('error', bad);
+    v.currentTime = t;
+  });
+}
+const spvBreath = () => new Promise(r => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => r(), { timeout: 100 }) : setTimeout(r, 0)));
+/* Makes the pictures (see the top of this part) → the packed file, or null (another video; the file couldn't be read). */
+async function spvMake(f, gen) {
+  const S = SPV;
+  if (S.gen !== gen) return null;
+  const job = S.job = { f, gen, stop: false, v: null, url: '', revoke: false, plan: null, have: null, sheets: [], claimed: S.claimed, t0: performance.now(), busyMs: 0 };
+  const stop = () => job.stop || S.job !== job;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  try {
+    for (;;) { // (nothing opened while a song plays; one started while it opened: again once it is paused)
+      while (spvHold(job)) { if (stop()) return null; await wait(300); }
+      if (stop()) return null;
+      if (await spvOpen(job)) break;
+      if (stop() || !spvBusy()) return null; // (the file couldn't be read)
+    }
+    const m = spvPlan(job.v.duration, job.v.videoWidth, job.v.videoHeight);
+    if (!m) return null;
+    job.plan = m; job.have = new Uint8Array(m.count);
+    for (let s = 0; s * m.cols * m.rows < m.count; s++) {
+      const z = spvSheetSize(m, s), c = document.createElement('canvas');
+      c.width = z.w; c.height = z.h;
+      const g = c.getContext('2d', { alpha: false });
+      g.fillStyle = '#000'; g.fillRect(0, 0, z.w, z.h);
+      job.sheets.push(c);
+    }
+    S.data = { m, srcs: job.sheets, have: job.have, job };
+    const made = await spvLoop(spvOrder(m.count), {
+      stop, busy: () => spvHold(job), letGo: () => spvLetGo(job), wait, breath: spvBreath, maxMiss: Math.max(3, Math.floor(m.count / 5)),
+      step: async i => {
+        if (!job.v && !(await spvOpen(job))) return stop() || spvBusy() ? false : null;
+        const at = spvAt(m, i), b0 = performance.now(), ok = await spvSeek(job, Math.max(0, Math.min(job.v.duration - 0.05, i * m.every)));
+        if (!ok) return job.v ? null : false; // (let go for a song: the same picture again; one that won't come: left out)
+        job.sheets[at.sheet].getContext('2d').drawImage(job.v, at.x, at.y, m.w, m.h);
+        job.busyMs += performance.now() - b0;
+        job.have[i] = 1;
+        if (S.vis) spvRedraw();
+        return true;
+      },
+    });
+    spvLetGo(job);
+    if (made == null) return null;
+    if (made < m.count * 0.8) { S.failed = true; return null; } // (a file the browser won't seek through: none kept)
+    const sheets = [];
+    for (const c of job.sheets) sheets.push(await spvEncode(c));
+    if (stop()) return null;
+    S.data = { m, srcs: job.sheets, have: null, job: null };
+    S.made = { ms: Math.round(performance.now() - job.t0), busy: Math.round(job.busyMs), count: m.count, bytes: 0 }; // (what the rig reads)
+    const b = spvPack(m, sheets);
+    S.made.bytes = b.length;
+    return b;
+  } finally { spvLetGo(job); if (S.job === job) S.job = null; }
+}
+/* A sheet → { type, bytes }: WebP, else (a browser that writes none: Safari) JPEG. */
+async function spvEncode(c) {
+  const blob = (type, q) => new Promise(r => { try { c.toBlob(r, type, q); } catch (e) { r(null); } });
+  let b = await blob('image/webp', 0.7);
+  if (!b || b.type !== 'image/webp') b = await blob('image/jpeg', 0.72);
+  if (!b) throw new Error('no picture');
+  return { type: b.type, bytes: new Uint8Array(await b.arrayBuffer()) };
+}
+/* Pictures from this device's copy or the account → what the popup draws: each sheet made a picture once it is first
+   needed (createImageBitmap: decoded off the page's own thread). */
+function spvUse(b) {
+  const u = spvUnpack(b);
+  if (!u) return;
+  spvDrop(SPV.data);
+  SPV.data = { m: u.m, sheets: u.sheets, srcs: [], have: null, job: null };
+  SPV.drawn = '';
+  if (SPV.vis) spvRedraw();
+}
+function spvSheet(d, s) {
+  const x = d.srcs[s];
+  if (x && !x.then) return x;
+  if (!x && d.sheets && d.sheets[s]) {
+    const p = d.srcs[s] = createImageBitmap(new Blob([d.sheets[s].bytes], { type: d.sheets[s].type })).then(bm => { if (d.srcs[s] === p) { d.srcs[s] = bm; if (SPV.data === d && SPV.vis) spvRedraw(); } else bm.close(); }, () => { if (d.srcs[s] === p) d.srcs[s] = null; });
+  }
+  return null;
+}
+function spvDrop(d) {
+  if (!d) return;
+  for (const x of d.srcs) { if (x && typeof x.close === 'function') x.close(); else if (x && x.width) { x.width = 0; x.height = 0; } }
+  d.srcs = [];
+}
+/* ---- the popup ---- */
+function spvHide() {
+  const S = SPV;
+  if (!S || !S.vis) return;
+  S.vis = false;
+  S.el.style.visibility = 'hidden';
+}
+/* The pointer at x (px along the bar from its left end; frac: of the song): the picture there, above it. */
+function spvShow(x, frac) {
+  const S = spvInit();
+  S.x = x; S.frac = frac;
+  spvAgain('hover');
+  if (!spvRedraw()) spvHide();
+}
+function spvRedraw() {
+  const S = SPV, d = S && S.data, T = total();
+  if (!d || !(T > 0) || !isFinite(S.frac) || !hasVideo) return false;
+  const m = d.m, t = S.frac * T, c = spvCell(m, spvVideoTime(t, videoOffset, m.dur || vidDur()));
+  if (!c) return false;
+  const i = d.have ? spvNear(d.have, c.i, 12) : c.i;
+  if (i < 0) return false;
+  const at = i === c.i ? c : spvAt(m, i), src = spvSheet(d, at.sheet);
+  if (!src) return false;
+  const cv = S.cv;
+  if (cv.width !== m.w || cv.height !== m.h) { cv.width = m.w; cv.height = m.h; S.drawn = ''; }
+  const sig = at.sheet + ':' + i + ':' + (d.have ? 1 : 0);
+  if (sig !== S.drawn) { S.drawn = sig; cv.getContext('2d').drawImage(src, at.x, at.y, m.w, m.h, 0, 0, m.w, m.h); }
+  const txt = fmt(t);
+  if (txt !== S.txt) { S.txt = txt; S.tx.data = txt; }
+  const W = lrect(sbar).width, pw = m.w + 4, left = Math.max(6, Math.min(W - pw - 6, S.x - pw / 2));
+  S.el.style.transform = 'translateX(' + Math.round(left) + 'px)';
+  if (!S.vis) { S.vis = true; S.el.style.visibility = 'visible'; }
+  return true;
+}
+function spvPointer(e) {
+  if (!SPV && !$('seekPrev')) return;
+  const touch = e.pointerType !== 'mouse';
+  if (touch && !dragging && e.type !== 'pointerdown') { spvHide(); return; } // (a finger: while it drags only)
+  if (touch && e.type === 'pointerdown' && !dragging) return;
+  const r = lrect(sbar), x = Math.max(0, Math.min(r.width, lpoint(e).x - r.left));
+  spvShow(x, r.width > 0 ? x / r.width : 0);
+}
+sbar.addEventListener('pointerdown', spvPointer);
+sbar.addEventListener('pointermove', spvPointer);
+sbar.addEventListener('pointerleave', () => { if (!dragging) spvHide(); });
+const spvUp = e => { if (e.pointerType !== 'mouse' || !sbar.matches(':hover')) spvHide(); };
+sbar.addEventListener('pointerup', spvUp);
+sbar.addEventListener('pointercancel', spvHide);
+/* ---- this device's copy (spvJob's cache) ----
+   The desktop app: its cache folder, through main (mapApp.thumbsGet / thumbsPut — main.js thumbs:*, thumbcache.js).
+   The website: Cache Storage, 'mapthumbs-1' (not 'map-…': the site's sw.js clears those at each new build), the 60 last
+   kept, dropped at sign-out. Elsewhere (a browser that has neither): in memory, for this visit. */
+const SPV_CACHE = (() => {
+  const mem = new Map(), NAME = 'mapthumbs-1', MAX = 60, url = k => 'https://map-thumbs.invalid/' + encodeURIComponent(k);
+  const app = () => (window.mapApp && typeof mapApp.thumbsGet === 'function' && typeof mapApp.thumbsPut === 'function' ? mapApp : null);
+  const cs = () => { try { return typeof caches === 'object' && caches && typeof caches.open === 'function' ? caches : null; } catch (e) { return null; } };
+  return {
+    async get(k) {
+      const a = app();
+      if (a) { const b = await a.thumbsGet(k); return b ? new Uint8Array(b.buffer ? b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) : b) : null; }
+      const c = cs();
+      if (c) { try { const r = await (await c.open(NAME)).match(url(k)); if (r) return new Uint8Array(await r.arrayBuffer()); } catch (e) {} }
+      return mem.get(k) || null;
+    },
+    async put(k, b) {
+      const a = app();
+      if (a) { await a.thumbsPut(k, b); return; }
+      const c = cs();
+      if (c) {
+        try {
+          const ch = await c.open(NAME);
+          await ch.put(url(k), new Response(b, { headers: { 'Content-Type': 'application/octet-stream' } }));
+          const ks = await ch.keys();
+          for (let i = 0; i < ks.length - MAX; i++) await ch.delete(ks[i]); // (the oldest go first)
+          return;
+        } catch (e) {}
+      }
+      mem.set(k, b);
+      if (mem.size > 8) mem.delete(mem.keys().next().value);
+    },
+    async forget() { mem.clear(); const c = cs(); if (c && !app()) { try { await c.delete(NAME); } catch (e) {} } },
+  };
+})();
 /* @pure:wheel begin */
 /* Scrolling over the lyrics or the piano roll moves through the song as a page scrolls: down or right is later (the next
    lyric line is below the one being sung, and the notes come in from the right; in Falling notes, down pulls them onto
@@ -14438,8 +15934,14 @@ $('syncAll').onclick = () => { if (tracks.length) syncAll(); };
 $('stopAll').onclick = () => { wheelStop(); if (scoreOnly()) { sckRun(false); sckSet(0); return; } stopCancel(); airPause(pauseAll); ndSeek(0); if (ENG.on) { ENG.pausedAt = -audioOffset; if (FREE.on) freeReset(-audioOffset); videoAt(0); } else placeSong(0); placeTell(); };
 
 /* Interruptions (calls, Siri, lock screen…). When the sound comes back, the precise engine lines
-   everything up with the video again (the video may have kept going meanwhile). */
-if (actx.addEventListener) actx.addEventListener('statechange', () => {
+   everything up with the video again (the video may have kept going meanwhile).
+   ((1.1.13, interrupt) A phone call or unplugged headphones PAUSE the song, as they did before 1.1.12 — the user's word,
+   2026-12-17. The Standard engine played through <audio> elements, which the system paused by itself on a call or an
+   unplug; the page saw their 'pause' and paused everything. The one engine plays through Web Audio, which the system
+   doesn't pause: it only stops the context (a call) or moves the sound to the speakers (headphones out). So the page
+   watches for those itself and pauses — intPause, the page's own pause. The context running again by itself starts
+   nothing: the song stays paused where it was, and Play goes on from there (unlockAudio runs the context first).) */
+function ctxState() {
   hcReset(); // (another stream, perhaps another device: the heard clock starts from what it says now)
   if (OUT.busy) return; // (the page's own doing: outRestart sees to all of it)
   if (actx.state !== 'running') {
@@ -14447,15 +15949,97 @@ if (actx.addEventListener) actx.addEventListener('statechange', () => {
     // may be on another one. Nothing known of the old one counts from here on: the start that follows measures afresh and
     // learns nothing from itself (hcForget).
     if (!IS_TOUCH) hcForget();
+    if (ND.el) { outLost(); return; } // ((1.1.13, interrupt review) No-delay AirPlay's <audio> plays the song, not the context: it plays on when the context stops (outLost and outWatch leave it alone too), and a call pauses it — and the song with it — by itself (ndSpare's 'pause')
+    // ((1.1.13, interrupt) 'interrupted': the system took the sound (a call, Siri, an alarm on an iPhone); 'suspended'
+    // that the page didn't ask for (its only suspend is outRestart's, OUT.busy above): on a computer the device went away
+    // under the sound (Bluetooth headphones switched off or out of range), on a phone the system stopped it. Either way
+    // the song pauses, as with the button. outLost still runs the context again on a computer (for the next Play), and
+    // with the song paused it has nothing more to say. A phone: a moment later (intSoon), as it may also be the screen
+    // locking or the page going away; outLost then, if it plays on.)
+    if (IS_TOUCH) { intSoon(); return; }
+    intPause(actx.state === 'interrupted' ? 'system' : 'unplug');
     outLost();
     return;
   }
   if (OUT.due && outReady()) return; // (the device changed and a restart is on its way: that stops and starts everything itself, once)
   if (outOwed()) { OUT.owe = null; outBack(); return; } // (the song was stopped for want of a sound device: here is one)
-  if (!wantPlay || launching) return;
+  if (!wantPlay || launching) return; // ((1.1.13, interrupt) paused by the interruption: it stays paused, ready for Play)
   if (ENG.on) { if (ENG.playing) engLaunch(songTime(), FREE.on); }
   else if (!IS_TOUCH) afterHidden(); // (the standard engine's players stood still with the output and play on by themselves, still together; only the video ran on meanwhile: it lines itself up)
-});
+}
+if (actx.addEventListener) actx.addEventListener('statechange', ctxState);
+/* ((1.1.13, interrupt) A phone's context that stopped by itself: a call, Siri, an alarm — or, on an iPhone, perhaps only the
+   screen locking or another app coming to the front, if Safari stops a page's Web Audio that it no longer shows (that was
+   no pause in 1.1.12: the song went on once the phone was back, and a locked phone shouldn't say "Paused for a call").
+   Which one it is shows a moment later (INT_WAIT): the page went out of sight at about the same time (INT_NEAR, either
+   way; INT.hid, intSeen) → the system's rule for pages out of sight, no pause (INT.bg counts them; it plays on when the
+   context runs again, as before); the context back already → a moment's blip, it plays on; else → the pause. A call while
+   the page is out of sight, the song playing on a locked phone, still pauses: the context stops long after the page went
+   away, and the system pauses the keeper <audio> then too (npKeepPaused), as does the Audio Session (sessState), both at
+   once. Nothing is lost by the wait: the context stands still meanwhile, and so does the song's place. */
+const INT_WAIT = 600, INT_NEAR = 1500;
+function intSoon() {
+  INT.cut = performance.now();
+  if (INT.soon) return;
+  INT.soon = setTimeout(() => {
+    INT.soon = 0;
+    if (actx.state === 'running') return;
+    if (document.hidden && INT.hid && INT.hid >= INT.cut - INT_NEAR) { if (wantPlay) INT.bg++; outLost(); return; } // (outLost: "Tap anywhere to resume the audio", as in 1.1.12)
+    intPause(actx.state === 'interrupted' ? 'call' : 'system');
+  }, INT_WAIT);
+}
+/* ((1.1.13, interrupt) When the page went out of sight (0: in sight). */
+function intSeen() { INT.hid = document.hidden ? performance.now() : 0; }
+/* ((1.1.13, interrupt) Safari's Audio Session (navigator.audioSession, iOS 17 and later) says 'interrupted' too, for a call
+   and the like: the same pause. Where there is none, nothing.) */
+function sessState() { if (navigator.audioSession && navigator.audioSession.state === 'interrupted') intPause('call'); }
+if (navigator.audioSession && typeof navigator.audioSession.addEventListener === 'function') navigator.audioSession.addEventListener('statechange', sessState);
+/* ((1.1.13, interrupt) The song paused because the system took its sound away — why: 'call' (the context or the Audio
+   Session interrupted on a phone), 'unplug' (the output in use is gone: outChanged; or, on a computer, the context stopped
+   under the page), 'system' (anything else: the keeper <audio> paused by the system, npKeepPaused — Android's "headphones
+   unplugged" and its calls come that way, or a context that stopped on a phone). Exactly what the Play / Pause button
+   does — the song, the video, the plugins, the playhead and Now Playing all paused, the place kept (airPause: AirPlay's
+   heard place) — but it is no Stop: When playback stops doesn't move it (stopBack: "a pause the page makes itself").
+   A start getting ready (the precise engine still loading its windows, a lead-in, play waiting for No-delay AirPlay's mix,
+   the song to go on once files have loaded) is called off the same way: pauseAll takes its token. Nothing plays (paused by
+   you or by an earlier signal): nothing happens and nothing is said, so the several signals one call or one unplug sends
+   make one pause and one message. A score on its own (its own clock) pauses too. The window that only remote-controls
+   background mode's (COVER) has no song of its own: the window that plays hears the system itself.
+   The sound that was already sent off (the engine stops 20 ms on, fading) is kept quiet (intHush): an interrupted context
+   that runs again plays nothing of it. → true when it paused. INT: how many such pauses, the last one's why and when (for
+   the tests). */
+const INT = { n: 0, why: '', at: 0, cut: 0, soon: 0, hid: 0, bg: 0 }; // ((cut, soon, hid, bg: intSoon's, intSeen's))
+if (document.addEventListener) { document.addEventListener('visibilitychange', intSeen); intSeen(); }
+function intPause(why) {
+  if (COVER.on) return false;
+  if (scoreOnly()) {
+    if (!SCK.on) return false;
+    sckRun(false);
+  } else {
+    if (!(playOn() || launching || LOAD.resume)) return false;
+    const stopAt = ENG.playing ? Math.max(actx.currentTime + 0.02, ENG.from ? ENG.from.t : 0) : 0; // (where engStop puts the stop)
+    WHL.play = false; // (a scroll over the roll still to land lands paused, as with the button)
+    airPause(pauseAll);
+    intHush(stopAt);
+  }
+  INT.n++; INT.why = why; INT.at = performance.now();
+  const msg = why === 'call' ? tx('play.pausedCall') : why === 'unplug' ? tx('play.pausedUnplug') : tx('play.pausedSystem');
+  if (BGM.on) { BGM.note = msg; bgmUI(); } // (background mode hides the toast: it says so where the song's name is, until it plays again, as outNone does)
+  say(msg, 3000);
+  try { mediaStateTick(); } catch (e) {} // (the lock screen / notification shows paused now, not at the next tick)
+  return true;
+}
+/* ((1.1.13, interrupt) The mix quiet from now (5 ms down) until the engine's stop has landed (stopAt, the context's time;
+   0: nothing was playing), then back as it was. On a phone the context stands still while a call goes on: when it runs
+   again it would first play the 20 ms that were sent off before the stop. On a computer the sound already on its way to
+   the speakers the headphones left is cut that much sooner. A Play right after comes later than the mix is back.) */
+function intHush(stopAt) {
+  const g = master.gain, t = actx.currentTime;
+  g.cancelScheduledValues(t);
+  g.setValueAtTime(g.value, t);
+  g.linearRampToValueAtTime(0, t + 0.005);
+  g.setTargetAtTime(masterMuted ? 0 : masterVol, Math.max(t + 0.005, stopAt + 0.012), 0.01);
+}
 /* The sound device changed under the page: Bluetooth headphones connected or gone, another output picked. Chromium moves the
    sound there by itself, on the stream it opened for the old device, and how late a Bluetooth link then really plays (or what
    the system says of it) can stay wrong for as long as that stream lives: the picture stayed off until the app was reopened.
@@ -14469,7 +16053,7 @@ if (actx.addEventListener) actx.addEventListener('statechange', () => {
    owe, oweAt: the start still owed after the output couldn't be opened — the play token it holds for (any play, pause,
    stop, clearing or other song since, and it's off) — and since when. runs: when the last restarts ran; n: how many there
    have been (the debug overlay shows it). tries, dead: see outLost, outWatch. */
-const OUT = { sig: null, name: '', due: false, at: 0, busy: false, again: false, owe: null, oweAt: 0, runs: [], n: 0, tries: [], dead: 0 };
+const OUT = { sig: null, name: '', due: false, at: 0, busy: false, again: false, owe: null, oweAt: 0, runs: [], n: 0, tries: [], dead: 0, use: {} }; // ((1.1.13, interrupt) use: outStep's readings of the output in use)
 const outCan = () => !IS_TOUCH && !IS_WEBKIT && !AIR.on && !ND.el && !ND.pend && !PIC.on && !COVER.on; // (Safari, also on a Mac: it may want a tap before it lets a page start sound again, and it doesn't tell the page of its sound devices)
 const outReady = () => outCan() && !isLoading(); // (files still coming in: after them)
 /* @pure:sync begin */
@@ -14489,6 +16073,63 @@ function outDefault(D) {
   return { sig: 'default ' + s(def.label) + ' ' + s(def.groupId), name: (real ? s(real.label) : s(def.label).replace(/^[^-]{1,24} - /, '')).trim() };
 }
 /* @pure:sync end */
+/* @pure:interrupt begin */
+/* ((1.1.13, interrupt) Headphones unplugged, on a computer: the output the sound went to is gone from the system's list of
+   devices (D: what enumerateDevices gives). Bluetooth headphones switched off or out of range are gone the same way. Not
+   headphones plugged IN (nothing that was in use goes), nor a microphone, a second speaker, a monitor that isn't the
+   output coming or going (not the one in use).
+   outInUse(D): the output the sound goes to → { id, group, label } — the real device behind the system's default (Chromium
+   lists the default as an entry of its own, 'default', with the real device's group and name: the entry of that group whose
+   name the default's ends with, as outDefault finds it; else that group alone), or, where a browser lists no default, the
+   one output there is. null: not known (no outputs, several and none called the default, or a page that isn't told about
+   them yet: no ids and no groups, as a browser gives before it may say). */
+function outInUse(D) {
+  const s = v => String(v == null ? '' : v), outs = (Array.isArray(D) ? D : []).filter(d => d && d.kind === 'audiooutput');
+  const def = outs.find(d => d.deviceId === 'default');
+  if (!def) {
+    const real = outs.filter(d => s(d.deviceId) && d.deviceId !== 'communications');
+    return real.length === 1 ? { id: s(real[0].deviceId), group: s(real[0].groupId), label: s(real[0].label) } : null;
+  }
+  const real = outs.find(d => d !== def && d.deviceId !== 'communications' && s(d.deviceId) && s(d.label) && s(d.groupId) === s(def.groupId) && s(def.label).endsWith(s(d.label)));
+  if (real) return { id: s(real.deviceId), group: s(real.groupId), label: s(real.label) };
+  return s(def.groupId) ? { id: '', group: s(def.groupId), label: s(def.label).replace(/^[^-]{1,24} - /, '') } : null;
+}
+/* Whether output u (outInUse's) is still in list D: by its own id (a device's speakers and its headphones jack are one
+   group but two outputs); known only by its group: any output of that group. */
+function outThere(u, D) {
+  if (!u) return true;
+  const s = v => String(v == null ? '' : v);
+  return (Array.isArray(D) ? D : []).some(d => d && d.kind === 'audiooutput' && (u.id ? s(d.deviceId) === u.id : s(d.groupId) === u.group));
+}
+/* Names, in the languages the systems use, that say headphones (a headset, earbuds, AirPods…) or speakers (the computer's
+   own, built in). A Mac's own speakers leave the list when wired headphones go in, and come back when they come out:
+   that much is told only by the names. */
+const OUT_HEAD = /head ?phone|head ?set|ear ?phone|ear ?bud|airpods|buds|kopfh[oö]rer|casque|[ée]couteur|auricular|cuffi|auscultador|fone|koptelefoon|hoofdtelefoon|oortjes|s[łl]uchawk|наушник|гарнитур|ヘッドホン|ヘッドフォン|イヤホン|イヤフォン|耳机|耳機|헤드폰|헤드셋|이어폰/i;
+const OUT_SPEAKER = /speaker|lautsprecher|haut-parleur|altavoz|altavoces|altoparlant|alto-falante|luidspreker|g[łl]o[śs]nik|динамик|スピーカー|扬声器|揚聲器|喇叭|스피커|built-?in|internal|interne|eingebaut|int[ée]gr/i;
+const OUT_FRESH = 3000; // (ms: a device that came within this long is a new one; the default that left one this long ago is watched)
+/* One reading of the list, at each devicechange (the first only says what is there). S: what the readings before said ({}
+   at first) — use: the output in use (outInUse); left: outputs the default moved away from in the last OUT_FRESH ms while
+   they were still listed (a Bluetooth device switched off may leave the list a moment after the default left it), with
+   until; seen: the outputs listed (ids); fresh: id → when it came. now: ms. → true: an output that was in use is gone —
+   unless a device that just came is the default now and it looks like headphones, or what went looks like speakers: that
+   is headphones plugged in where the speakers make way for them (a Mac's own jack), not unplugged. */
+function outStep(S, D, now) {
+  const s = v => String(v == null ? '' : v), same = (a, b) => !!a && !!b && a.id === b.id && a.group === b.group;
+  const ids = (Array.isArray(D) ? D : []).filter(d => d && d.kind === 'audiooutput' && s(d.deviceId) && d.deviceId !== 'default' && d.deviceId !== 'communications').map(d => s(d.deviceId));
+  const fresh = new Map([...(S.fresh || new Map())].filter(([id, at]) => now - at < OUT_FRESH && ids.includes(id)));
+  if (S.seen) for (const id of ids) if (!S.seen.includes(id) && !fresh.has(id)) fresh.set(id, now);
+  const cur = outInUse(D);
+  const left = (S.left || []).filter(l => now < l.until);
+  const lost = [S.use, ...left].filter(u => u && !outThere(u, D));
+  const swap = !!cur && !!cur.id && fresh.has(cur.id) && (OUT_HEAD.test(cur.label) || lost.some(u => OUT_SPEAKER.test(u.label) && !OUT_HEAD.test(u.label)));
+  if (S.use && !same(S.use, cur) && outThere(S.use, D)) left.push(Object.assign({}, S.use, { until: now + OUT_FRESH }));
+  S.use = cur;
+  S.left = left.filter(l => outThere(l, D) && !same(l, cur));
+  S.seen = ids;
+  S.fresh = fresh;
+  return lost.length > 0 && !swap;
+}
+/* @pure:interrupt end */
 /* Standard engine: only some of the tracks play — one started with its own button — while others are off. Stopping and
    starting everything would start them all (the loader declines to resume in this state too: loadBegin). */
 const outLone = () => !ENG.on && wantPlay && !launching && !pre.on && !tracks.every(a => !a.getAttribute('src') || !a.paused || a.ended || a._held);
@@ -14591,6 +16232,10 @@ function outChanged() {
   try { p = navigator.mediaDevices.enumerateDevices(); } catch (e) { return; }
   p.then(D => {
     const d = outDefault(D);
+    // ((1.1.13, interrupt) the output that was playing is gone: headphones unplugged, Bluetooth ones switched off or out of
+    // range → the song pauses, as on a phone (intPause; it does nothing if nothing plays). Plugged in, or any other change:
+    // it plays on, and the restart below takes it to the new device as before.)
+    if (outStep(OUT.use, D, performance.now()) && !airAway()) intPause('unplug'); // ((1.1.13, interrupt review) not while AirPlay alone plays the song: airAway)
     if (OUT.sig !== null && d.sig !== OUT.sig) OUT.due = true;
     OUT.sig = d.sig;
     OUT.name = d.name;
@@ -14710,8 +16355,18 @@ function mediaStateTick() {
    This page's sound is an AudioContext's (the precise engine's has no element at all, the standard one's elements go into
    the mix), so macOS said "nothing is playing". The keeper: an <audio> of its own, 10 s of silence going round, playing
    while the song plays and paused with it — nothing is heard, and none of it goes into the mix, to AirPlay or anywhere
-   else. (Shorter than 5 s, Chromium wouldn't count it.) The system's buttons come to the handlers below, not to it. */
-const NP_KEEP = { el: null };
+   else. (Shorter than 5 s, Chromium wouldn't count it.) The system's buttons come to the handlers below, not to it.
+   ((1.1.13, interrupt) On phones too (NP_PHONE: an iPhone, an iPad, an Android phone or tablet, the touch app): the system
+   pauses a page's playing <audio> by itself on a call, when headphones are unplugged (Android's "becoming noisy", an
+   iPhone's route change) or Bluetooth ones go — the Standard engine's tracks were paused that way, and the page paused
+   with them. The one engine's sound has no element, so the keeper is what the system pauses now: a pause the page didn't
+   make (mine: how many of its own pauses are still to be heard of) pauses the song (npKeepPaused). It also puts the song
+   on the lock screen / in Android's notification, paused or playing. An iPhone lets an element play by itself only once a
+   tap has started it: startAll, inside the Play tap, starts it first (no: a play() refused for want of one, not tried
+   again until then). Not while No-delay AirPlay's own <audio> plays the song: that one is paused by the system then, and
+   says so itself (ndSpare).) */
+const NP_KEEP = { el: null, mine: 0, no: false };
+const NP_PHONE = IS_TOUCH && (IS_IOS || /Android/i.test(UA));
 function silentWav(sec) {
   const hz = 8000, n = hz * sec, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
   const w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
@@ -14721,19 +16376,30 @@ function silentWav(sec) {
   return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
 }
 function npKeep(on) {
-  if (!IS_MAC) return;
+  if (!IS_MAC && !NP_PHONE) return;
+  if (NP_PHONE && (ND.el || ND.pend)) on = false; // ((1.1.13, interrupt) No-delay AirPlay's <audio> plays the song: see above)
   if (on && !NP_KEEP.el) {
     try {
       const el = document.createElement('audio');
       el.setAttribute('x-webkit-wirelessvideoplaybackdisabled', ''); // (never offered to AirPlay)
+      if (NP_PHONE) el.setAttribute('playsinline', '');
       el.loop = true; el.preload = 'auto'; el.src = silentWav(10);
+      if (el.addEventListener) el.addEventListener('pause', npKeepPaused); // ((1.1.13, interrupt))
       NP_KEEP.el = el;
     } catch (e) { return; }
   }
   const el = NP_KEEP.el;
   if (!el) return;
-  if (on && el.paused) { try { const p = el.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
-  else if (!on && !el.paused) { try { el.pause(); } catch (e) {} }
+  if (on && el.paused && !NP_KEEP.no) { try { const p = el.play(); if (p && p.catch) p.catch(e => { if (e && e.name === 'NotAllowedError') NP_KEEP.no = true; }); } catch (e) {} }
+  else if (!on && !el.paused) { NP_KEEP.mine++; try { el.pause(); } catch (e) { NP_KEEP.mine--; } }
+}
+/* ((1.1.13, interrupt) The keeper was paused: by the page (npKeep) — nothing to do —, else by the system: a call (the
+   context or the Audio Session says it is interrupted), headphones unplugged, another app's sound… → the song pauses
+   (intPause: nothing if it is paused already). Its own paused flag isn't asked: the keeper may have been started again
+   by the next tick before this was heard. */
+function npKeepPaused() {
+  if (NP_KEEP.mine > 0) { NP_KEEP.mine--; return; }
+  intPause(actx.state === 'interrupted' || (navigator.audioSession && navigator.audioSession.state === 'interrupted') ? 'call' : 'system');
 }
 /* The system's skip buttons: background mode's playlist plays — the song before / after; else 10 s back / forward (as
    Safari's for web audio). macOS shows the song buttons whenever there is a handler for them, so they are taken away
@@ -24812,7 +26478,11 @@ function picResampler(from, to) {
     },
   };
 }
-function airLocal() { const tv = !!(AIR.st && AIR.st.device && /^(tv|mirror)$/.test(AIR.st.device.way)); localOut.gain.setTargetAtTime((AIR.on && (!AIR.both || tv)) || ND.el ? 0 : 1, actx.currentTime, 0.03); } // (on a TV: never here too — it plays seconds later, or a tenth of a second when mirroring's sound goes there: an echo; No-delay AirPlay: its <audio> plays the sound)
+/* ((1.1.13, interrupt review) This computer's own output plays nothing of the song: AirPlay plays it alone (or on a TV, or
+   No-delay AirPlay's <audio> plays it) — airLocal silences it then. Headphones that leave this computer then take nothing
+   away from what is heard: no pause for them (outChanged).) */
+function airAway() { const tv = !!(AIR.st && AIR.st.device && /^(tv|mirror)$/.test(AIR.st.device.way)); return (AIR.on && (!AIR.both || tv)) || !!ND.el; }
+function airLocal() { localOut.gain.setTargetAtTime(airAway() ? 0 : 1, actx.currentTime, 0.03); } // (on a TV: never here too — it plays seconds later, or a tenth of a second when mirroring's sound goes there: an echo; No-delay AirPlay: its <audio> plays the sound)
 const airModel = (m, d) => /^AudioAccessory/i.test(m) ? 'HomePod' : /^AppleTV/i.test(m) ? 'Apple TV' : /^AirPort/i.test(m) ? 'AirPort Express' : /^Mac/i.test(m) ? 'Mac' : /shairport/i.test(m) ? 'AirPlay receiver' : d && d.tv ? 'TV' : 'AirPlay speaker';
 /* Why no AirPlay device shows up, in plain words — the most likely cause first: from what finding devices saw (d: its
    discovery() — the sockets, who answered, what left on each network, the addresses added by hand) and, on Windows, what
@@ -32913,7 +34583,7 @@ async function acctSwMsg(e) {
   let bytes = null;
   const ac = typeof AbortController === 'function' ? new AbortController() : null, rk = m.cid + ':' + m.id;
   if (ac) ACCT_SW.reads.set(rk, ac);
-  if (sf && +m.b > +m.a) { try { bytes = await sf.read(+m.a, Math.min(sf.size, +m.b), ac ? ac.signal : undefined); } catch (x) { bytes = null; } }
+  if (sf && +m.b > +m.a) { try { bytes = await (typeof sf.readSome === 'function' ? sf.readSome(+m.a, Math.min(sf.size, +m.b), ac ? ac.signal : undefined) : sf.read(+m.a, Math.min(sf.size, +m.b), ac ? ac.signal : undefined)); } catch (x) { bytes = null; } } // ((1.1.13, stream2) what is here from there as soon as some is (readSome): the player asks again for the rest
   if (ac) { ACCT_SW.reads.delete(rk); if (ac.signal.aborted) return; }
   const whole = bytes && bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength;
   to.postMessage({ t: 'cloud:bytes', id: m.id, size: sf ? sf.size : -1, type: sf ? sf.type : '', bytes }, whole ? [bytes.buffer] : []);
@@ -32959,6 +34629,24 @@ function acctStreamHost() {
     url,
   } };
 }
+/* ((1.1.13, stream2) the desktop app) Main's cache asks for the bytes of a piece that isn't whole yet (main.js cloud:read,
+   cloudcache.js): what the stream has from a on as soon as some is (CLOUD.streamSome — a piece is read by its bytes as
+   they come, as the website's player gets them), or null: it waits for the whole piece, as before. The desktop's video
+   started and sought from whole 4 MiB pieces: 6 s to start on a line just above the song's need (the website: 3.4 s).
+   cloud:cancel — the player gave that request up: the read stops (main has answered it already). */
+const ACCT_CR = new Map();
+async function acctCloudRead(id, cid, a, b) {
+  const app = window.mapApp;
+  if (!app || typeof app.cloudBytes !== 'function') return;
+  const ac = typeof AbortController === 'function' ? new AbortController() : null;
+  if (ac) ACCT_CR.set(id, ac);
+  let bytes = null;
+  try { bytes = CLOUD && typeof CLOUD.streamSome === 'function' ? await CLOUD.streamSome(cid, a, b, ac ? ac.signal : undefined) : null; } catch (e) { bytes = null; }
+  ACCT_CR.delete(id);
+  if (ac && ac.signal.aborted) return;
+  app.cloudBytes(id, bytes && bytes.length ? bytes : null);
+}
+function acctCloudCancel(id) { const ac = ACCT_CR.get(id); if (ac) { ACCT_CR.delete(id); ac.abort(); } }
 /* ((1.1.10, cf) the desktop app) A streamed project's files, each once whole: kept on this computer's disk as every
    file it opened is (acctCache) — the next open is from here, offline too, and background mode's own window finds them;
    the project then counts as downloaded. Main's cache lets them go at the next start (acctStreamGc). One that doesn't
@@ -34178,7 +35866,13 @@ function setUpAccount() {
     newId, copyName: acctCopyName, changed: cloudChanged,
   }, ACCT.held ? {} : Object.assign({ fileKeysOf: projKeys, readFile: acctReadFile, storeFile: acctStoreFile, storedFileKeys, wantFiles: acctWanted }, ACCT_CLOUD_ONLY ? {} : Object.assign({ onDisk: true }, acctBankHost()))), // ((1.1.7, files) the files themselves travel too — (1.1.9) the website's only when a project wants them — ((1.1.10, websing) and the desktop app's voicebanks for the website's singing) — ((1.1.10, cloudfirst) the desktop app's only when wanted too, kept on its disk
   acctDriveEnv(how)); // ((1.1.7) the desktop app sends the files to Drive itself)
-  if (ACCT_CLOUD_ONLY && typeof IS_TOUCH !== 'undefined' && IS_TOUCH && typeof CLOUD.streamWindow === 'function') CLOUD.streamWindow({ whole: 32 * 1048576, ahead: 32 * 1048576, behind: 4 * 1048576, keep: 32 * 1048576, keepFile: 8 * 1048576, cache: 32 * 1048576, cacheFile: 8 * 1048576 }); // ((1.1.11, video) a phone holds a smaller window of a big streamed file (cloudsync.js WIN) — ((1.1.11, cfreq2) and less of small files: in memory for the session (KEEP) and in its own copy on the phone (PC))
+  if (ACCT_CLOUD_ONLY && typeof IS_TOUCH !== 'undefined' && IS_TOUCH && typeof CLOUD.streamWindow === 'function') CLOUD.streamWindow({ whole: 32 * 1048576, ahead: streamAheadFor(true), behind: 4 * 1048576, keep: 32 * 1048576, keepFile: 8 * 1048576, cache: 32 * 1048576, cacheFile: 8 * 1048576 }); // ((1.1.11, video) a phone holds a smaller window of a big streamed file (cloudsync.js WIN) — ((1.1.11, cfreq2) and less of small files: in memory for the session (KEEP) and in its own copy on the phone (PC))
+  // ((1.1.13, nopause) the website holds a big streamed file's pieces in the page's memory (it has no disk cache of its
+  // own to count on), so how far ahead it reads goes by the device's memory (navigator.deviceMemory, GB; Chrome says at
+  // most 8, Safari nothing: 4): a computer ~96 MB a GB (256-768 MB: a 500 MB video comes whole; Chrome moves big Blobs
+  // to its disk), a phone ~32 MB a GB (64-192 MB: its system closes a tab that grows past about a gigabyte). A file
+  // that fits in that is kept whole (a seek back needs nothing fetched again); a bigger one is held as that window.
+  else if (ACCT_CLOUD_ONLY && typeof CLOUD.streamWindow === 'function') CLOUD.streamWindow({ ahead: streamAheadFor(false), whole: streamAheadFor(false) });
   acctButtons();
   let was = CLOUD.state().signedIn;
   CLOUD.on(s => {
@@ -34232,6 +35926,7 @@ function setUpAccount() {
   }
   if (!ACCT_CLOUD_ONLY && !ACCT.held && typeof CLOUD.setStreamStore === 'function') CLOUD.setStreamStore(acctStreamHost().streamStore || null); // ((1.1.10, cf) the desktop app: main's cache for files that stream
   CLOUD.start();
+  if (window.mapApp && typeof mapApp.onCloudRead === 'function' && typeof mapApp.onCloudCancel === 'function') { mapApp.onCloudRead(acctCloudRead); mapApp.onCloudCancel(acctCloudCancel); } // ((1.1.13, stream2) a piece's bytes before it is whole
   if (window.mapApp && typeof mapApp.onCloudNeed === 'function') mapApp.onCloudNeed((cid, i, on) => { if (CLOUD && CLOUD.streamNeed) CLOUD.streamNeed(cid, i, on); }); // ((1.1.10, cf) the player waits for that piece: it goes first
   setTimeout(acctStreamGc, 8000); // ((1.1.10, cf) a while after the start: main's cache lets go of what this computer keeps itself now
   if (ACCT_CLOUD_ONLY && !ACCT.held) { try { acctSwHello(); } catch (e) {} } // ((1.1.10, cf) the website: can its service worker answer the player? (cloudsw.js)

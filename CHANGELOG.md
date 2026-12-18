@@ -15,6 +15,14 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.1.14
+<!-- date: 2026-12-18T17:26 -->
+- A phone call pauses the song, and it stays paused when the call ends: press Play to go on from the same place. Unplugging headphones, or Bluetooth headphones turning off or going out of range, pauses it too. Plugging them in keeps it playing.
+- Songs from your account stream like a video site: they start sooner (about twice as fast in the desktop app), play to the end without stopping on any connection a little faster than the song needs, and one loading wheel replaces the countdown messages.
+- Seeking is quick: a jump into what has already loaded takes under a tenth of a second, and a jump further on loads that part first. Projects with many tracks on this device seek faster too.
+- Dragging the seek bar shows the picture as you move, and the sound joins in where you let go.
+- Preview pictures over the seek bar: point at it, or drag it with a finger, to see that moment of the video with its time. They are made once for each video while no song plays and kept in your account, so your other devices get them too.
+
 ## 1.1.13
 <!-- date: 2026-12-17T22:16 -->
 - The piano roll and the vocal editor show again. Since 1.1.12 removed the track tabs, the roll measured no room under it and drew nothing, so Add track > New vocal track made the score but the editor never appeared. The roll now reaches down to the visualizer (a little taller than in 1.1.11, where the tabs took that space).
