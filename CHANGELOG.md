@@ -15,6 +15,10 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.1.13
+<!-- date: 2026-12-17T22:16 -->
+- The piano roll and the vocal editor show again. Since 1.1.12 removed the track tabs, the roll measured no room under it and drew nothing, so Add track > New vocal track made the score but the editor never appeared. The roll now reaches down to the visualizer (a little taller than in 1.1.11, where the tabs took that space).
+
 ## 1.1.12
 <!-- date: 2026-12-17T00:00 -->
 - Smoother video from your account: Play starts the sound at once with no "Getting ready" (the picture joins in as it loads), a short wait of the picture no longer stops and restarts the whole song, and the sound no longer comes back after Pause.

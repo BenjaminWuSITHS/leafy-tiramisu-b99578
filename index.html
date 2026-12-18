@@ -20480,8 +20480,13 @@ function layoutNow() {
   if (lay.v && !lay.dirty && now > lay.liveUntil && now - lay.at < 500) return lay.v;
   lay.dirty = false;
   lay.at = now;
-  return (lay.v = { W: appW(), H: appH(), mainRight: lrect(mainEl).right, tabsTop: lrect(tabsEl).top,
-                    vizTop: lrect(cv).top, stageBottom: lrect(stageTap).bottom, rowTop: lrect($('stageRow')).top }); // (rowTop: the row of controls of a phone held sideways — it has no box anywhere else)
+  // ((1.1.13) the track tabs are gone (display: none since 1.1.12): a hidden bar measures its top as 0, and the roll took
+  // that for its bottom edge (rollBox: limit -40, "slid away"), so it drew nothing and the vocal editor never showed.
+  // Hidden, it is where 1.1.11's hidden bar went (slid down behind the visualizer): at the visualizer's top, or the app's
+  // bottom where there is none)
+  const H = appH(), vizTop = lrect(cv).top;
+  return (lay.v = { W: appW(), H, mainRight: lrect(mainEl).right, tabsTop: tabsEl.offsetHeight > 0 ? lrect(tabsEl).top : vizTop > 0 ? vizTop : H,
+                    vizTop, stageBottom: lrect(stageTap).bottom, rowTop: lrect($('stageRow')).top }); // (rowTop: the row of controls of a phone held sideways — it has no box anywhere else)
 }
 /* Where the panel goes (CSS px). Desktop: centred in the space the controls leave free and
    kept above the tabs; full screen reaches under the side menu (no gap while it slides).
