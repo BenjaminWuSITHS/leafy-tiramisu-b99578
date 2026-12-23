@@ -43,12 +43,12 @@ P.SETTINGS = [
   { sec: 'View', id: 'others', kind: 'bool', from: 'view', label: 'Show the melody from other tracks' },
   { sec: 'View', id: 'rendered', kind: 'bool', from: 'view', label: 'Show rendered pitch', title: 'The pitch the singer really sings, measured from its sound: a thin line over the notes. It is only shown: it changes nothing' }, // ((1.1.5, pitch)
   { sec: 'View', id: 'gaps', kind: 'bool', from: 'pref', label: 'Show silence indicators', title: 'The small marks in short gaps between notes; a click on one closes the gap' },
-  { sec: 'View', id: 'scale', kind: 'bool', from: 'view', label: 'Scale Mode: light up the scale’s rows and keys' },
-  { sec: 'View', id: 'rows', kind: 'number', from: 'rows', label: 'Row height', min: 10, max: 40, step: 1, def: 18, unit: 'px', title: 'How tall a key’s row is (the roll’s zoom up and down)' },
+  { sec: 'View', id: 'scale', kind: 'bool', from: 'view', label: 'Light up the scale\'s rows and keys' },
+  { sec: 'View', id: 'rows', kind: 'number', from: 'rows', label: 'Row height', min: 10, max: 40, step: 1, def: 18, unit: 'px', title: 'How tall a key\'s row is (the roll\'s zoom up and down)' },
   // ((1.1.1, round 2) the user: "Move the portrait settings to the settings tab and add transparency slider to it and make
   // it so you can not show the portrait in the editor as well" — the edited voice's portrait (vocalportrait.js's row:
   // its picture, Portrait…, Remove my picture) heads this section, then these two)
-  { sec: 'Portrait', id: 'portrait', kind: 'bool', from: 'pref', label: 'Show the singer’s portrait', title: 'The singer’s portrait, faint behind the notes at the right of the piano roll (only a real portrait or your own picture: never a square icon)' },
+  { sec: 'Portrait', id: 'portrait', kind: 'bool', from: 'pref', label: 'Show the singer\'s portrait', title: 'The singer\'s portrait, faint behind the notes at the right of the piano roll (only a real portrait or your own picture: never a square icon)' },
   { sec: 'Portrait', id: 'portraitAlpha', kind: 'number', from: 'pref', label: 'Portrait opacity', min: 0, max: 100, step: 1, def: 32, unit: '%', title: 'How strongly the portrait shows behind the notes: 0 % none, 100 % fully' },
   { sec: 'Navigation', id: 'follow', kind: 'bool', from: 'pref', label: 'Follow the playhead during playback', title: 'While the song plays, the view turns its pages after the playhead' }, // ((1.1.1, roll) the editor's view is its own now: this can be turned off
   { sec: 'Navigation', id: 'wheel2d', kind: 'bool', from: 'fixed', v: true, label: '2D mouse wheel for scrolling' },
@@ -57,12 +57,13 @@ P.SETTINGS = [
 ];
 P.FIXED_WHY = {
   Editing: 'Notes of one part never overlap in this editor: these two are always on.',
-  Navigation: 'Mouse wheel: up and down. Shift: along the song. Ctrl: zoom. Middle button: drag the view. No tone is played: these three can’t be changed here.',
+  Navigation: 'Mouse wheel: up and down. Shift: along the song. Ctrl: zoom. Middle button: drag the view. No tone is played: these three can\'t be changed here.',
 };
 
 /* ===================================================================== the page ==================================== */
 const W = () => (typeof window !== 'undefined' ? window : {});
 const S = { ui: null, panels: new Map(), voices: null, asked: 0, acct: { busy: false, msg: '' } };
+const studio = () => !!(W().MAPStudioEditor && W().MAPStudioEditor.enabled);
 const cat = () => W().MAPVoiceCatalog || null;
 const kit = () => (S.ui && S.ui.side && S.ui.side.kit) || null;
 const IC = {
@@ -80,12 +81,12 @@ function effects(root, R) {
   if (!R.built) {
     R.built = true;
     K.title(root, 'Effects', IC.effects);
-    R.sec = K.section(root, 'fx.track', 'Track Effects');
+    R.sec = K.section(root, 'fx.track', 'Track effects');
     R.line = K.line('', R.sec.body);
-    R.open = K.button('Open the Plugins panel…', 'The app’s Plugins panel for this track: add, order and set its effect plugins', () => { const t = S.ui.side.track, b = t && t._plugBtn; if (b && typeof b.click === 'function') b.click(); }, R.sec.body);
+    R.open = K.button('Open plugins…', 'The app\'s Plugins panel for this track: add, order and set its effect plugins', () => { const t = S.ui.side.track, b = t && t._plugBtn; if (b && typeof b.click === 'function') b.click(); }, R.sec.body);
   }
   const t = S.ui.side.track, can = !!(t && t._plugBtn && typeof t._plugBtn.click === 'function'), nm = trackName(t);
-  const line = can ? 'The effect plugins of ' + (nm ? 'the track “' + nm + '”' : 'this track') + ' are in the app’s Plugins panel: what you set there is what this part sounds like.' : '';
+  const line = can ? 'The effect plugins of ' + (nm ? 'the track “' + nm + '”' : 'this track') + ' are in the app\'s Plugins panel: what you set there is what this part sounds like.' : '';
   if (R.line.textContent !== line) R.line.textContent = line;
   R.line.hidden = !can;
   R.open.disabled = !can;
@@ -93,38 +94,75 @@ function effects(root, R) {
 }
 
 /* ---- Render ---- */
+/* what the pipe says of every singer's track (a pipe without renders(), the website's: of the one being edited) */
+P.renderRows = p => {
+  try {
+    if (p && typeof p.renders === 'function') return p.renders() || [];
+    const st = p && typeof p.status === 'function' ? p.status() : null, rd = st && st.render && !st.render.other ? st.render : null;
+    if (!st || !st.target) return [];
+    return [{ id: String(st.target.id), label: st.target.label || st.target.plugin || 'This track', state: rd ? (rd.mixing ? 'mixing' : 'rendering') : st.state === 'error' ? 'error' : st.state === 'writing' || st.state === 'waiting' ? 'waiting' : 'ready', frac: rd ? +rd.frac || 0 : 1, words: st.state === 'error' || st.state === 'waiting' ? st.words || '' : '' }];
+  } catch (e) { return []; }
+};
+P.renderWord = x => (x.state === 'rendering' ? (x.est ? 'about ' : '') + Math.floor((+x.frac || 0) * 100) + '%' : x.state === 'mixing' ? 'Mixing…' : x.state === 'waiting' ? 'Waiting…' : x.state === 'error' ? 'Failed' : x.state === 'ready' ? 'Up to date' : '');
+function renderRows(R, list) {
+  const M = W().MAPMotion, ids = list.map(x => String(x.id)), same = ids.length === R.rows.size && ids.every(id => R.rows.has(id));
+  const build = () => {
+    for (const id of [...R.rows.keys()]) if (!ids.includes(id)) { R.rows.get(id).el.remove(); R.rows.delete(id); }
+    for (const id of ids) if (!R.rows.has(id)) {
+      const el = mk('div', 'sp-rt'), name = mk('span', 'sp-rn'), word = mk('span', 'sp-rw'), bar = mk('div', 'sp-rb'), go = mk('i'), line = mk('p', 'vs-line');
+      el.dataset.id = id; bar.hidden = line.hidden = true;
+      for (const e of [bar, line]) e.classList.add('st-fold');
+      bar.appendChild(go); el.append(name, word, bar, line);
+      R.rows.set(id, { el, name, word, bar, go, line }); R.list.appendChild(el);
+    }
+  };
+  if (!same) { if (M && M.list && R.list.isConnected) M.list(R.list, build); else build(); }
+  for (const x of list) {
+    const r = R.rows.get(String(x.id)), w = P.renderWord(x), on = x.state === 'rendering' || x.state === 'mixing', put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+    put(r.name, String(x.label || 'This track')); r.name.title = r.name.textContent + (x.plugin && x.plugin !== x.label ? ', ' + x.plugin : '');
+    put(r.word, w);
+    r.el.classList.toggle('bad', x.state === 'error');
+    r.bar.hidden = !on; r.bar.classList.toggle('mix', x.state === 'mixing');
+    if (on) r.go.style.transform = 'scaleX(' + (x.state === 'mixing' ? 1 : Math.round((+x.frac || 0) * 1000) / 1000) + ')';
+    const line = x.state === 'error' || x.state === 'waiting' ? String(x.words || '') : '';
+    if (line) put(r.line, line); // (going, it keeps its words until it has folded away)
+    r.line.hidden = !line;
+  }
+}
 function renderPanel(root, R) {
   const K = kit();
   if (!R.built) {
     R.built = true;
     K.title(root, 'Render', IC.render);
-    // ((1.1.1, r4 render) as Studio 2's Render panel: TRACKS - how much of the edited track its singer has rendered, in
-    // percent; nothing to show once it is done (the pipe's status.render: the host's real word, vocalpipe.js)
+    // ((1.1.1, r4 render) as Studio 2's Render panel: TRACKS - how much of each singer's track is rendered, in percent
+    // (the pipe's renders(): the host's real word, vocalpipe.js). ((1.1.15) a row for every singer, with a bar while it
+    // renders, "Up to date" after it, and what went wrong; it was one line of words for the edited track, 0.8 s apart)
+    takesStyle();
     R.tracks = K.section(root, 'render.tracks', 'Tracks');
-    R.trackL = K.line('', R.tracks.body);
+    R.list = mk('div', 'sp-rl st-fold'); R.list.hidden = true; R.rows = new Map(); R.tracks.body.appendChild(R.list);
     R.score = K.section(root, 'render.score', 'Score');
     K.line('The notes, lyrics and curves of the score being edited, as a file.', R.score.body);
     R.save = K.button('Save edited score…', 'Save the edited score as a file', () => { if (S.ui.side.canSave) S.ui.side.saveScore(); else singerSave(); }, R.score.body);
     R.mix = K.section(root, 'render.mix', 'Audio');
     K.line('What all the tracks sound like together, as one WAV file.', R.mix.body);
-    R.mixB = K.button('Save the mix…', 'The app’s Save the mix…', () => { const f = W().saveMix; if (typeof f === 'function') { try { f(); } catch (e) {} } }, R.mix.body);
+    R.mixB = K.button('Save the mix…', 'The app\'s Save the mix…', () => { const f = W().saveMix; if (typeof f === 'function') { try { f(); } catch (e) {} } }, R.mix.body);
   }
   {
-    let st = null;
-    try { const p = W().MAPVocalPipe; st = p && typeof p.status === 'function' ? p.status() : null; } catch (e) { st = null; }
-    const rd = st && st.render, who = st && st.target ? String(st.target.label || st.target.plugin || 'This track') : '';
-    const t = rd ? who + ', ' + (rd.mixing ? 'Mixing effects…' /* ((1.2) the app's own VOCALOID engine */ : Math.floor((+rd.frac || 0) * 100) + '% rendered') : '';
-    if (R.trackL.textContent !== t) R.trackL.textContent = t;
-    R.tracks.off(rd ? '' : S.ui.targetId != null ? 'Nothing is rendering' : 'No singer’s track is open');
+    const p = W().MAPVocalPipe || null;
+    if (!R.hook && p && typeof p.on === 'function') { R.hook = true; try { p.on('status', () => fill('render')); } catch (e) {} } // (as it goes on, not only when the panels are looked at)
+    renderRows(R, P.renderRows(p));
+    R.list.hidden = !R.rows.size; // (empty, it would still have its gap under the line)
+    R.tracks.off(R.rows.size ? '' : 'There is no singer\'s track yet');
   }
+  { const w = studio() ? 'Save score…' : 'Save edited score…'; if (R.save.textContent !== w) R.save.textContent = w; } // (as the button under the panels, and as Classic's toolbar)
   const canS = !!S.ui.side.canSave, canM = typeof W().saveMix === 'function', sg = canS ? null : singerFile(true);
   R.save.disabled = !canS && !sg;
   // ((1.1.1, singer) a singer's part is saved as a file too — it was "kept in its plugin" only)
   const t = canS ? 'Save the edited score as a file' : sg ? sg.title : '';
   if (R.save.title !== t) R.save.title = t;
-  R.score.off(canS || sg ? '' : S.ui.targetId != null ? 'This singer’s part can’t be read as a file just now' : 'Nothing to save');
+  R.score.off(canS || sg ? '' : S.ui.targetId != null ? 'This singer\'s part can\'t be read as a file just now' : 'Nothing to save');
   R.mixB.disabled = !canM;
-  R.mix.off(canM ? '' : 'Save the mix… isn’t in this page');
+  R.mix.off(canM ? '' : 'Save the mix… isn\'t in this page');
 }
 
 /* (1.1.1, singer) A singer's part as a file: Synthesizer V's — the project its plugin holds, as Studio's own .svp (every
@@ -137,7 +175,7 @@ function singerFile(ask) {
   const f = F[part.kind] || null, sv = !!(f && typeof f.projectText === 'function');
   if (!sv && !(VE && typeof VE.exportSVP === 'function')) return null;
   const base = (String(part.name || 'Vocal').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Vocal') + ' (edited).svp';
-  const title = sv ? 'Save the Synthesizer V project this track’s singer holds, as a .svp file' : 'Save this part’s notes, words, pitch and the parameters Synthesizer V has too as a Synthesizer V project (.svp)';
+  const title = sv ? 'Save the Synthesizer V project this track\'s singer holds, as a .svp file' : 'Save this part\'s notes, words, pitch and the parameters Synthesizer V has too as a Synthesizer V project (.svp)';
   if (ask) return { title };
   return { title, save: async () => {
     if (sv && p && typeof p.settle === 'function') { try { await Promise.race([p.settle(), new Promise(r => setTimeout(r, 4000))]); } catch (e) {} } // (the edits on their way go in first)
@@ -154,8 +192,8 @@ function singerFile(ask) {
         if (!text) text = VE.exportSVP([part], { name: String(part.name || 'Vocal') });
       }
     } catch (e) { text = null; }
-    if (!text) { ui.say('This part couldn’t be saved as a file', 3500); return false; }
-    try { W().saveBlob(new Blob([text], { type: 'application/json' }), base); ui.say(sv ? 'Saved as a Synthesizer V project' : 'Saved as a Synthesizer V project: its notes, words, pitch and the parameters Synthesizer V has too', 3000); } catch (e) { ui.say('Couldn’t save the file', 3500); }
+    if (!text) { ui.say('This part couldn\'t be saved as a file', 3500); return false; }
+    try { W().saveBlob(new Blob([text], { type: 'application/json' }), base); ui.say(sv ? 'Saved as a Synthesizer V project' : 'Saved as a Synthesizer V project: its notes, words, pitch and the parameters Synthesizer V has too', 3000); } catch (e) { ui.say('Couldn\'t save the file', 3500); }
     return true;
   } };
 }
@@ -166,8 +204,8 @@ function products(root, R) {
   const K = kit(), C = cat();
   if (!R.built) {
     R.built = true;
-    K.title(root, 'Product Manager', IC.products);
-    R.acct = K.section(root, 'pm.account', 'Dreamtonics Account');
+    K.title(root, 'Product manager', IC.products);
+    R.acct = K.section(root, 'pm.account', 'Dreamtonics account');
     R.line = K.line('', R.acct.body);
     const row = mk('div', 'vs-btns');
     const signIn = async () => {
@@ -177,7 +215,7 @@ function products(root, R) {
       let r = null;
       try { r = await C2.account(); } catch (e) { r = null; }
       S.acct.busy = false;
-      S.acct.msg = r && r.ok ? n(r.count, 'voice', 'voices') + ' from your Dreamtonics account.' : 'Your Dreamtonics account wasn’t read' + (r && r.why === 'closed' ? ': the window was closed before it was.' : '.');
+      S.acct.msg = r && r.ok ? n(r.count, 'voice', 'voices') + ' from your Dreamtonics account.' : 'Your Dreamtonics account wasn\'t read' + (r && r.why === 'closed' ? ': the window was closed before it was.' : '.');
       S.voices = null; fill('products');
     };
     const forget = async () => {
@@ -188,7 +226,7 @@ function products(root, R) {
       S.acct.busy = false; S.acct.msg = 'Your Dreamtonics account is forgotten here (its voices and its sign-in).';
       S.voices = null; fill('products');
     };
-    R.signIn = K.button('Sign in to Dreamtonics…', 'Shows which Synthesizer V Studio 2 voices are yours: you sign in on Dreamtonics’ own page, and only the list of your voices is kept', signIn, row);
+    R.signIn = K.button('Sign in to Dreamtonics…', 'Shows which Synthesizer V Studio 2 voices are yours: you sign in on Dreamtonics\' own page, and only the list of your voices is kept', signIn, row);
     R.forget = K.button('Forget', 'Forgets your Dreamtonics account here: its list of voices and its sign-in', forget, row);
     R.acct.body.appendChild(row);
     R.msg = K.line('', R.acct.body);
@@ -249,7 +287,7 @@ function settings(root, R) {
     }
     for (const [name, sec] of secs) if (P.FIXED_WHY[name]) K.line(P.FIXED_WHY[name], sec.body);
     const about = K.section(root, 'set.Keys', 'Keys');
-    K.line('The keys and the mouse are Synthesizer V Studio 2’s defaults (Alt+1 … Alt+4: the modes, Ctrl+B: the Notes panel, K: the Voice panel). The status bar under the roll says what the mouse does where it is.', about.body);
+    K.line('The keys and the mouse are Synthesizer V Studio 2\'s defaults (Alt+1 … Alt+4: the modes, Ctrl+B: Note settings, K: the Voice panel). The status bar under the roll says what the mouse does where it is.', about.body);
     K.line('These settings are kept on this computer, for every project.', about.body);
   }
   const prefs = side.prefs, view = side.view;
@@ -318,12 +356,12 @@ function retakeRun(op, o, label, notes) {
   if (!ns.length) { S.ui.say('Select the notes first', 2200); return false; }
   const ops = P.retakeOps(f, part, ns, op, o);
   if (!ops.length) { const w = P.NO_TAKE[op]; if (w) S.ui.say(w, 2600); return false; }
-  try { s.apply(ops, label); } catch (e) { S.ui.say('Couldn’t change the takes', 3000); return false; }
+  try { s.apply(ops, label); } catch (e) { S.ui.say('Couldn\'t change the takes', 3000); return false; }
   try { S.ui.redraw(); } catch (e) {}
   if (op === 'new') S.ui.say(ops.length === 1 ? 'A new take: it sings once the singer has it' : ops.length + ' notes have a new take', 2400);
   return true;
 }
-function takesStyle() {
+function takesStyle() { // (this file's own rules: the takes, and Render's rows)
   if (TK.style || typeof document === 'undefined' || !document.head) return;
   const st = TK.style = mk('style');
   st.id = 'tk-style';
@@ -342,6 +380,16 @@ function takesStyle() {
     '.tk .tk-row button:disabled{visibility:hidden}',
     '.tk .tk-nav{display:flex;gap:4px}.tk .tk-nav>.vs-btn{flex:1 1 0;min-width:0;padding:0 4px}',
     '.tk[hidden],.tk .tk-list[hidden]{display:none}',
+    // Render's Tracks: a singer's name, how far it is, a bar while it renders, what went wrong
+    '.sp-rl{display:flex;flex-direction:column;gap:8px}.sp-rl[hidden]{display:none}',
+    '.sp-rt{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;color:var(--vs-lab)}',
+    '.sp-rt .sp-rn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.sp-rt .sp-rw{color:var(--vs-mut);font-variant-numeric:tabular-nums;white-space:nowrap}',
+    '.sp-rt.bad .sp-rw{color:#d9534f}',
+    '.sp-rt>div,.sp-rt>p{grid-column:1/-1;margin-top:5px}',
+    '.sp-rt>[hidden]{display:none}',
+    '.sp-rt .sp-rb{height:4px;border-radius:99px;background:var(--vs-track);overflow:hidden}',
+    '.sp-rt .sp-rb i{display:block;height:100%;background:var(--vs-acc);transform-origin:0 50%;transition:transform .22s cubic-bezier(.2,.7,.2,1)}',
   ].join('\n');
   document.head.appendChild(st);
 }
@@ -363,35 +411,57 @@ function takesBuild(host) {
   R.prev = K.button('‹ Previous', 'Select the previous take of the selected notes', () => retakeRun('prev', {}, 'Select the previous take'), nav);
   R.next = K.button('Next ›', 'Select the next take of the selected notes', () => retakeRun('next', {}, 'Select the next take'), nav);
   const crop = mk('div', 'vs-btns');
-  R.crop = K.button('Crop to Active Takes', 'Deletes every take of the selected notes but the one that sings (and the Default one) (Shift+Alt+T)', () => retakeRun('crop', {}, 'Crop to active takes'), crop);
-  R.cropL = K.button('Crop to Active/Liked Takes', 'Deletes every take of the selected notes but the one that sings, the liked ones (♥) and the Default one', () => retakeRun('cropLiked', {}, 'Crop to active/liked takes'), crop);
+  R.crop = K.button('Crop to active takes', 'Deletes every take of the selected notes but the one that sings (and the Default one) (Shift+Alt+T)', () => retakeRun('crop', {}, 'Crop to active takes'), crop);
+  R.cropL = K.button('Crop to active/liked takes', 'Deletes every take of the selected notes but the one that sings, the liked ones (♥) and the Default one', () => retakeRun('cropLiked', {}, 'Crop to active/liked takes'), crop);
   el.append(lab, newRow, R.box, R.many, nav, crop);
   host.appendChild(el);
-  // the takes of one list, as rows (made anew when the note or its takes change)
-  const list = (note, L, part) => {
-    const wrap = mk('div', 'tk-list');
-    if (L.which !== 'all') wrap.appendChild(mk('p', 'tk-h', L.label));
-    for (const t of L.takes) {
-      const row = mk('div', 'tk-row' + (t.active ? ' on' : '')), name = mk('span', 'tk-n', t.name), like = mk('button', t.liked ? 'lk' : '', t.liked ? '♥' : '♡'), del = mk('button', '', '×');
-      row.title = t.active ? t.name + ' sings now' : 'Click: ' + t.name + ' sings';
-      row.setAttribute('role', 'button'); row.setAttribute('aria-pressed', t.active ? 'true' : 'false');
-      like.type = 'button'; like.title = t.liked ? 'Liked: kept by Crop to Active/Liked Takes. Click: not liked' : 'Like this take (♥): Crop to Active/Liked Takes keeps it';
-      del.type = 'button'; del.title = 'Delete ' + t.name; del.disabled = t.id === 0;
-      const which = L.which === 'all' ? undefined : L.which, one = () => { const s2 = ses(), n = s2 && typeof s2.note === 'function' ? s2.note(note.id) : null; return [n || note]; }; // (the note as it is now)
-      row.addEventListener('click', e => { if (e.target === like || e.target === del) return; retakeRun('pick', { id: t.id, which }, 'Select ' + t.name.toLowerCase(), one()); });
-      like.addEventListener('click', e => { e.stopPropagation(); like.blur(); retakeRun('like', { id: t.id, which, on: !t.liked }, t.liked ? 'Unlike a take' : 'Like a take', one()); });
-      del.addEventListener('click', e => { e.stopPropagation(); del.blur(); retakeRun('delete', { id: t.id, which }, 'Delete ' + t.name.toLowerCase(), one()); });
-      row.append(name, like, del);
-      wrap.appendChild(row);
+  for (const e of [R.box, R.many]) e.classList.add('st-fold');
+  /* the takes of one list, as rows. ((1.1.15) each row stays the row of its take: only what is different is written into
+     it, a new one comes in and a deleted one goes (MAPMotion.list) — every step made the whole list anew) */
+  const step = (op, o, label) => { const s2 = ses(), n = s2 && R.note && typeof s2.note === 'function' ? s2.note(R.note.id) : null; retakeRun(op, o, label, [n || R.note]); }; // (the note as it is now)
+  const put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+  const rowOf = (X, which) => {
+    const row = mk('div', 'tk-row'), name = mk('span', 'tk-n'), like = mk('button'), del = mk('button', '', '×'), Q = { row, name, like, del, t: null };
+    row.setAttribute('role', 'button');
+    like.type = del.type = 'button';
+    row.addEventListener('click', e => { if (e.target === like || e.target === del) return; step('pick', { id: Q.t.id, which }, 'Select ' + Q.t.name.toLowerCase()); });
+    like.addEventListener('click', e => { e.stopPropagation(); if (e.detail) like.blur(); step('like', { id: Q.t.id, which, on: !Q.t.liked }, Q.t.liked ? 'Unlike a take' : 'Like a take'); });
+    del.addEventListener('click', e => { e.stopPropagation(); if (e.detail) del.blur(); step('delete', { id: Q.t.id, which }, 'Delete ' + Q.t.name.toLowerCase()); });
+    row.append(name, like, del);
+    return Q;
+  };
+  const listOf = L => {
+    const which = L.which === 'all' ? undefined : L.which, X = { wrap: mk('div', 'tk-list'), rows: new Map(), sl: null };
+    X.wrap.dataset.key = 'list.' + L.which;
+    X.fill = L => {
+      const ids = L.takes.map(t => t.id), have = [...X.rows.keys()], change = () => {
+        for (const id of have) if (!ids.includes(id)) { X.rows.get(id).row.remove(); X.rows.delete(id); }
+        for (const t of L.takes) if (!X.rows.has(t.id)) {
+          const Q = rowOf(X, which); Q.row.dataset.key = 'take.' + t.id;
+          X.rows.set(t.id, Q);
+          if (X.sl) X.wrap.insertBefore(Q.row, X.sl.el); else X.wrap.appendChild(Q.row);
+        }
+      };
+      if (ids.length !== have.length || ids.some(id => !X.rows.has(id))) { const M = W().MAPMotion; if (M && M.list && X.wrap.isConnected) M.list(X.wrap, change); else change(); }
+      for (const t of L.takes) {
+        const Q = X.rows.get(t.id), cls = 'tk-row' + (t.active ? ' on' : ''), lk = t.liked ? 'lk' : '';
+        Q.t = t; put(Q.name, t.name);
+        if (Q.row.className !== cls) Q.row.className = cls;
+        if (Q.like.className !== lk) Q.like.className = lk;
+        put(Q.like, t.liked ? '♥' : '♡');
+        Q.row.title = t.active ? t.name + ' sings now' : 'Click: ' + t.name + ' sings';
+        Q.row.setAttribute('aria-pressed', t.active ? 'true' : 'false');
+        Q.like.title = t.liked ? 'Liked: kept by “Crop to active/liked takes”. Click: not liked' : 'Like this take (♥): “Crop to active/liked takes” keeps it';
+        Q.del.title = 'Delete ' + t.name; Q.del.disabled = t.id === 0;
+      }
+      if (X.sl) { const act = L.takes.find(t => t.active) || L.takes[0]; X.sl.set({ v: act ? act.expr : 0, title: 'How far ' + (act ? act.name : 'the take') + ' strays: lower is steadier, higher more lively' }); }
+    };
+    if (which) { // (Studio 1: two lists by name, each with the active take's Expressiveness)
+      X.wrap.appendChild(mk('p', 'tk-h', L.label)).dataset.key = 'name';
+      X.sl = K.slider({ id: 'tkExpr' + which, label: 'Expressiveness', min: -1, max: 1, def: 0, unit: '', step: 0.01 }, { scope: 'tk', change: v => step('expr', { which, value: v }, 'Expressiveness') });
+      X.sl.el.dataset.key = 'expr'; X.wrap.appendChild(X.sl.el);
     }
-    if (L.which !== 'all') { // (Studio 1: the active take's Expressiveness)
-      const act = L.takes.find(t => t.active) || L.takes[0];
-      const sl = K.slider({ id: 'tkExpr' + L.which, label: 'Expressiveness', min: -1, max: 1, def: 0, unit: '', step: 0.01 }, { scope: 'tk', change: v => { const s2 = ses(), n = s2 && typeof s2.note === 'function' ? s2.note(note.id) : null; retakeRun('expr', { which: L.which, value: v }, 'Expressiveness', [n || note]); } });
-      sl.set({ v: act ? act.expr : 0, title: 'How far ' + (act ? act.name : 'the take') + ' strays: lower is steadier, higher more lively' });
-      wrap.appendChild(sl.el);
-    }
-    void part;
-    return wrap;
+    return X;
   };
   R.fill = notes => {
     const part = partNow(), f = fmtOf(part), ns = Array.isArray(notes) ? notes : [], n0 = !ns.length, can = takesCan();
@@ -404,15 +474,18 @@ function takesBuild(host) {
     R.prev.disabled = R.next.disabled = n0 || !can || !views.some(v => v.lists.some(L => L.takes.length > 1));
     R.crop.disabled = R.cropL.disabled = n0 || !can || !views.some(v => v.lists.some(L => L.takes.length > 1));
     // one note: its takes (several notes: what the buttons do)
-    const sig = ns.length === 1 ? JSON.stringify([ns[0].id, views[0]]) : String(ns.length);
-    if (sig !== R.sig) {
-      R.sig = sig;
-      R.box.textContent = '';
-      if (ns.length === 1 && views[0]) for (const L of views[0].lists) R.box.appendChild(list(ns[0], L, part));
+    if (ns.length === 1 && views[0]) {
+      const lists = views[0].lists, sig = JSON.stringify([ns[0].id, views[0]]), kinds = lists.map(L => L.which).join();
+      if (sig !== R.sig) {
+        R.sig = sig; R.note = ns[0];
+        if (R.kinds !== kinds) { R.kinds = kinds; R.box.textContent = ''; R.lists = lists.map(listOf); for (const X of R.lists) R.box.appendChild(X.wrap); }
+        lists.forEach((L, i) => R.lists[i].fill(L));
+      }
+      R.note = ns[0];
     }
     R.box.hidden = ns.length !== 1;
     const msg = n0 ? 'Select one or more notes: a new take is made for each.' : ns.length > 1 ? ns.length + ' notes selected: a new take, the next or previous one and a crop go to every one of them.' + (more ? '' : ' None has a take of its own yet.') : '';
-    if (R.many.textContent !== msg) R.many.textContent = msg;
+    if (msg) put(R.many, msg); // (going, it keeps its words until it has folded away)
     R.many.hidden = !msg;
   };
   return { el, fill: R.fill };
@@ -426,7 +499,7 @@ function takesPaint(ctx, G) {
   try { list = s.notesIn(a, b); } catch (e) { list = []; }
   if (!list.length) return;
   const r = G.r || 1, fs = Math.max(8, Math.min(11, G.rowH / r * 0.55)) * r;
-  ctx.font = '500 ' + fs + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
+  ctx.font = '500 ' + fs + 'px ' + ((ui.look && ui.look().font) || 'system-ui, -apple-system, "Segoe UI", sans-serif'); // ((1.1.15) as the note's word above it
   ctx.textBaseline = 'top';
   ctx.fillStyle = (ui.look && ui.look().muted) || 'rgba(190,190,196,.9)'; // ((1.1.1, round 4) the editor's own muted ink: the app's theme's
   for (const n of list) {
@@ -446,10 +519,11 @@ function takesAttach(ui) {
 }
 
 const DEFS = [
-  { id: 'effects', label: 'Effects', order: 40, icon: IC.effects, title: 'Effects: the track’s effect plugins', fn: effects },
+  { id: 'effects', label: 'Effects', order: 40, icon: IC.effects, title: 'Effects: the track\'s effect plugins', fn: effects },
   { id: 'render', label: 'Render', order: 50, icon: IC.render, title: 'Render: save the edited score, or the mix', fn: renderPanel },
-  { id: 'products', label: 'Product Manager', order: 70, icon: IC.products, title: 'Product Manager: your Dreamtonics account and the installed voices', fn: products },
-  { id: 'settings', label: 'Settings', order: 80, icon: IC.settings, title: 'Settings: the editor’s own preferences', fn: settings },
+  // ((1.1.15) the Product Manager tab REMOVED at the user's word ("remove the product manager tab"): the Dreamtonics sign-in
+  // stays in the voice list (voicepicker.js vp-acct / vp-signin); products() is kept, unregistered
+  { id: 'settings', label: 'Settings', order: 80, icon: IC.settings, title: 'Settings: the editor\'s own preferences', fn: settings },
 ];
 function fill(id) {
   const X = S.panels.get(id);

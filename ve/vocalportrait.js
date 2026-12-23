@@ -71,6 +71,12 @@ P.outSize = (src, size, aspect) => {
   if (h > size.h) { h = size.h; w = Math.round(h * a); }
   return { w: Math.max(1, w), h: Math.max(1, h) };
 };
+/* ((1.1.15) The program's shape in words: "an upright picture, 3 by 4" (it said "768 × 1024 in shape", which is no help) */
+P.shapeWords = a => {
+  if (!(a > 0)) a = 0.75;
+  for (let h = 1; h < 30; h++) { const w = Math.round(a * h); if (w > 0 && Math.abs(w / h / a - 1) < 0.02) return (w === h ? 'a square picture' : (w < h ? 'an upright' : 'a wide') + ' picture, ' + w + ' by ' + h); }
+  return a < 1 ? 'an upright picture' : 'a wide picture';
+};
 /* Zoom about a point (px, py: from the frame's middle) — what is under it stays under it. → { ox, oy } */
 P.zoomAt = (ox, oy, s0, s1, px, py) => ({ ox: px - (px - ox) * (s1 / s0), oy: py - (py - oy) * (s1 / s0) });
 /* A name as the pets key a singer (index.html normName): NFKC, lower case, "_" as a space, trimmed */
@@ -249,7 +255,7 @@ const CSS = [
   '.vpt-top{display:flex;align-items:center;gap:10px;min-height:30px}',
   '.vpt-th{flex:none;height:56px;border-radius:6px;background:var(--surface);border:1px dashed var(--line);box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden}',
   '.vpt-th.on{border:0}',
-  '.vpt-th img{width:100%;height:100%;object-fit:cover;display:block}',
+  '.vpt-th img{width:100%;height:100%;object-fit:cover;display:block;transition:opacity .22s cubic-bezier(.2,.7,.2,1)}@starting-style{.vpt-th img{opacity:0}}',
   '.vpt-txt{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:11.5px;line-height:1.3}',
   '.vpt-txt .vpt-name{color:var(--fg);font-weight:600}',
   '.vpt-txt span{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
@@ -258,23 +264,20 @@ const CSS = [
   '.vpt-btn[hidden]{display:none}',
   '.vpt-btn:hover:not(:disabled){border-color:var(--accent)}.vpt-btn:disabled{opacity:.5;cursor:default}',
   '.vpt-none{margin:0;color:var(--muted);font-size:11.5px;line-height:1.4}',
-  // the crop dialog: the app's own dialog look (as index.html's #petPicDlg)
-  '#vptDlg{width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 24px);padding:0;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);box-shadow:0 16px 48px rgba(0,0,0,.4)}',
-  '#vptDlg[open]{display:flex;flex-direction:column}#vptDlg:not([open]){display:none}',
-  '#vptDlg::backdrop{background:rgba(0,0,0,.5)}',
-  '#vptDlg h3{margin:0;padding:18px 20px 4px;font-size:1.05rem}',
-  '#vptDlg .vpt-intro{margin:0;padding:0 20px 10px;color:var(--muted);font-size:.85rem;line-height:1.45}',
-  '#vptDlg .vpt-stage{position:relative;margin:0 20px;height:min(380px,calc(100vh - 290px));min-height:200px;border-radius:8px;background:#151517;overflow:hidden;touch-action:none}',
-  '#vptDlg .vpt-stage canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}',
+  // the crop dialog: in the Studio layout a window as all the others (studio-windows.css); here is what lies where in it
+  '#vptDlg{width:min(560px,calc(100vw - 32px))}#vptDlg[open]{display:flex}',
+  '#vptDlg .vpt-stage{position:relative;flex:0 1 380px;min-height:150px;margin:0 20px;border-radius:12px;background:var(--st-field,color-mix(in srgb,var(--fg) 7%,var(--surface)));color:var(--st-fg,var(--fg));overflow:hidden;touch-action:none}',
+  '#vptDlg .vpt-stage canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;outline-offset:-3px;border-radius:12px}',
   '#vptDlg .vpt-stage canvas.drag{cursor:grabbing}#vptDlg .vpt-stage canvas.still{cursor:default}',
-  '#vptDlg .vpt-stage canvas:focus{outline:none}#vptDlg .vpt-stage canvas:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}',
-  '#vptDlg .vpt-zoom{display:flex;align-items:center;gap:10px;margin:10px 20px 0;font-size:.85rem}',
-  '#vptDlg .vpt-zoom[hidden]{display:none}#vptDlg .vpt-zoom input{flex:1 1 auto}',
-  '#vptDlg .vpt-msg{margin:8px 20px 0;min-height:1.2em;color:var(--muted);font-size:.82rem}',
-  '#vptDlg .vpt-msg.warn{color:#d0473f}',
-  '#vptDlg .vpt-foot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:12px 20px 16px}',
-  '#vptDlg .vpt-foot button{min-width:96px}#vptDlg .vpt-foot button[hidden]{display:none}',
-  '#vptDlg .vpt-foot .vpt-left{margin-right:auto}',
+  '#vptDlg .vpt-zoom{display:flex;flex:none;align-items:center;gap:14px;min-height:38px;margin:6px 20px 0;font-size:13px;transition:opacity .22s cubic-bezier(.2,.7,.2,1)}',
+  '#vptDlg .vpt-zoom.off{opacity:.44}#vptDlg .vpt-zoom input{flex:1 1 auto;opacity:1}',
+  '#vptDlg .vpt-msg{flex:none;margin:0 20px;padding:4px 0 2px}',
+  '#vptDlg .vpt-msg.warn{color:var(--st-bad,#d0473f)}',
+  '#vptDlg .vpt-gap{flex:1 1 0}',
+  // Classic, the website
+  'html:not(.studio) #vptDlg{box-sizing:border-box;flex-direction:column;max-height:calc(100vh - var(--tbh,0px) - 24px);padding:0;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);box-shadow:0 16px 48px rgba(0,0,0,.4)}html:not(.studio) #vptDlg::backdrop{background:rgba(0,0,0,.5)}',
+  'html:not(.studio) #vptDlg [hidden]{display:none}html:not(.studio) #vptDlg button:disabled{opacity:.45;cursor:default}html:not(.studio) #vptDlg h3{margin:0;padding:18px 20px 4px;font-size:1.05rem}html:not(.studio) #vptDlg p{margin:0 20px 10px;color:var(--muted);font-size:.85rem;line-height:1.45}',
+  'html:not(.studio) #vptDlg .sw-foot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:12px 20px 16px}',
 ].join('\n');
 function styles() {
   if (typeof document === 'undefined' || document.getElementById('vpt-style') || !document.head) return;
@@ -285,6 +288,13 @@ function styles() {
    voice: the part's voice (null: no singer); mode: the Voice panel's ('real' | 'read' | 'preview' | 'make' | null).
    ((1.1.1, round 2) it is the Settings panel's now (settingsRow); a part with no singer says where its voice is picked,
    no part hides it.) */
+/* ((1.1.15) another singer's row: the old one fades, the new one comes in (nothing of it is the old one's) */
+let rowN = 0;
+function rowSwap(host, change) {
+  const MO = W().MAPMotion;
+  if (!MO || !MO.list) { change(); return; }
+  MO.list(host, change, { key: el => el._vptN || (el._vptN = 'v' + ++rowN) });
+}
 function panelRow(host, voice, mode, partKey) {
   if (!host || typeof document === 'undefined') return;
   styles();
@@ -292,29 +302,28 @@ function panelRow(host, voice, mode, partKey) {
   S.rows.add(host);
   const C = CAT(), vk = vkOf(voice), can = !!(voice && C && typeof C.setPortrait === 'function' && (mode === 'real' || mode === 'read' || mode === 'preview'));
   host.classList.add('vpt-set');
-  const none = !can && mode === 'make' ? 'This part has no singer yet: select a voice in the Voice panel. Its portrait shows here.' : !can && mode && voice === null && mode !== 'make' ? 'This part’s voice isn’t known: it has no portrait here.' : '';
+  const none = !can && mode === 'make' ? 'This part has no singer yet: select a voice in the Voice panel. Its portrait shows here.' : !can && mode && voice === null && mode !== 'make' ? 'This part\'s voice isn\'t known: it has no portrait here.' : '';
   host.hidden = !can && !none;
   if (!can) {
     const sig0 = 'none\n' + none;
     if (host._vpt === sig0) return;
-    host._vpt = sig0; host.textContent = '';
-    if (none) host.appendChild(mk('p', 'vpt-none', none));
+    host._vpt = sig0;
+    rowSwap(host, () => { host.textContent = ''; if (none) host.appendChild(mk('p', 'vpt-none', none)); });
     return;
   }
   const sig = vk + '\n' + mode;
   if (host._vpt === sig) return;
   host._vpt = sig;
-  host.textContent = '';
   const shape = typeof C.aspect === 'function' ? C.aspect(voice.engine) : 0.75, prog = C.LABEL && C.LABEL[voice.engine] ? C.LABEL[voice.engine] : '';
   const top = mk('div', 'vpt-top'), th = mk('span', 'vpt-th'), txt = mk('span', 'vpt-txt'), name = mk('span', 'vpt-name', String(voice.name || '')), line = mk('span', '', '…');
   th.style.width = Math.round(56 * shape) + 'px';
-  th.title = (prog ? prog + '’s' : 'Its program’s') + ' portrait shape';
+  th.title = (prog ? prog + '\'s' : 'Its program\'s') + ' portrait shape';
   txt.append(name, line);
   top.append(th, txt);
-  const btns = mk('div', 'vpt-btns'), btn = mk('button', 'vpt-btn', 'Portrait…'), rm = mk('button', 'vpt-btn', 'Remove my picture');
+  const btns = mk('div', 'vpt-btns'), btn = mk('button', 'vpt-btn', 'Portrait…'), rm = mk('button', 'vpt-btn st-fold-x', 'Remove my picture');
   btn.type = 'button'; rm.type = 'button'; rm.hidden = true;
-  btn.title = 'The singer’s picture in the editor: its own portrait, or a picture of yours cropped to ' + (prog ? prog + '’s' : 'its program’s') + ' portrait shape';
-  rm.title = 'Take your picture away: the voice’s own portrait shows again (none: no picture)';
+  btn.title = 'The singer\'s picture in the editor: its own portrait, or a picture of yours cropped to ' + (prog ? prog + '\'s' : 'its program\'s') + ' portrait shape';
+  rm.title = 'Take your picture away: the voice\'s own portrait shows again (none: no picture)';
   const busy = on => { btn.disabled = on; rm.disabled = on; };
   btn.addEventListener('click', async e => {
     if (e && e.stopPropagation) e.stopPropagation();
@@ -324,7 +333,7 @@ function panelRow(host, voice, mode, partKey) {
     try { r = await C.setPortrait(voice); } catch (x) { r = null; }
     busy(false);
     const ui = S.ui;
-    if (r && r.ok === false && ui && ui.say) ui.say(r.why === 'shape' ? 'That picture isn’t the portrait’s shape' : 'Couldn’t keep that picture', 4000);
+    if (r && r.ok === false && ui && ui.say) ui.say(r.why === 'shape' ? 'That picture isn\'t the portrait\'s shape' : 'Couldn\'t keep that picture', 4000);
     else if (r && r.ok && ui && ui.say) ui.say(r.cleared ? 'Your picture is removed' : r.session ? 'Portrait set (kept while this page is open)' : 'Portrait set', 2600);
   });
   rm.addEventListener('click', async e => { // ((1.1.1, round 2) here too, not only in the crop dialog
@@ -336,16 +345,16 @@ function panelRow(host, voice, mode, partKey) {
     try { ok = !!(await C.clearPortrait(voice)); } catch (x) { ok = false; }
     busy(false);
     const ui = S.ui;
-    if (ui && ui.say) ui.say(ok ? 'Your picture is removed' : 'Couldn’t remove that picture', ok ? 2400 : 3500);
+    if (ui && ui.say) ui.say(ok ? 'Your picture is removed' : 'Couldn\'t remove that picture', ok ? 2400 : 3500);
   });
   btns.append(btn, rm);
-  host.append(top, btns);
+  rowSwap(host, () => { host.textContent = ''; host.append(top, btns); });
   (async () => {
     let p = null;
     try { p = await C.portrait(voice); } catch (e) { p = null; }
     if (host._vpt !== sig) return;
     line.textContent = P.rowText(p, true);
-    line.title = p ? (p.custom ? 'A picture of your own: Portrait… changes it, Remove my picture takes it away' : 'The portrait that comes with this voice') : 'This voice has no portrait of its own (only an icon, which isn’t shown): Portrait… gives it a picture of yours';
+    line.title = p ? (p.custom ? 'A picture of your own: Portrait… changes it, Remove my picture takes it away' : 'The portrait that comes with this voice') : 'This voice has no portrait of its own (only an icon, which isn\'t shown): Portrait… gives it a picture of yours';
     th.classList.toggle('on', !!p);
     rm.hidden = !(p && p.custom && typeof C.clearPortrait === 'function');
     if (p && p.url) { const im = mk('img'); im.alt = ''; im.draggable = false; im.src = p.url; th.appendChild(im); }
@@ -363,7 +372,7 @@ function settingsRow(host) {
 /* crop(o) → Promise<null (cancelled) | { remove: true } | { blob, w, h }>. o: { name (the voice's), label (its
    program's), aspect (w / h), size ({ w, h }: what it is saved at), current ({ url, custom } | null: the portrait now),
    file (a File to start with, else the dialog shows the portrait now and Choose a picture…), session (a browser: kept
-   while the page is open), shape (the program's shape in words: '500 × 707'), title } */
+   while the page is open), title } */
 function crop(o) {
   o = o || {};
   if (typeof document === 'undefined') return Promise.resolve(null);
@@ -375,19 +384,21 @@ function crop(o) {
     d.setAttribute('aria-labelledby', 'vptT');
     const h3 = mk('h3', '', o.title || ('Portrait' + (o.name ? ' of ' + o.name : '')));
     h3.id = 'vptT';
-    const shapeW = Math.round(size.w), shapeH = Math.round(size.h);
-    const intro = mk('p', 'vpt-intro', (o.label ? o.label + '’s portraits are ' : 'This portrait is ') + (o.shape || shapeW + ' × ' + shapeH) + ' in shape: the frame has that shape. Choose a picture, then drag it to place it in the frame and zoom with the slider or the mouse wheel.' + (o.session ? ' In a browser it is kept only while this page is open.' : ''));
+    const intro = mk('p', '', (o.label ? o.label + ' shows ' : 'It is ') + P.shapeWords(aspect) + '. Choose a picture, then drag it to place it in the frame and zoom with the slider or the mouse wheel.' + (o.session ? ' In a browser it is kept only while this page is open.' : ''));
     const stage = mk('div', 'vpt-stage'), cv = mk('canvas');
     cv.tabIndex = 0; cv.setAttribute('role', 'img');
     stage.appendChild(cv);
     const zl = mk('label', 'vpt-zoom'), zr = mk('input');
     zr.type = 'range'; zr.min = '1'; zr.max = '6'; zr.step = '0.01'; zr.value = '1'; zr.autocomplete = 'off';
     zl.append(mk('span', '', 'Zoom'), zr);
-    const msg = mk('p', 'vpt-msg'); msg.setAttribute('role', 'status');
-    const foot = mk('div', 'vpt-foot');
+    const msg = mk('p', 'vpt-msg st-fold'); msg.setAttribute('role', 'status'); msg.hidden = true;
+    const foot = mk('div', 'sw-foot');
     const btn = (t, cls) => { const b = mk('button', cls || '', t); b.type = 'button'; foot.appendChild(b); return b; };
-    const rm = btn('Remove my picture', 'vpt-left'), pick = btn('Choose a picture…'), no = btn('Cancel'), save = btn('Save', 'primary');
-    rm.title = 'Take your picture away: the voice’s own portrait is used again (none: no picture)';
+    // ((1.1.15) every control has its place from the start: Zoom and Save are grayed until there is a picture to place)
+    const pick = btn('Choose a picture…'), rm = btn('Remove my picture', 'st-fold-x');
+    foot.appendChild(mk('span', 'vpt-gap'));
+    const no = btn('Cancel'), save = btn('Save', 'primary');
+    rm.title = 'Take your picture away: the voice\'s own portrait is used again (none: no picture)';
     const inp = mk('input'); inp.type = 'file'; inp.accept = 'image/png,image/jpeg,image/webp,image/gif,image/bmp,.png,.jpg,.jpeg,.webp,.gif,.bmp'; inp.hidden = true;
     d.append(h3, intro, stage, zl, msg, foot, inp);
     document.body.appendChild(d);
@@ -398,16 +409,17 @@ function crop(o) {
       if (over) return; over = true;
       if (S.dlg && S.dlg.d === d) S.dlg = null;
       free(st); free(st.now);
-      try { if (d.open) d.close(); } catch (e) {}
-      d.remove();
+      const MO = window.MAPMotion;
+      if (MO && MO.gone) MO.gone(d); else { try { if (d.open) d.close(); } catch (e) {} d.remove(); }
       try { const a = document.activeElement; if (a && a !== document.body && a.blur) a.blur(); } catch (e) {} // (nothing keeps the keyboard: Space plays again)
       resolve(v);
     };
     S.dlg = { d, done };
-    const say = (t, warn) => { msg.textContent = t || ''; msg.classList.toggle('warn', !!warn); };
+    const say = (t, warn) => { if (t) { msg.textContent = t; msg.classList.toggle('warn', !!warn); } msg.hidden = !t; }; // (nothing to say: it folds away with the words it had)
     function layout() {
-      const r = stage.getBoundingClientRect(), dpr = Math.max(1, Math.min(3, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1));
-      st.cw = Math.max(1, r.width); st.ch = Math.max(1, r.height); st.k = dpr;
+      const dpr = Math.max(1, Math.min(3, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1));
+      st.cw = Math.max(1, stage.clientWidth); st.ch = Math.max(1, stage.clientHeight); // (not its place on the screen: that is smaller while the window still grows in, and nothing measured again after it
+      st.k = dpr;
       if (cv.width !== Math.round(st.cw * dpr) || cv.height !== Math.round(st.ch * dpr)) { cv.width = Math.round(st.cw * dpr); cv.height = Math.round(st.ch * dpr); }
       // the frame: the program's shape, as big as the stage allows with a margin all round
       const m = 24, aw = st.cw - 2 * m, ah = st.ch - 2 * m, was = st.fw;
@@ -418,7 +430,7 @@ function crop(o) {
     function draw() {
       if (over) return;
       layout();
-      const g = cv.getContext('2d'), k = st.k, cx = st.cw / 2, cy = st.ch / 2;
+      const g = cv.getContext('2d'), k = st.k, cx = st.cw / 2, cy = st.ch / 2, look = getComputedStyle(stage); // (its colors are the theme's)
       g.setTransform(k, 0, 0, k, 0, 0);
       g.clearRect(0, 0, st.cw, st.ch);
       const fx = cx - st.fw / 2, fy = cy - st.fh / 2;
@@ -426,11 +438,11 @@ function crop(o) {
         const s = scale(), dw = st.w * s, dh = st.h * s;
         g.imageSmoothingQuality = 'high';
         g.drawImage(st.im, cx + st.ox - dw / 2, cy + st.oy - dh / 2, dw, dh);
-        // outside the frame: dimmed (what Save leaves out)
-        g.fillStyle = 'rgba(0,0,0,.6)';
+        // outside the frame: the stage's own ground over it (what Save leaves out)
+        g.fillStyle = look.backgroundColor; g.globalAlpha = 0.74;
         g.beginPath(); g.rect(0, 0, st.cw, st.ch); g.rect(fx, fy, st.fw, st.fh); g.fill('evenodd');
         // thirds, faint
-        g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 1;
+        g.strokeStyle = 'rgba(255,255,255,1)'; g.globalAlpha = 0.22; g.lineWidth = 1;
         g.beginPath();
         for (let i = 1; i < 3; i++) { g.moveTo(fx + st.fw * i / 3, fy); g.lineTo(fx + st.fw * i / 3, fy + st.fh); g.moveTo(fx, fy + st.fh * i / 3); g.lineTo(fx + st.fw, fy + st.fh * i / 3); }
         g.stroke();
@@ -438,31 +450,31 @@ function crop(o) {
         const n = st.now, s = Math.min(st.fw / n.w, st.fh / n.h), dw = n.w * s, dh = n.h * s;
         g.drawImage(n.im, cx - dw / 2, cy - dh / 2, dw, dh);
       } else {
-        g.fillStyle = 'rgba(255,255,255,.04)'; g.fillRect(fx, fy, st.fw, st.fh);
+        g.fillStyle = look.color; g.globalAlpha = 0.05; g.fillRect(fx, fy, st.fw, st.fh);
       }
-      g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.5;
+      g.strokeStyle = look.color; g.globalAlpha = 0.8; g.lineWidth = 1.5;
       g.setLineDash(st.mode === 'crop' ? [] : [5, 4]);
       g.strokeRect(fx, fy, st.fw, st.fh);
-      g.setLineDash([]);
+      g.setLineDash([]); g.globalAlpha = 1;
     }
     function sync() {
       const c = st.mode === 'crop';
-      zl.hidden = !c; save.hidden = !c; rm.hidden = c || !(o.current && o.current.custom);
-      pick.textContent = c ? 'Choose another…' : 'Choose a picture…';
-      pick.classList.toggle('primary', !c);
-      no.textContent = c ? 'Cancel' : 'Close';
+      zr.disabled = save.disabled = !c; zl.classList.toggle('off', !c); rm.hidden = c || !(o.current && o.current.custom);
+      const t = c ? 'Choose another…' : 'Choose a picture…', MO = window.MAPMotion;
+      if (pick.textContent !== t) { if (MO && MO.words) MO.words(pick, t); else pick.textContent = t; }
       cv.classList.toggle('still', !c);
-      cv.setAttribute('aria-label', c ? 'The picture in the portrait’s frame: drag it, or use the arrow keys, to place it' : 'The portrait now');
+      cv.setAttribute('aria-label', c ? 'The picture in the portrait\'s frame: drag it, or use the arrow keys, to place it' : 'The portrait now');
       zr.value = String(st.z);
       draw();
     }
     async function take(file) {
       if (!file) return;
-      say('Opening the picture…');
+      const slow = setTimeout(() => say('Opening the picture…'), 250); // (most are there at once: no line that comes and goes)
       const t = String(file.type || '').toLowerCase(), n = String(file.name || '').toLowerCase();
       const d2 = await decode(file, 4096);
+      clearTimeout(slow);
       if (over) { if (d2) free(d2); return; }
-      if (!d2) { say('That file can’t be opened as a picture: choose a PNG, JPEG, WebP, GIF or BMP.', true); return; }
+      if (!d2) { say('That file can\'t be opened as a picture: choose a PNG, JPEG, WebP, GIF or BMP.', true); return; }
       free(st);
       Object.assign(st, { mode: 'crop', im: d2.im, w: d2.w, h: d2.h, z: 1, ox: 0, oy: 0, type: /png|webp|gif/.test(t) || /\.(png|webp|gif)$/.test(n) ? 'png' : 'jpg' });
       say(d2.w < size.w * 0.5 || d2.h < size.h * 0.5 ? 'A small picture: it will look soft. A bigger one looks sharper.' : '');
@@ -489,11 +501,11 @@ function crop(o) {
       if (st.type !== 'png') { g.fillStyle = '#fff'; g.fillRect(0, 0, out.w, out.h); }
       g.drawImage(st.im, r.x, r.y, r.w, r.h, 0, 0, out.w, out.h);
       const make = (type, q) => new Promise(res => { try { oc.toBlob(b => res(b), type, q); } catch (e) { res(null); } });
-      save.disabled = true; say('Saving…');
+      save.disabled = true; const slow = setTimeout(() => say('Saving…'), 250); // (made at once, as a rule: no line that comes while the window goes)
       let blob = await make(st.type === 'png' ? 'image/png' : 'image/jpeg', 0.92);
       if (blob && blob.size > 3.5 * (1 << 20)) blob = await make('image/jpeg', 0.9); // (the app keeps at most 4 MB: a big see-through picture becomes a JPEG)
-      save.disabled = false;
-      if (!blob) { say('That picture couldn’t be made: try another file.', true); return; }
+      clearTimeout(slow); save.disabled = false;
+      if (!blob) { say('That picture couldn\'t be made: try another file.', true); return; }
       done({ blob, w: out.w, h: out.h });
     }
     // the controls
@@ -536,12 +548,13 @@ function crop(o) {
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => draw()) : null;
     if (ro) ro.observe(stage);
     d.addEventListener('close', () => { if (ro) ro.disconnect(); });
+    try { window.MAPVocalUI.floatsShut(); } catch (e) {} // (no menu left open behind it)
     try { d.showModal(); } catch (e) { d.setAttribute('open', ''); }
     sync();
     // the portrait now, in the frame; or straight to the file given
     if (o.file) take(o.file);
     else {
-      if (!o.current) say('This voice has no portrait of its own. Only an icon, which isn’t shown. Choose a picture to give it one.');
+      if (!o.current) say('This voice has no portrait of its own. Only an icon, which isn\'t shown. Choose a picture to give it one.');
       else say(o.current.custom ? 'Your picture now.' : 'Its own portrait now. A picture of yours goes in its place.');
       const b = o.current && o.current.url ? blobOf(o.current.url) : null;
       if (b) decode(b, 2048).then(n => { if (over || !n) { if (n) free(n); return; } st.now = n; draw(); });

@@ -19,7 +19,7 @@
      keyboard, Web MIDI), Seek to the Beginning / End, Loop (the page's Loop a section), the time signature and the tempo
      at the playhead (click to type; the tempo also by dragging up or down — setMeter / setTempo), the metronome (a click
      made here with WebAudio on every beat while playing, the bar's first one higher), the time (click: bars and beats)
-     and Reset Playhead When Pausing (Settings → Playback → When playback stops: "Go back to where it started playing"
+     and Reset Playhead When Pausing (Settings → Playback → When playback stops: "Back where it started"
      or "Stay where it stopped").
    - Studio 2's keys that the editor has no use for already: Ctrl+N / O / Shift+S / Shift+I, Alt+M, Numpad * (Record),
      Alt+T / Shift+Alt+T (AI retakes). Space, Ctrl+S, Alt+L, Ctrl+Space, Ctrl+End and the arrows stay the editor's and
@@ -212,7 +212,7 @@ P.spans = (notes, ids) => {
   return out;
 };
 /* Randomize Parameters' types (the script's list) and the parameter of the part each one is (by the shared names). */
-P.RAND_TYPES = [['pitch', 'Pitch Deviation'], ['vibratoDepth', 'Vibrato Envelope'], ['loudness', 'Loudness'], ['tension', 'Tension'], ['breathiness', 'Breathiness'], ['voicing', 'Voicing'], ['gender', 'Gender']];
+P.RAND_TYPES = [['pitch', 'Pitch deviation'], ['vibratoDepth', 'Vibrato envelope'], ['loudness', 'Loudness'], ['tension', 'Tension'], ['breathiness', 'Breathiness'], ['voicing', 'Voicing'], ['gender', 'Gender']];
 P.PITCH_DEF = { id: 'pitch', min: -1200, max: 1200, def: 0, unit: 'cents' };
 P.paramOf = (part, type, common) => {
   if (type === 'pitch') return P.PITCH_DEF;
@@ -324,8 +324,8 @@ P.midiMsg = data => {
    command; others are this file's (doAct). */
 const WHY = {
   recovery: 'This app keeps your work as projects: File → Open Recent, or Save (Ctrl+S)',
-  scriptsFolder: 'Synthesizer V Studio 2’s own scripts don’t run here: the Scripts menu has the ones built in', // ((1.1.5, solid) the singers named the same everywhere: was 'Synthesizer V’s'
-  dictionary: 'No dictionaries here: type a note’s phonemes on it (double-click above the note)',
+  scriptsFolder: 'Synthesizer V Studio 2\'s own scripts don\'t run here: the Scripts menu has the ones built in', // ((1.1.5, solid) the singers named the same everywhere: was 'Synthesizer V’s'
+  dictionary: 'No dictionaries here: type a note\'s phonemes on it (right-click it: Edit Phonemes)',
   groups: 'Not here: in the Arrangement, drag a group to move it, its edge to resize it; double-click its name to rename it; right-click: mute, delete', // ((1.1.1, arrange — round 2) the Arrangement's note groups
   arrange: 'Comes with the Arrangement',
   takes: 'AI retakes: only with a Synthesizer V Studio 2 voice',
@@ -333,15 +333,17 @@ const WHY = {
   audio: 'Only in Synthesizer V Studio 2 itself',
   phon: 'Comes with the Phoneme Timing lane',
   trace: 'Only in Synthesizer V Studio 2 itself',
-  mixer: 'The track’s volume and pan are in its row in the track list',
+  mixer: 'The track\'s volume and pan are in its row in the track list',
   sync: 'Parameters stay where they are when notes move, here',
   smooth: 'The roll keeps the playhead in sight by itself here',
   sel: 'Select the notes first',
   sel2: 'Select two notes or more',
+  noTrack: 'A part of a score has no track of its own',
   empty: 'This part has no notes yet', two: 'This part has fewer than two notes', // ((1.1.5, wf-ui) Select All, Remove Short Silences…: grayed with no reason
   lyrics: 'No note after the selected one to shift the lyrics onto', // ((1.1.5, wf-ui) Shift Lyrics with the last note alone chosen: it was grayed with no reason
   points: 'Select control points first', // ((1.1.5, wf-ui) Simplify Parameters
-  anchor: 'Not here: add pitch points with a double-click in Pitch Control Points mode (Alt+3)', // ((1.1.5, wf-ui) Create Anchor Points: it was grayed with no reason
+  noPhon: 'No phonemes were typed on the selected notes', noTiming: 'The selected notes have no phonemes or timing of their own', // ((1.1.15) Reset Phonemes, Reset Timing and Phonemes
+  anchor: 'Not here: add pitch points with a double-click in Pitch Control Points mode', // ((1.1.5, wf-ui) Create Anchor Points: it was grayed with no reason
 };
 P.WHY = WHY;
 P.GRIDS = [['adaptive', 'Adaptive'], ['bar', 'Bar'], ['1/4', '1/4'], ['1/8', '1/8'], ['1/16', '1/16'], ['1/32', '1/32'], ['1/8t', '1/8 Triplet'], ['1/16t', '1/16 Triplet']];
@@ -351,6 +353,7 @@ P.menus = S => {
   const reg = (label, id, key, w, o) => Object.assign({ label, key: key || '', act: 'cmd:' + id, on: h(id) && c(id), why: h(id) ? '' : w }, o || {}); // (another file's command: grayed until it is there)
   const act = (label, a, on, key, o) => Object.assign({ label, key: key || '', act: a, on: !!on }, o || {});
   const off = (label, w, o) => Object.assign({ label, key: '', act: '', on: false, why: w }, o || {});
+  const SK = (own, studio) => (S.studioKeys ? studio : own); // ((1.1.15) the Studio layout's own keys (studio-tlq-tools.js): Ctrl+D is an octave down there, not Duplicate
   const F = S.files || {}, fx = (label, a, x) => act(label, a, x && x.on, '', { why: x && !x.on ? x.why || '' : '' });
   const recent = Array.isArray(S.recent) ? (S.recent.length ? S.recent.map(p => act(p.name, 'recent:' + p.id, true, '', { title: p.what || '' })) : [off('No saved projects yet', '')]) : [off('Looking for your projects…', '')];
   const takeWhy = S.takesWhy || WHY.takes;
@@ -359,7 +362,7 @@ P.menus = S => {
     act('Save', 'save', S.canProjects !== false, 'Ctrl+S'), act('Save As…', 'saveAs', S.canProjects !== false, 'Ctrl+Shift+S'),
     null,
     act('Import…', 'import', S.canImport !== false, 'Ctrl+Shift+I'),
-    act('Export', '', true, '', { sub: [act('Save Edited Score…', 'exportScore', S.canSave, '', { why: S.canSave ? '' : 'A singer’s part is kept in its project: File → Save' }), fx('Save the Mix…', 'exportMix', F.mix), fx('Save the Video…', 'exportVideo', F.vid), fx('Export Project…', 'exportProject', F.proj)] }),
+    act('Export', '', true, '', { sub: [act('Save Edited Score…', 'exportScore', S.canSave, '', { why: S.canSave ? '' : 'A singer\'s part is kept in its project: File → Save' }), fx('Save the Mix…', 'exportMix', F.mix), fx('Save the Video…', 'exportVideo', F.vid), fx('Export Project…', 'exportProject', F.proj)].concat(Array.isArray(S.exportAs) && S.exportAs.length ? [null, { h: 'As Another Program\'s File' }].concat(S.exportAs.map(x => act(x.label, 'exportAs:' + x.id, x.on !== false, '', { title: x.title || '', why: x.on === false ? x.why || '' : '' }))) : []) }), // ((tlq-formats) the score as other programs' files: studio-tlq-formats.js
     null,
     off('Open Recovery Folder', WHY.recovery),
   ];
@@ -368,7 +371,7 @@ P.menus = S => {
     null, { h: 'Selection' },
     cmd('Select All', 'selectAll', 'Ctrl+A', { on: c('selectAll') && S.notes > 0, why: S.notes > 0 ? '' : WHY.empty }), cmd('Select All Parameters', 'selectAllParams', 'Ctrl+Shift+A'), cmd('Select Parameters for Notes', 'selectParamsForNotes', 'Ctrl+Alt+A'),
     reg('Sync Parameters with Note Movement', 'syncParams', '', WHY.sync, { check: S.checks && S.checks.syncParams }),
-    cmd('Unselect', 'unselect', 'Escape', { on: c('unselect') && sel > 0 }), cmd('Delete Selection', 'delete', 'Delete'), cmd('Duplicate Selected Notes', 'duplicate', 'Ctrl+D'),
+    cmd('Unselect', 'unselect', 'Escape', { on: c('unselect') && sel > 0 }), cmd('Delete Selection', 'delete', 'Delete'), cmd('Duplicate Selected Notes', 'duplicate', SK('Ctrl+D', 'Ctrl+Shift+D')),
     null, { h: 'Clipboard' },
     cmd('Copy', 'copy', 'Ctrl+C'), cmd('Cut', 'cut', 'Ctrl+X'), cmd('Paste', 'paste', 'Ctrl+V'),
   ];
@@ -376,23 +379,26 @@ P.menus = S => {
   const panel = (label, id, key) => act(label, 'panel:' + id, S.panels && S.panels.has(id), key || '', { check: S.side === id });
   const view = [
     { h: 'Arrangement' },
-    act('Grid and Snapping', '', h('arrangeGrid'), '', { why: h('arrangeGrid') ? '' : WHY.arrange, sub: P.GRIDS.map(([v, label]) => act(label, 'agrid:' + v, true)) }),
+    act('Grid and Snapping', '', h('arrangeGrid'), '', { find: 'Arrangement / Grid and Snapping', why: h('arrangeGrid') ? '' : WHY.arrange, sub: P.GRIDS.map(([v, label]) => act(label, 'agrid:' + v, true)) }),
     reg('Show Tempo/Signature Lanes', 'tempoLanes', '', WHY.arrange, { check: S.checks && S.checks.tempoLanes }),
     null, { h: 'Piano Roll' },
-    act('Grid', '', true, '', { sub: grid }), act('Snapping (Piano Roll)', 'snap', true, '', { check: !!S.snapOn }),
+    act('Grid', '', true, '', { find: 'Piano Roll / Grid', sub: grid }), act('Snapping (Piano Roll)', 'snap', true, '', { check: !!S.snapOn }),
     null,
-    act('Edit Notes', 'tool:select', true, 'Alt+1', { check: S.tool === 'select' }), act('Create Notes', 'tool:draw', true, 'Alt+2', { check: S.tool === 'draw' }),
-    act('Edit Pitch Control Points', 'tool:pitchPoints', S.tools && S.tools.has('pitchPoints'), 'Alt+3', { check: S.tool === 'pitchPoints' }),
-    act('Edit Pitch Curves', 'tool:pitchCurves', S.tools && S.tools.has('pitchCurves'), 'Alt+4', { check: S.tool === 'pitchCurves' }),
+    act('Edit Notes', 'tool:select', true, SK('Alt+1', 'Z'), { check: S.tool === 'select' }), act('Create Notes', 'tool:draw', true, SK('Alt+2', 'X'), { check: S.tool === 'draw' }),
+    act('Edit Pitch Control Points', 'tool:pitchPoints', S.tools && S.tools.has('pitchPoints'), SK('Alt+3', '2'), { check: S.tool === 'pitchPoints' }),
+    act('Edit Pitch Curves', 'tool:pitchCurves', S.tools && S.tools.has('pitchCurves'), SK('Alt+4', '1'), { check: S.tool === 'pitchCurves' || S.tool === 'tlqPitch' }),
     act('Show Melody from Other Tracks', 'others', true, '', { check: !!S.others }),
     act('Show Rendered Pitch', 'rendered', true, '', { check: S.rendered !== false, title: 'The pitch the singer really sings, measured from its sound: a thin line over the notes' }), // ((1.1.5, pitch) Studio 2's "Show Rendered Pitch Curve": on by default, kept
+    ...(h('dockReset') || h('arrangement') ? [null, { h: 'Layout' }, ...(S.studio && h('dockReset') ? [act('Panel Layout', '', true, '', { sub: [...((W().MAPStudioDock || {}).words || []).map(w => cmd(w.label, w.cmd, '', { check: !!(S.checks && S.checks[w.cmd]) })), null, cmd('Reset Panel Layout', 'dockReset', '', { why: c('dockReset') ? '' : 'Every panel is at its usual place' })] })] : []),
+      ...[['Arrangement', 'arrangement'], ...(S.studio ? [['Tool Cards', 'toolCards']] : []), ['Parameters', 'paramsLane'], ['Phoneme Timing', 'phonemeLane']].filter(x => h(x[1])).map(x => cmd(x[0], x[1], '', { check: !!(S.checks && S.checks[x[1]]) }))] : []), // ((1.1.15) studio-dock.js: where the panels sit
     null, { h: 'Side Panels' },
-    panel('Voice Panel', 'voice'), panel('Notes Panel', 'props', 'Ctrl+B'), off('Dictionary Panel', WHY.dictionary), panel('Effects Panel', 'effects'), panel('Render Panel', 'render'),
-    off('Scripts Panel', WHY.scriptsFolder), panel('Product Manager', 'products'), panel('Settings Panel', 'settings'),
+    panel('Voice Panel', 'voice'), panel('Note Settings Panel', 'props', 'Ctrl+B'), off('Dictionary Panel', WHY.dictionary), panel('Effects Panel', 'effects'), panel('Render Panel', 'render'),
+    off('Scripts Panel', WHY.scriptsFolder), panel('Settings Panel', 'settings'),
   ];
   const resetPhon = h('resetPhonemes') ? reg('Reset Phonemes', 'resetPhonemes', '', WHY.phon) : cmd('Reset Phonemes', 'resetPhon', '', { title: 'The phonemes typed on the selected notes go' });
   const modify = [
     { h: 'Notes' },
+    ...(h('replaceLyrics') ? [cmd('Replace Lyrics…', 'replaceLyrics'), cmd('Replace Phonemes…', 'replacePhonemes'), cmd('Select Notes With…', 'selectNotesWith'), cmd('Connect Notes', 'connectNotes', '', { why: sel > 1 ? '' : WHY.sel2 }), null] : []), // ((tlq-tools) the Studio editor's own (studio-tlq-tools.js)
     cmd('Insert Lyrics…', 'insertLyrics', 'Ctrl+L'), cmd('Shift Lyrics to the Right', 'lyricsRight', 'Ctrl+Shift+Right'), cmd('Shift Lyrics to the Left', 'lyricsLeft', 'Ctrl+Shift+Left'),
     null,
     resetPhon, cmd('Reset Pitch', 'resetPitch'), reg('Reset Timing and Phonemes', 'resetTiming', '', WHY.phon), cmd('Mute Note', 'mute', 'Ctrl+M', S.muteWhy ? { why: S.muteWhy } : null), // ((1.1.5, wf-ui) a singer with no muted notes (VoiSona, Studio 1): grayed with its reason — it was grayed with none once notes were selected
@@ -403,7 +409,7 @@ P.menus = S => {
     cmd('Snap to Grid', 'snapToGrid', 'Ctrl+G'), act('Smart Quantization…', 'smartQuant', sel > 0, '', { why: why(sel > 0, WHY.sel) }), act('Remove Short Silences…', 'silences', S.notes > 1, '', { why: S.notes > 1 ? '' : WHY.two }),
     null,
     cmd('Transpose…', 'transpose', 'Ctrl+T'), cmd('Shift Up by one semitone', 'up', 'Up', { on: c('up') && sel > 0 }), cmd('Shift Down by one semitone', 'down', 'Down', { on: c('down') && sel > 0 }),
-    cmd('Shift Up by an Octave', 'octaveUp', 'Ctrl+Up', { on: c('octaveUp') && sel > 0 }), cmd('Shift Down by an Octave', 'octaveDown', 'Ctrl+Down', { on: c('octaveDown') && sel > 0 }),
+    cmd('Shift Up by an Octave', 'octaveUp', SK('Ctrl+Up', 'Ctrl+U'), { on: c('octaveUp') && sel > 0 }), cmd('Shift Down by an Octave', 'octaveDown', SK('Ctrl+Down', 'Ctrl+D'), { on: c('octaveDown') && sel > 0 }),
     null,
     off('Merge Groups', WHY.groups), off('Unlink Group', WHY.groups),
   ];
@@ -413,19 +419,19 @@ P.menus = S => {
     reg('Generate a New Take', 'retakeNew', 'Alt+T', takeWhy), reg('Select the Next Take', 'retakeNext', '', takeWhy), reg('Select the Previous Take', 'retakePrev', '', takeWhy),
     reg('Crop to Active Takes', 'retakeCrop', 'Shift+Alt+T', takeWhy), reg('Crop to Active/Liked Takes', 'retakeCropLiked', '', takeWhy),
     null, { h: 'Audio Analysis' },
-    reg('Extract Notes from Audio', 'extractNotes', '', WHY.audio), reg('Detect Tempo', 'detectTempo', '', WHY.audio),
+    reg('Extract Notes from Audio', 'extractNotes', '', WHY.audio), reg('Detect Tempo', 'detectTempo', '', WHY.audio, h('detectTempo') && !c('detectTempo') ? { why: 'Add an audio file first' } : null),
   ];
   const parts = Array.isArray(S.parts) ? S.parts : [];
   const project = [
     { h: 'Tracks' },
     // ((1.1.1, round 3) with the Arrangement's command: on only where it can be done (a score's part has no track — the
     // item was on and did nothing, without a word)
-    act('Current Track: Mute', 'trackMute', h('trackMute') ? c('trackMute') : S.muted != null, '', { check: !!S.muted, why: (h('trackMute') ? c('trackMute') : S.muted != null) ? '' : 'A part of a score has no track of its own' }),
-    act('Current Track: Solo', 'trackSolo', h('trackSolo') ? c('trackSolo') : S.solo != null, '', { check: !!S.solo, why: (h('trackSolo') ? c('trackSolo') : S.solo != null) ? '' : 'A part of a score has no track of its own' }),
-    reg('Current Track: Reset Mixer', 'trackResetMixer', '', WHY.mixer),
+    act('Current Track: Mute', 'trackMute', h('trackMute') ? c('trackMute') : S.muted != null, '', { check: !!S.muted, why: (h('trackMute') ? c('trackMute') : S.muted != null) ? '' : WHY.noTrack }),
+    act('Current Track: Solo', 'trackSolo', h('trackSolo') ? c('trackSolo') : S.solo != null, '', { check: !!S.solo, why: (h('trackSolo') ? c('trackSolo') : S.solo != null) ? '' : WHY.noTrack }),
+    reg('Current Track: Reset Volume and Pan', 'trackResetMixer', '', WHY.mixer, h('trackResetMixer') && !c('trackResetMixer') ? { why: WHY.noTrack } : null),
     null,
     act('Create a New Track', 'newTrack', true), act('Create a New Instrumental Track', 'newAudio', S.canOpen !== false, '', { title: 'Add an audio file: it becomes a track' }),
-    act('Delete Track', 'deleteTrack', !!(S.del && S.del.on), '', { why: S.del && S.del.on ? '' : (S.del && S.del.why) || 'No track is being edited', title: 'Delete the track being edited (what can’t be undone is asked first)' }), // ((1.1.5, solid round 2) MAPVocalUI.askDelete on the open part
+    act('Delete Track', 'deleteTrack', !!(S.del && S.del.on), '', { why: S.del && S.del.on ? '' : (S.del && S.del.why) || 'No track is being edited', title: 'Delete the track being edited (what can\'t be undone is asked first)' }), // ((1.1.5, solid round 2) MAPVocalUI.askDelete on the open part
     act('Go to Track', '', parts.length > 0, '', { sub: parts.map((p, i) => act(p.label, 'track:' + i, true, '', { check: p.v === S.choice })) }),
     null, { h: 'Groups' },
     off('Insert New Group at Playhead', WHY.groups),
@@ -434,12 +440,13 @@ P.menus = S => {
   ];
   const transport = [
     { h: 'Playback' },
-    act('Play', 'play', !S.playing, 'Space'), act('Record', 'record', true, 'Numpad *, shortcut: "*"', { check: !!S.rec }),
-    act('Pause', 'pause', !!S.playing, 'Space'), act('Stop', 'stop', !!S.playing, 'Ctrl+Space'),
+    act('Play', 'play', !S.playing, 'Space', { why: S.playing ? 'It is playing already' : '' }), act('Record', 'record', true, 'Numpad *, shortcut: "*"', { check: !!S.rec }),
+    act('Pause', 'pause', !!S.playing, 'Space', { why: S.playing ? '' : 'Nothing is playing' }), act('Stop', 'stop', !!S.playing, 'Ctrl+Space', { why: S.playing ? '' : 'Nothing is playing' }),
     act('Loop Mode', 'loop', true, 'Alt+L', { check: !!S.loop }), act('Loop Over Selected Notes', 'loopSel', sel > 0, '', { why: why(sel > 0, WHY.sel) }),
     act('Metronome', 'metronome', true, 'Alt+M', { check: !!S.metro }),
+    ...(S.studio ? [act('Reset Playhead When Pausing', 'back', true, '', { check: !!S.back })] : []), // ((1.1.15) a narrow bar has no button for it (transportFit)
     null, { h: 'Position' },
-    act('Seek to the Beginning', 'seekStart', true), act('Seek to the End', 'seekEnd', true, 'Ctrl+End'), act('Seek to Measure…', 'seekMeasure', true),
+    act('Seek to the Beginning', 'seekStart', true, SK('', 'Home')), act('Seek to the End', 'seekEnd', true, SK('Ctrl+End', 'End')), act('Seek to Measure…', 'seekMeasure', true),
     cmd('Move Playhead Forward', 'forward', 'Right'), cmd('Move Playhead Backward', 'backward', 'Left'),
   ];
   // ((1.1.1, round 2) the user: "For the scripts panel, make it only show the working scripts, not anything grayed out":
@@ -459,11 +466,15 @@ P.menus = S => {
     null,
     act('Abort All Running Scripts', 'abort', true, '', { title: S.running ? 'Stops Silence Skipping Play or Play with Smooth Page Turning' : 'No script is running now' }),
   ];
-  const help = [act('Show Help (Online)', 'helpOnline', true), null, act('About', 'about', true)];
+  const help = [...(h('shortcutList') ? [cmd('Shortcut List', 'shortcutList')] : []) /* ((tlq-tools) */, act('Show Help (Online)', 'helpOnline', true), null, act('About', 'about', true)];
   // ((1.1.5, wf-ui) the part holds still (its voice being changed, another part on its way in): what it grays says so —
   // grayed with no reason (Delete Selection with notes chosen), or on and then refused (Select All, Unselect, Shift Up …)
   if (S.hold) for (const L of [edit, modify, auto]) for (const x of L) if (x && x.act && x.act.startsWith('cmd:') && x.act !== 'cmd:anchorPoints' && !x.on && !x.why) x.why = String(S.hold);
-  for (const L of [edit, modify]) for (const x of L) if (x && x.act && x.act.startsWith('cmd:') && !x.on && !x.why && /^(copy|cut|delete|duplicate|insertLyrics|lyrics|reset|mute|snapToGrid|transpose|unselect|up$|down$|octave|selectParamsForNotes)/.test(x.act.slice(4))) x.why = x.act === 'cmd:paste' ? '' : !sel ? WHY.sel : /^cmd:lyrics(Right|Left)$/.test(x.act) ? WHY.lyrics : ''; // (the note commands that need a selection say so)
+  for (const L of [edit, modify]) for (const x of L) if (x && x.act && x.act.startsWith('cmd:') && !x.on && !x.why && /^(copy|cut|delete|duplicate|insertLyrics|lyrics|reset|mute|snapToGrid|transpose|unselect|up$|down$|octave|selectParamsForNotes)/.test(x.act.slice(4))) x.why = x.act === 'cmd:paste' ? '' : !sel ? WHY.sel : /^cmd:lyrics(Right|Left)$/.test(x.act) ? WHY.lyrics : x.act === 'cmd:resetPhonemes' ? WHY.noPhon : x.act === 'cmd:resetTiming' ? WHY.noTiming : ''; // (the note commands that need a selection say so)
+  // ((1.1.15) the last ones that were gray without a word: the takes of a part that has no singer, the word tools of an empty part
+  for (const x of auto) if (x && /^cmd:retake/.test(x.act || '') && !x.on && !x.why) x.why = S.takes === false ? takeWhy : WHY.sel;
+  for (const x of modify) if (x && /^cmd:(replaceLyrics|replacePhonemes|selectNotesWith)$/.test(x.act || '') && !x.on && !x.why) x.why = WHY.empty;
+  for (const x of edit) if (x && (x.act === 'cmd:undo' || x.act === 'cmd:redo') && !x.on && !x.why) x.why = x.act === 'cmd:undo' ? 'Nothing to undo' : 'Nothing to redo';
   const paste = edit.find(x => x && x.act === 'cmd:paste'); if (paste && !paste.on && !paste.why) paste.why = 'Copy some notes first';
   for (const x of modify) if (x && !x.on && !x.why && (x.act === 'cmd:anchorPoints' || x.act === 'cmd:simplifyParams')) x.why = x.act === 'cmd:anchorPoints' ? WHY.anchor : WHY.points; // ((1.1.5, wf-ui)
   return [['File', file], ['Edit', edit], ['View', view], ['Modify', modify], ['Auto-Process', auto], ['Project', project], ['Transport', transport], ['Scripts', scripts], ['Help', help]].map(([name, items]) => ({ name, items }));
@@ -528,8 +539,13 @@ function seekSec(sec) {
    song's end (the page's total, less Sync's score shift), else the part's last note's end. */
 function seekEnd() {
   const h = HOST();
-  if (typeof h.end === 'function') { let v; try { v = h.end(); } catch (e) { v = null; } if (typeof v === 'number' && isFinite(v)) seekSec(v); return; }
+  if (typeof h.end === 'function') { let v; try { v = h.end(); } catch (e) { v = null; } if (typeof v === 'number' && isFinite(v)) { seekSec(v); endTell(); } return; }
   seekSec(songEnd());
+}
+/* ((1.1.15) Notes later than the song's end (its audio is shorter): the playhead can't get to them, and the Studio's editor says so. */
+function endTell() {
+  const p = partNow(), t = W().MAPStudioTlqTools, ns = notesNow();
+  if (p && ns.length && t && t.endTell) t.endTell(P.secOf(p, ns.reduce((m, n) => Math.max(m, n.on + n.dur), 0)));
 }
 const songEnd = () => { const w = W(); try { const L = typeof w.total === 'function' ? +w.total() : 0; if (L > 0) return Math.max(0, L - scoreOff()); } catch (e) {} const p = partNow(); return p ? P.secOf(p, notesNow().reduce((m, n) => Math.max(m, n.on + n.dur), 0)) : 0; };
 const loopOn = () => { const c = $('loopOn'); return !!(c && c.checked); };
@@ -592,9 +608,9 @@ async function recStart() {
   const U = UIo(), part = partNow();
   if (!U || !part || !U.session) { say('Open a part in the editor first', 2400); return; }
   const nav = typeof navigator !== 'undefined' ? navigator : null;
-  if (!nav || typeof nav.requestMIDIAccess !== 'function') { say('No MIDI here: this browser can’t read a MIDI keyboard', 3200); return; }
+  if (!nav || typeof nav.requestMIDIAccess !== 'function') { say('No MIDI here: this browser can\'t read a MIDI keyboard', 3200); return; }
   let acc = T.midi;
-  if (!acc) { try { acc = T.midi = await nav.requestMIDIAccess(); } catch (e) { say('Reading MIDI keyboards isn’t allowed here', 3200); return; } }
+  if (!acc) { try { acc = T.midi = await nav.requestMIDIAccess(); } catch (e) { say('Reading MIDI keyboards isn\'t allowed here', 3200); return; } }
   const ins = acc && acc.inputs ? [...acc.inputs.values()] : [];
   if (!ins.length) { say('No MIDI keyboard found: connect one, then press Record again', 3600); return; }
   const S = U.session, R = T.rec = { S, part, held: new Map(), n: 0, started: false, ins, group: typeof S.begin === 'function' && typeof S.end === 'function', lyric: (U.side && U.side.prefs && U.side.prefs.defaultLyric) || 'la' };
@@ -687,7 +703,7 @@ function stop() { // (Studio 2's Stop: playing stops and the playhead goes back 
 }
 function resetToggle() { // (Reset Playhead When Pausing ⇄ Settings → Playback → When playback stops)
   const s = stopSel();
-  if (!s) { say('Settings → Playback → When playback stops isn’t here', 2400); return; }
+  if (!s) { say('Settings → Playback → When playback stops isn\'t here', 2400); return; }
   s.value = s.value === 'stay' ? 'played' : 'stay';
   try { s.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
   say(s.value === 'stay' ? 'Pausing leaves the playhead where it stopped' : 'Pausing takes the playhead back to where it started playing', 2600);
@@ -705,10 +721,12 @@ function seekMeasure() {
   const part = partNow();
   if (!part) return;
   const B = P.barAt(part, P.tickOf(part, nowSec()));
-  ask({ title: 'Seek to Measure', fields: [{ id: 'm', kind: 'number', label: 'Measure', value: B.bar + 1, min: 1, max: 9999, step: 1 }], ok: 'Go' }).then(v => {
-    if (!v) return;
-    const m = Math.max(1, Math.round(+v.m || 1));
-    seekSec(P.secOf(part, P.barStart(part, m - 1)));
+  const end = songEnd(), last = Math.max(B.bar, P.barAt(part, Math.max(0, P.tickOf(part, end) - 1)).bar) + 1; // ((1.1.15) the song's last measure: there is none after it to go to
+  /* (the song is as long as its audio, else its video, and the notes may go on after it: then that is what the line says, not how many measures there are) */
+  const media = typeof scoreOnly !== 'function' || scoreOnly() ? '' : typeof tracks !== 'undefined' && tracks.length ? 'audio' : 'video';
+  const more = media && P.secOf(part, notesNow().reduce((m, n) => Math.max(m, n.on + n.dur), 0)) > end + 0.05;
+  const wants = last > 1 ? (more ? 'A whole number from 1 to ' + last + ', where the ' + media + ' ends' : '') : media ? 'The ' + media + ' ends in measure 1' : 'The song has only one measure';
+  ask({ title: 'Seek to measure', fields: [{ id: 'm', kind: 'number', label: 'Measure', value: B.bar + 1, min: 1, max: last, step: 1, wants }], ok: 'Go' }).then(v => { if (v) seekSec(P.secOf(part, P.barStart(part, v.m - 1)));
   });
 }
 async function confirmLose(what, go) { // (what is open now goes: asked first, as the app asks — with Save first)
@@ -723,17 +741,18 @@ async function confirmLose(what, go) { // (what is open now goes: asked first, a
     try { await w.saveProject(); } catch (e) {}
     let ok = false;
     try { const cur = typeof currentProject !== 'undefined' ? currentProject : null, L = typeof listProjects === 'function' ? await listProjects() : []; ok = !!cur && (L || []).some(p => p && p.id === cur.id && (+p.updated || 0) >= t0); } catch (e) { ok = false; }
-    if (!ok) { say('It wasn’t saved, so nothing was closed', 3200); return; }
+    if (!ok) { say('It wasn\'t saved, so nothing was closed', 3200); return; }
   }
   go();
 }
 function fileNew() {
-  confirmLose({ title: 'New', text: 'Start a new project with one empty part? The tracks, the video and the score that are open now are closed (your saved projects stay).', ok: 'New' }, () => {
-    const w = W(), U = UIo();
+  confirmLose({ title: 'New', text: 'Start a new project with one empty part? The tracks, the video and the score that are open now are closed (your saved projects stay).', ok: 'New' }, async () => {
+    const w = W(), U = UIo(), M = w.MAPMotion;
     if (typeof w.clearMixer !== 'function') { say('Remove all files in Settings, then add a part', 2600); return; } // (without the page's own: a new part would only join the score that is open)
+    const up = M && M.curtain ? await M.curtain({ hold: true }) : null; // ((1.1.15) the new editor comes in over the old one: the player stood there in between for a moment
     try { if (U && U.active) U.leave(); } catch (e) {}
     try { w.clearMixer(); } catch (e) {}
-    setTimeout(() => { try { const U2 = UIo(); if (U2 && U2.openOn) U2.openOn(); } catch (e) {} }, 60); // (a new score with one empty part, open in the editor — Studio 2's untitled project)
+    setTimeout(async () => { try { const U2 = UIo(); if (U2 && U2.openOn) await U2.openOn(); } catch (e) {} if (up) up(); }, 60); // (a new score with one empty part, open in the editor — Studio 2's untitled project)
   });
 }
 function fileOpen(audioOnly) {
@@ -749,12 +768,12 @@ function fileOpen(audioOnly) {
   const p = $('picker');
   if (p) p.click(); else say('Open files with the + button', 2000);
 }
-function fileSave() { const w = W(); if (typeof w.saveProject === 'function') w.saveProject(); else say('Projects can’t be saved here', 2000); }
+function fileSave() { const w = W(); if (typeof w.saveProject === 'function') w.saveProject(); else say('Projects can\'t be saved here', 2000); }
 async function fileSaveAs() {
   const w = W(), nameEl = $('projName');
   let cur = '';
   try { cur = (typeof currentProject !== 'undefined' && currentProject && currentProject.name) || (nameEl && nameEl.value) || ''; } catch (e) { cur = nameEl ? nameEl.value : ''; }
-  const v = await ask({ title: 'Save As', text: 'Saved as a project with this name (a project that already has it is updated).', fields: [{ id: 'name', kind: 'text', label: 'Project name', value: cur ? cur + ' (copy)' : '' }], ok: 'Save' });
+  const v = await ask({ title: 'Save as', text: 'Saved as a project with this name (a project that already has it is updated).', fields: [{ id: 'name', kind: 'text', label: 'Project name', value: cur ? cur + ' (copy)' : '', need: true }], ok: 'Save' });
   if (!v || !String(v.name || '').trim()) return;
   if (nameEl) nameEl.value = String(v.name).trim().slice(0, 80);
   if (typeof w.saveProject === 'function') w.saveProject();
@@ -818,7 +837,7 @@ function scriptSplit() {
 }
 async function scriptScale() {
   if (!selNow().length) { say(WHY.sel, 2000); return; } // ((1.1.1, round 2) never grayed: it says what it needs)
-  const v = await ask({ title: 'Scale Selected Notes', fields: [
+  const v = await ask({ title: 'Scale selected notes', fields: [
     { id: 'up', kind: 'range', label: 'Upscaling factor', value: 1, min: 1, max: 8, step: 1 },
     { id: 'down', kind: 'range', label: 'Downscaling factor', value: 1, min: 1, max: 8, step: 1 },
     { id: 'rel', kind: 'check', label: 'Relative to the selection start', value: true }] });
@@ -833,9 +852,9 @@ async function scriptSilences() {
   if (!part) return;
   if (notesNow().length < 2) { say('No short silences: this part has fewer than two notes', 2200); return; } // ((1.1.1, round 2) never grayed: it says why)
   const sel = selNow().length;
-  const v = await ask({ title: 'Remove Short Silences', fields: [
-    { id: 'thr', kind: 'range', label: 'Threshold', value: 2, min: 1, max: 32, step: 1, fmt: x => x + '/32 Quarters' },
-    { id: 'scope', kind: 'select', label: 'Scope', value: sel ? 'sel' : 'part', options: [['sel', 'Selected Notes', sel > 1], ['part', 'Current Track', true], ['all', 'Entire Project', false, 'The editor changes one part at a time: open each part']] }] });
+  const v = await ask({ title: 'Remove short silences', fields: [
+    { id: 'thr', kind: 'range', label: 'Threshold in quarters', value: 2, min: 1, max: 32, step: 1, fmt: x => x + '/32' },
+    { id: 'scope', kind: 'select', label: 'Scope', value: sel ? 'sel' : 'part', options: [['sel', 'Selected notes', sel > 1], ['part', 'Current track', true], ['all', 'Entire project', false, 'The editor changes one part at a time: open each part']] }] });
   if (!v) return;
   const ops = P.silenceOps(notesNow(), v.scope === 'sel' ? selNow() : null, (+v.thr || 2) * tpqOf(part) / 32);
   if (ops.length) apply(ops, 'Remove short silences'); else say('No short silences there', 1800);
@@ -851,8 +870,8 @@ async function scriptRandom() {
   const opts = P.randOpts(part, common, plain); // ((1.1.5, solid)
   const first = opts.find(o => o[2]);
   if (!first) { say('This part has no parameters to change', 2400); return; }
-  const v = await ask({ title: 'Randomize Parameters', fields: [
-    { id: 'type', kind: 'select', label: 'Parameter Type', value: first[0], options: opts },
+  const v = await ask({ title: 'Randomize parameters', fields: [
+    { id: 'type', kind: 'select', label: 'Parameter type', value: first[0], options: opts },
     { id: 'strength', kind: 'range', label: 'Strength', value: 0.25, min: 0, max: 1, step: 0.05 },
     { id: 'speed', kind: 'range', label: 'Speed', value: 0.2, min: 0.01, max: 1, step: 0.01 },
     { id: 'perQ', kind: 'range', label: 'Points per quarter', value: 16, min: 1, max: 64, step: 1 },
@@ -864,7 +883,7 @@ async function scriptRandom() {
 async function smartQuant() {
   const part = partNow();
   if (!part) return;
-  const v = await ask({ title: 'Smart Quantization', text: 'The selected notes’ starts and ends go onto the grid; beat by beat, where the notes fit triplets clearly better, onto the triplet grid. Notes that followed each other still do.', fields: [
+  const v = await ask({ title: 'Smart quantization', text: 'The selected notes\' starts and ends go onto the grid; beat by beat, where the notes fit triplets clearly better, onto the triplet grid. Notes that followed each other still do.', fields: [
     { id: 'div', kind: 'select', label: 'Finest note', value: '16', options: [['8', '1/8', true], ['16', '1/16', true], ['32', '1/32', true]] },
     { id: 'tri', kind: 'check', label: 'Triplets where they fit', value: true },
     { id: 'k', kind: 'range', label: 'Strength', value: 100, min: 10, max: 100, step: 5, fmt: x => x + '%' }] });
@@ -877,7 +896,7 @@ function about() {
   let v = '';
   try { v = typeof UPD !== 'undefined' && UPD && UPD.s && UPD.s.version ? String(UPD.s.version) : ''; } catch (e) { v = ''; }
   const w = W(), news = typeof w.newsOpen === 'function' && $('newsBox') && !$('newsBox').hidden;
-  ask({ title: 'About', text: 'Multi Audio Player' + (v ? ' ' + v : '') + '\nThe vocal editor works the way Synthesizer V Studio 2’s does. Synthesizer V is Dreamtonics’ product; this app is not made by them.', ok: 'Close', cancel: false, extra: news ? 'What’s new…' : '' })
+  ask({ title: 'About', text: 'Multi Audio Player' + (v ? ' ' + v : '') + '\nThe vocal editor works the way Synthesizer V Studio 2\'s does. Synthesizer V is Dreamtonics\' product; this app is not made by them.', ok: 'Close', cancel: false, extra: news ? 'What\'s new…' : '' })
     .then(r => { if (r && r._btn === 'extra') try { w.newsOpen(); } catch (e) {} });
 }
 function doAct(a) {
@@ -894,6 +913,7 @@ function doAct(a) {
     case 'recent': openRecent(arg); break;
     case 'import': if (!clickEl('impPick')) say('Import tracks… is in Settings → Score', 2200); break;
     case 'exportScore': if (U && U.side && U.side.saveScore) U.side.saveScore(); break;
+    case 'exportAs': { const f = W().MAPStudioFormats; if (f && typeof f.exportAs === 'function') f.exportAs(arg); break; } // ((tlq-formats))
     case 'exportMix': { const f = W().saveMix; if (typeof f === 'function') f(); break; }
     case 'exportVideo': clickEl('vidSave'); break;
     case 'exportProject': clickEl('projExportNow'); break;
@@ -903,7 +923,7 @@ function doAct(a) {
     case 'tool': if (U && U.tool) U.tool(arg); break;
     case 'others': if (U && U.side && U.side.setView) U.side.setView('others', !U.side.view.others); break;
     case 'rendered': if (U && U.side && U.side.setView) U.side.setView('rendered', U.side.view.rendered === false); break; // (1.1.5, pitch)
-    case 'panel': if (U && U.showPanel) U.showPanel(arg); break;
+    case 'panel': { const tab = HAS_DOC && document.querySelector ? document.querySelector('html.tlq #tlqRail [data-panel="' + arg + '"]') : null; if (tab) tab.click(); else if (U && U.showPanel) U.showPanel(arg); break; } // ((1.1.15) as a click on its icon: the side bar opens with it
     case 'panel1': if (U && U.showPanel) U.showPanel(arg, true); break;
     case 'resetDetune': resetDetune(); break;
     case 'smartQuant': smartQuant(); break;
@@ -916,6 +936,7 @@ function doAct(a) {
     case 'pause': if (playing()) try { HOST().toggle(); } catch (e) {} break;
     case 'stop': stop(); break;
     case 'record': record(); break;
+    case 'back': resetToggle(); break;
     case 'loop': { const h = HOST(); if (h.loop) h.loop(); paintTr(true); break; }
     case 'loopSel': loopSelection(); break;
     case 'metronome': metronome(); break;
@@ -941,16 +962,20 @@ function state() {
   const U = UIo(), part = partNow(), sel = selNow(), S = new Set(sel), ns = notesNow();
   let side = null, view = {}, parts = [], choice = null, canSave = false, takesWhy = '';
   const panels = new Set(), tools = new Set(['select', 'draw']);
-  try { side = U.side ? U.side.openId : null; view = U.side ? U.side.view : {}; canSave = !!(U.side && U.side.canSave); } catch (e) {}
-  for (const id of ['voice', 'props', 'effects', 'render', 'products', 'settings']) if (HAS_DOC && document.querySelector ? !!document.querySelector('#veSideBar [data-panel="' + id + '"]') : true) panels.add(id); // (the side panels the editor has: their icons)
+  try { side = U.side ? U.side.openId : null; { const L = W().MAPTlqLook, d = L && L.on && $('stInspector'); if (d && !side) side = d.classList.contains('se-closed') ? null : L.leftOpen || null; } // ((1.1.15) the one side bar's rail
+    view = U.side ? U.side.view : {}; canSave = !!(U.side && U.side.canSave); } catch (e) {}
+  for (const id of ['voice', 'props', 'effects', 'render', 'products', 'settings']) if (HAS_DOC && document.querySelector ? !!document.querySelector(':is(#veSideBar,#tlqRail) [data-panel="' + id + '"]') : true) panels.add(id); // (the side panels the editor has: their icons)
   if (W().MAPVocalCurves) { tools.add('pitchPoints'); tools.add('pitchCurves'); } // (vocalcurves.js's two modes)
   try { parts = (U.parts ? U.parts() : []).map(c => { let name = ''; try { const v = U.voice && U.voice.of ? U.voice.of(c) : null; name = v && v.name ? String(v.name) : ''; } catch (e) {} return { v: c.v, label: name && c.label && name !== c.label ? c.label + ' (' + name + ')' : c.label || name || 'Part' }; }); choice = U.choice; } catch (e) {}
-  try { takesWhy = U.side && U.side.why ? U.side.why('takes') : ''; } catch (e) {}
+  let takes = null; // (false: this part's singer has no takes, or it has no singer)
+  try { takesWhy = U.side && U.side.why ? U.side.why('takes') : ''; takes = !!(U.side.caps() || {}).takes; } catch (e) {}
   let muteWhy = ''; // ((1.1.5, wf-ui) Modify → Mute Note: what the singer lacks
   let hold = ''; // ((1.1.5, wf-ui) the part holds still: why (MAPVocalUI.holdWhy)
   try { hold = U && U.holding ? String(U.holdWhy || 'Changing the voice…') : ''; } catch (e) { hold = ''; }
   try { muteWhy = part && U.side && U.side.why ? U.side.why('mute') || '' : ''; } catch (e) { muteWhy = ''; }
   const cur = curChoice(), tr = cur && cur.track ? cur.track : null, checks = {};
+  let pm = null; // ((1.1.15) a vocal track with no voice yet: its own M and S (index.html partMix)
+  try { pm = !tr && cur && cur.kind === 'score' && W().MAPVocalHost && typeof W().MAPVocalHost.partMix === 'function' ? W().MAPVocalHost.partMix(cur.t) : null; } catch (e) { pm = null; }
   let del = { on: false, why: 'No track is being edited' }; // ((1.1.5, solid round 2) Project → Delete Track: as the strip's right-click menu says it
   try { if (cur && U && U.canDelete) { const d = U.canDelete(cur); del = { on: !(d && d.why), why: (d && d.why) || '' }; } } catch (e) {}
   for (const [id, fn] of T.checks) { try { checks[id] = !!fn(); } catch (e) {} }
@@ -958,11 +983,11 @@ function state() {
   let canProjects = false;
   try { canProjects = typeof listProjects === 'function' && typeof W().saveProject === 'function'; } catch (e) {}
   return {
-    can, has, sel: sel.length, notes: ns.length, playing: playing(), rec: !!T.rec, loop: loopOn(), metro: T.metro,
+    can, has, sel: sel.length, notes: ns.length, playing: playing(), rec: !!T.rec, loop: loopOn(), metro: T.metro, back: !!stopSel() && stopSel().value !== 'stay',
     tool: U && U.tool ? U.tool() : 'select', tools, grid: U ? U.grid : '1/16', snapOn: U ? U.snapOn : true, others: !!view.others, rendered: view.rendered !== false,
     side, panels, parts, choice, canSave, files: { mix: fileState('mixSave'), vid: fileState('vidSave'), proj: fileState('projExportNow') },
-    recent: T.recent, muted: tr ? !!tr._muted : null, solo: tr ? !!tr._solo : null, detuned, running: !!(T.skip || T.smooth), smooth: canSmooth(),
-    checks, mac: MAC, takesWhy: takesWhy || '', muteWhy, canOpen: !!$('picker'), canImport: !!$('impPick'), canProjects, part: !!part, del, hold,
+    recent: T.recent, muted: tr ? !!tr._muted : pm ? pm.mute : null, solo: tr ? !!tr._solo : pm ? pm.solo : null, detuned, running: !!(T.skip || T.smooth), smooth: canSmooth(),
+    checks, studio: !!studioEditor()?.enabled /* ((1.1.15) the panels' places and the tool cards are the Studio layout's */, mac: MAC, takesWhy: takesWhy || '', takes, studioKeys: !!(W().MAPStudioTlqTools && W().MAPStudioTlqTools.enabled), muteWhy, canOpen: !!$('picker'), canImport: !!$('impPick'), exportAs: W().MAPStudioFormats && typeof W().MAPStudioFormats.menu === 'function' ? W().MAPStudioFormats.menu() : null, /* ((tlq-formats)) */ canProjects, part: !!part, del, hold,
   };
 }
 
@@ -1019,24 +1044,25 @@ const CSS = [
   '#vtTr.vt-tight .vt-box>*{padding:0 6px;font-size:15px}',
   '#vtTr.vt-tight .vt-box>.vt-b{width:30px}',
   '#vtTr.vt-tight .vt-time{min-width:84px}',
-  '#vtDlg{width:min(360px,86vw);padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--vt-fg);box-shadow:0 16px 48px rgba(0,0,0,.4);font:400 13px/1.35 system-ui,sans-serif}',
-  '#vtDlg::backdrop{background:rgba(0,0,0,.5)}',
-  '#vtDlg h3{margin:0 0 8px;font-size:14px;font-weight:600;color:var(--vt-fg)}',
-  '#vtDlg p{margin:0 0 10px;color:var(--muted);white-space:pre-line}',
-  '#vtDlg .vt-row{display:flex;align-items:center;gap:10px;margin:0 0 10px}',
-  '#vtDlg .vt-row>label{flex:0 0 46%;color:var(--vt-ink)}',
-  '#vtDlg .vt-row>input[type=text],#vtDlg .vt-row>input[type=number],#vtDlg .vt-row>select{flex:1 1 auto;min-width:0;height:26px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--vt-fg);font:inherit;box-sizing:border-box}',
-  '#vtDlg .vt-row>input[type=text]:focus-visible,#vtDlg .vt-row>input[type=number]:focus-visible,#vtDlg .vt-row>select:focus-visible{outline:2px solid var(--vt-acc);outline-offset:1px}',
-  '#vtDlg .vt-row>input[type=range]{flex:1 1 auto;min-width:0}',
-  '#vtDlg .vt-row>output{flex:0 0 auto;min-width:64px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}',
-  '#vtDlg .vt-row>input[type=checkbox]{width:16px;height:16px;margin:0;-webkit-appearance:auto;appearance:auto;accent-color:var(--vt-acc)}',
-  '#vtDlg .vt-row>input[type=checkbox]::before{display:none}',
-  '#vtDlg .vt-btns{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}',
-  '#vtDlg .vt-btns button{height:28px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--vt-fg);font:inherit;cursor:pointer}',
-  '#vtDlg .vt-btns button:hover{border-color:var(--vt-acc)}',
-  '#vtDlg .vt-btns button.vt-ok{border-color:var(--vt-acc);background:var(--vt-acc);color:var(--bg)}',
-  '#vtDlg .vt-btns button.vt-ok:hover{filter:brightness(1.08)}',
-  '#vtDlg .vt-btns .vt-grow{flex:1 1 auto}',
+  'html:not(.studio) #vtDlg{width:min(360px,86vw);padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--vt-fg);box-shadow:0 16px 48px rgba(0,0,0,.4);font:400 13px/1.35 system-ui,sans-serif}',
+  'html:not(.studio) #vtDlg::backdrop{background:rgba(0,0,0,.5)}',
+  'html:not(.studio) #vtDlg h3{margin:0 0 8px;font-size:14px;font-weight:600;color:var(--vt-fg)}',
+  'html:not(.studio) #vtDlg p{margin:0 0 10px;color:var(--muted);white-space:pre-line}',
+  'html:not(.studio) #vtDlg .vt-row{display:flex;align-items:center;gap:10px;margin:0 0 10px}',
+  'html:not(.studio) #vtDlg .vt-row>label{flex:0 0 46%;color:var(--vt-ink)}',
+  'html:not(.studio) #vtDlg .vt-row>input[type=text],html:not(.studio) #vtDlg .vt-row>input[type=number],html:not(.studio) #vtDlg .vt-row>select{flex:1 1 auto;min-width:0;height:26px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--vt-fg);font:inherit;box-sizing:border-box}',
+  'html:not(.studio) #vtDlg .vt-row>input[type=text]:focus-visible,html:not(.studio) #vtDlg .vt-row>input[type=number]:focus-visible,html:not(.studio) #vtDlg .vt-row>select:focus-visible{outline:2px solid var(--vt-acc);outline-offset:1px}',
+  'html:not(.studio) #vtDlg .vt-row>input[type=range]{flex:1 1 auto;min-width:0}',
+  'html:not(.studio) #vtDlg .vt-row>output{flex:0 0 auto;min-width:64px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}',
+  'html:not(.studio) #vtDlg .vt-row>input[type=checkbox]{width:16px;height:16px;margin:0;-webkit-appearance:auto;appearance:auto;accent-color:var(--vt-acc)}',
+  'html:not(.studio) #vtDlg .vt-row>input[type=checkbox]::before{display:none}',
+  'html:not(.studio) #vtDlg .vt-btns{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}',
+  'html:not(.studio) #vtDlg .vt-btns button{height:28px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--vt-fg);font:inherit;cursor:pointer}',
+  'html:not(.studio) #vtDlg .vt-btns button:hover{border-color:var(--vt-acc)}',
+  'html:not(.studio) #vtDlg button:disabled{opacity:.45;cursor:default}',
+  'html:not(.studio) #vtDlg .vt-btns button.vt-ok{border-color:var(--vt-acc);background:var(--vt-acc);color:var(--bg)}',
+  'html:not(.studio) #vtDlg .vt-btns button.vt-ok:hover{filter:brightness(1.08)}',
+  'html:not(.studio) #vtDlg .vt-btns .vt-grow{flex:1 1 auto}',
 ].join('\n');
 const ICONS = {
   play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.6v14.8L19.4 12z"/></svg>',
@@ -1050,26 +1076,83 @@ const ICONS = {
 };
 const mk = (tag, cls, text) => { const el = document.createElement(tag); if (cls) el.className = cls; if (text != null) el.textContent = text; return el; };
 const stopEv = el => { for (const ev of ['pointerdown', 'mousedown', 'dblclick', 'click', 'contextmenu']) el.addEventListener(ev, e => { e.stopPropagation(); if (ev === 'contextmenu') e.preventDefault(); }); el.addEventListener('wheel', e => { if (!e.ctrlKey) e.stopPropagation(); }, { passive: true }); };
+const MENUS = ['File', 'Edit', 'View', 'Modify', 'Auto-Process', 'Project', 'Transport', 'Scripts', 'Help'];
+/* ((1.1.15) The menus' names in the room there is (the Studio layout; w: the bar's width): level 1 has less air, 2 smaller
+   letters, 3 keeps the last names in "…". What they need is worked out from the names' own widths, measured once. */
+const MENU_PAD = [[7, 9, 1], [7, 5, 0], [4, 4, 0]]; // (studio-editor.css: the bar's own edge, a name's, between two)
+const moreMenus = () => { // (the "…" itself: made when the Studio layout first shows the bar)
+  const b = T.el.menus = mk('button', 'vt-menus'); b.type = 'button'; b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+  b.title = 'More menus'; b.setAttribute('aria-label', 'More menus'); b.setAttribute('role', 'menuitem'); b.setAttribute('aria-haspopup', 'true'); b.setAttribute('aria-expanded', 'false');
+  b.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); if (T.open >= T.gone) menuClose(); else menuOpen(MENUS.length); });
+  b.addEventListener('pointerenter', () => { if (T.open >= 0 && T.open < T.gone) menuOpen(MENUS.length); });
+  b.addEventListener('keydown', e => titleKey(e, MENUS.length));
+  T.el.bar.appendChild(b);
+  return b;
+};
+/* A menu's title in the bar (behind "…": that button), and the keys on it while no menu is open. */
+const titleOf = i => (i >= T.gone ? T.el.menus : T.el.items[i]);
+function titleKey(e, i) {
+  const k = e.key, n = Math.min(T.gone, MENUS.length), all = n + (T.gone < MENUS.length ? 1 : 0), at = Math.min(i, n);
+  if (k === 'Enter' || k === ' ' || k === 'ArrowDown') menuOpen(i, false, true);
+  else if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+  else if (k === 'ArrowRight' || k === 'ArrowLeft') titleOf((at + (k === 'ArrowRight' ? 1 : all - 1)) % all)?.focus({ preventScroll: true });
+  else if (k === 'Home' || k === 'End') titleOf(k === 'Home' ? 0 : all - 1)?.focus({ preventScroll: true });
+  else return;
+  e.preventDefault(); e.stopPropagation();
+}
+function menuFit(w) {
+  const bar = T.el.bar, on = !!studioEditor()?.enabled;
+  if (T.menuW === (on ? w : -1)) return;
+  T.menuW = on ? w : -1;
+  let lv = 0, n = MENUS.length, x = 0;
+  if (on) {
+    if (!T.nameW) { const c = document.createElement('canvas').getContext?.('2d'); if (!c) return; c.font = '510 12px ' + (getComputedStyle(bar).fontFamily || 'sans-serif'); T.nameW = MENUS.map(t => c.measureText(t).width); }
+    const wide = (k, m) => { const [a, b, g] = MENU_PAD[k]; let v = 2 * a; for (let i = 0; i < m; i++) v += T.nameW[i] * (k === 2 ? 11 / 12 : 1) + 2 * b + g; return v; };
+    while (lv < 2 && wide(lv, n) > w) lv++;
+    if (wide(lv, n) > w) { while (n > 1 && wide(lv, n) + 28 > w) n--; x = wide(lv, n) - 4; lv = 3; }
+  }
+  if (lv === T.menuLv && n === T.gone) return;
+  const same = T.menuLv === 3 && lv === 3;
+  T.menuLv = lv;
+  bar.classList.toggle('vt-m1', lv > 0); bar.classList.toggle('vt-m2', lv > 1);
+  if (T.open >= Math.min(n, T.gone)) menuClose(); // (its name moves)
+  T.gone = n;
+  T.el.items.forEach((b, i) => b.classList.toggle('vt-gone', i >= n));
+  const m = T.el.menus || (on ? moreMenus() : null);
+  if (!m) return;
+  m.hidden = !on; m.classList.toggle('on', lv === 3);
+  if (lv === 3) { if (!same) m.style.transition = 'none'; m.style.setProperty('--x', Math.round(x) + 'px'); if (!same) { void m.offsetWidth; m.style.transition = ''; } }
+}
+/* The controls under them, in the same way: under each of these widths a pair more is left to the Transport menu */
+const TR_W = [620, 440, 385, 332, 280, 234, 172]; // (the last two, an editor between two docked plugins: the time signature, then the tempo; both stand over the notes too)
+function transportFit(w) {
+  const tr = T.el.tr, lv = studioEditor()?.enabled ? TR_W.filter(x => w < x).length : w < TR_W[0] ? 1 : 0;
+  if (T.trLv === lv) return;
+  T.trLv = lv;
+  ['vt-tight', 'vt-t2', 'vt-t3', 'vt-t4', 'vt-t5', 'vt-t6', 'vt-t7'].forEach((c, i) => tr.classList.toggle(c, i < lv));
+}
 function build() {
   if (!HAS_DOC || T.el.bar) return;
   const st = mk('style'); st.id = 'vt-style'; st.textContent = CSS; document.head.appendChild(st);
-  const bar = T.el.bar = mk('div'); bar.id = 'vtBar'; bar.setAttribute('role', 'menubar'); bar.setAttribute('aria-label', 'The editor’s menus');
-  T.el.items = [];
-  ['File', 'Edit', 'View', 'Modify', 'Auto-Process', 'Project', 'Transport', 'Scripts', 'Help'].forEach((name, i) => {
+  const bar = T.el.bar = mk('div'); bar.id = 'vtBar'; bar.setAttribute('role', 'menubar'); bar.setAttribute('aria-label', 'The editor\'s menus');
+  T.el.items = []; T.gone = 9; T.menuLv = 0;
+  MENUS.forEach((name, i) => {
     const b = mk('button', '', name);
     b.type = 'button'; b.setAttribute('role', 'menuitem'); b.setAttribute('aria-haspopup', 'true'); b.setAttribute('aria-expanded', 'false');
     b.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); if (T.open === i) menuClose(); else menuOpen(i); }); // (a press opens it, as a menu bar does; again: closed)
     b.addEventListener('pointerenter', () => { if (T.open >= 0 && T.open !== i) menuOpen(i); }); // (one open: moving over the bar switches)
-    b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); menuOpen(i, false, true); } });
+    b.addEventListener('keydown', e => titleKey(e, i));
     T.el.items.push(b); bar.appendChild(b);
   });
   stopEv(bar);
+  bar.addEventListener('scroll', () => { if (T.open >= 0) { menuPlace(); subClose(); } });
   const pop = T.el.pop = mk('div', 'vt-menu'); pop.setAttribute('role', 'menu'); pop.hidden = true;
   const sub = T.el.subPop = mk('div', 'vt-menu'); sub.setAttribute('role', 'menu'); sub.hidden = true;
+  pop.addEventListener('scroll', () => { if (T.sub && studioEditor()?.enabled && T.sub.scroll !== pop.scrollTop) subClose(); });
   for (const m of [pop, sub]) { stopEv(m); m.addEventListener('pointerdown', e => e.preventDefault()); }
   // the transport
   const tr = T.el.tr = mk('div'); tr.id = 'vtTr'; tr.setAttribute('role', 'toolbar'); tr.setAttribute('aria-label', 'Transport');
-  const B = (cls, icon, label, fn) => { const b = mk('button', 'vt-b ' + cls); b.type = 'button'; b.innerHTML = ICONS[icon]; b.title = label; b.setAttribute('aria-label', label); b.addEventListener('click', e => { e.stopPropagation(); fn(e); b.blur(); }); return b; };
+  const B = (cls, icon, label, fn) => { const b = mk('button', 'vt-b ' + cls); b.type = 'button'; b.innerHTML = ICONS[icon]; b.title = label; b.setAttribute('aria-label', label); b.addEventListener('click', e => { e.stopPropagation(); fn(e); if (e.detail) b.blur(); }); /* ((1.1.15) pressed by a key (detail 0): the focus stays on it */ return b; };
   T.el.play = B('vt-play', 'play', 'Play (Space)', () => { try { HOST().toggle(); } catch (e) {} paintTr(true); });
   T.el.stop = B('vt-stop', 'stop', 'Stop (Ctrl+Space)', () => stop());
   T.el.rec = B('vt-rec', 'rec', 'Record notes from a MIDI keyboard (Numpad *)', () => record());
@@ -1077,7 +1160,7 @@ function build() {
   T.el.ffw = B('vt-ffw', 'ffw', 'Seek to the End (Ctrl+End)', () => seekEnd());
   T.el.loop = B('vt-loop', 'loop', 'Loop Mode (Alt+L): the section set in Settings → Loop a section', () => doAct('loop'));
   tr.append(T.el.play, T.el.stop, T.el.rec, T.el.rew, T.el.ffw, T.el.loop);
-  const box1 = mk('div', 'vt-box'), box2 = mk('div', 'vt-box');
+  const box1 = mk('div', 'vt-box vt-box1'), box2 = mk('div', 'vt-box');
   // (the boxes with a value are not <button>s: the tempo and the time signature are typed in place, and a text field
   // inside a button doesn't take typing. A span that acts as a button: Enter / Space press it)
   // ((1.1.1) never focused by the mouse: a box clicked and then Space pressed would be pressed again, not play / pause)
@@ -1087,7 +1170,7 @@ function build() {
   T.el.metro = B('vt-metro', 'metro', 'Metronome (Alt+M)', () => metronome());
   box1.append(T.el.meter, T.el.bpm, T.el.metro);
   T.el.time = field('vt-time', '00:00:00', 'Time');
-  T.el.time.addEventListener('click', e => { e.stopPropagation(); T.clockMode = T.clockMode === 'time' ? 'bars' : 'time'; try { localStorage.setItem('map-vocal-clock', T.clockMode); } catch (er) {} paintTr(true); });
+  T.el.time.addEventListener('click', e => { e.stopPropagation(); T.clockMode = T.clockMode === 'time' ? 'bars' : 'time'; try { localStorage.setItem('map-vocal-clock', T.clockMode); } catch (er) {} const M = W().MAPMotion, go = () => paintTr(true); if (M && M.words && studioEditor()?.enabled) M.words(T.el.time, go); else go(); });
   T.el.back = B('vt-back', 'back', '', () => resetToggle());
   box2.append(T.el.time, T.el.back);
   tr.append(box1, box2);
@@ -1102,7 +1185,7 @@ function fieldMeter(el) {
     e.stopPropagation();
     if (el._typing || !partNow()) return; // ((1.1.1, round 3) no editing (a click that came after the editing ended): nothing to type into
     if (!has('setMeter')) { say('Changing the time signature ' + WHY.arrange.toLowerCase(), 2400); return; }
-    typeIn(el, el.textContent, v => { const m = P.parseMeter(v); if (!m) { say('A time signature like 3/4 or 6/8', 2400); return; } run('setMeter', m); });
+    typeIn(el, el.textContent, v => { const m = P.parseMeter(v); if (!m) { say('A time signature like 3/4 or 6/8', 2400); return; } run('setMeter', m); }, e.detail === 0);
   });
 }
 /* the tempo box: a click types a new one; a drag up / down changes it (Shift: by hundredths) — setTempo once, at the end */
@@ -1140,60 +1223,70 @@ function fieldBpm(el) {
     if (el._dragged) { el._dragged = false; return; }
     if (el._typing || !partNow()) return; // ((1.1.1, round 3) no editing (the release of a drag the end of the editing let go): nothing to type into
     if (!has('setTempo')) { say('Changing the tempo ' + WHY.arrange.toLowerCase(), 2400); return; }
-    typeIn(el, el.textContent, v => { const b = P.parseBpm(v); if (b == null) { say(P.bpmWords(), 2400); return; } run('setTempo', { bpm: b }); });
+    typeIn(el, el.textContent, v => { const b = P.parseBpm(v); if (b == null) { say(P.bpmWords(), 2400); return; } run('setTempo', { bpm: b }); }, e.detail === 0);
   });
 }
 /* A box's value typed in place: Enter or leaving it — done; Esc — as it was. */
-function typeIn(el, value, done) {
+function typeIn(el, value, done, keys) { // (keys: opened by a key: the focus goes back to the box after)
   if (el._typing) return;
   const inp = mk('input'), was = el.textContent;
   inp.type = 'text'; inp.value = value; inp.setAttribute('aria-label', el.getAttribute ? el.getAttribute('aria-label') || '' : '');
+  const st = studioEditor()?.enabled && el.getBoundingClientRect().width; // ((1.1.15) typed right where the value stands: the box keeps its width, or the whole row moved aside and back
+  if (st) el.style.width = st + 'px';
   el._typing = true; el.textContent = ''; el.appendChild(inp);
   let over = false;
-  const fin = ok => { if (over) return; over = true; const v = inp.value; el._typing = false; el.textContent = was; if (ok && v !== value) done(v); paintTr(true); };
-  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.isComposing === true || e.keyCode === 229) return; /* ((1.1.5, hunt3) an input method's own Enter / Escape (full-width digits typed with one): the box stays open, as the other boxes do */ if (e.key === 'Enter') { e.preventDefault(); fin(true); } else if (e.key === 'Escape') { e.preventDefault(); fin(false); } });
+  const fin = ok => { if (over) return; over = true; const v = inp.value; el._typing = false; el.textContent = was; if (st) el.style.width = ''; if (ok && v !== value) done(v); paintTr(true); };
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.isComposing === true || e.keyCode === 229) return; /* ((1.1.5, hunt3) an input method's own Enter / Escape (full-width digits typed with one): the box stays open, as the other boxes do */ if (e.key === 'Enter') { e.preventDefault(); fin(true); if (keys) el.focus({ preventScroll: true }); } else if (e.key === 'Escape') { e.preventDefault(); fin(false); if (keys) el.focus({ preventScroll: true }); } });
   inp.addEventListener('blur', () => fin(true));
   inp.addEventListener('pointerdown', e => e.stopPropagation());
   inp.focus(); if (inp.select) inp.select();
 }
 
 /* ---- the menus on the page ---- */
+const studioEditor = () => typeof window !== 'undefined' && window.MAPStudioEditor;
+function dismissMenu(menu) {
+  if (!menu || studioEditor()?.menuMotion?.(menu, false)) return;
+  menu.hidden = true; menu.textContent = '';
+}
 function menuOpen(i, again, keys) {
   if (!T.el.pop) return;
+  const from = again ? -1 : T.open, closing = !again && T.open < 0 && !T.el.pop.hidden; // (closing: the one before is still fading)
   if (T.open !== i) recentLoad();
   const subK = again && T.open === i && T.sub ? T.sub.k : null, subHi = subK != null ? T.sub.hi : -1; // (built again while open — the saved projects came, something changed: an open submenu stays open)
   T.open = i;
   T.model = P.menus(state());
-  const M = T.model[i];
+  const M = T.menu = T.model[i] || { items: MENUS.map((label, k) => ({ label, on: true, menu: k })).slice(T.gone) }; // ((1.1.15) behind "…": the names left out, each opens its menu in this one's place
   T.el.items.forEach((b, k) => b.setAttribute('aria-expanded', k === i ? 'true' : 'false'));
+  if (T.el.menus) T.el.menus.setAttribute('aria-expanded', String(i >= T.gone));
+  if (T.el.bar.contains(document.activeElement)) titleOf(i)?.focus({ preventScroll: true }); // ((1.1.15) the keyboard's mark goes along: it stayed on the first title
   subClose();
-  fillMenu(T.el.pop, M.items, false);
   if (!again) T.hi = keys ? P.nextItem(M.items, -1, 1) : -1;
-  hiPaint();
-  const pop = T.el.pop;
-  pop.hidden = false;
-  menuPlace();
+  const pop = T.el.pop, put = () => { fillMenu(pop, M.items, false); hiPaint(); pop.hidden = false; menuPlace(); };
+  // ((1.1.15) from one menu to the next the box glides over and its rows cross-fade: it went and came again between every two
+  if (from >= 0 && from !== i && studioEditor()?.menuGlide) studioEditor().menuGlide(pop, put);
+  else { if (closing && T.was !== i && studioEditor()?.enabled) W().MAPMotion?.echo(pop); put(); if (!again) studioEditor()?.menuMotion?.(pop, true); }
   T.sig = sigOf(M.items);
   if (subK != null && M.items[subK] && M.items[subK].sub && M.items[subK].on) { subOpen(subK, [...pop.children].find(r => r._k === subK)); if (T.sub) { T.sub.hi = Math.min(subHi, M.items[subK].sub.length - 1); hiPaint(); } }
 }
 /* The open menu under its name in the bar (again when the bar moved: the app's panel sliding away, the window resized). */
 function menuPlace() {
-  const pop = T.el.pop, R = T.barRect || { x: 0, y: 0, h: 26 }, btn = T.el.items[T.open], app = pop && pop.parentNode;
+  const pop = T.el.pop, R = T.barRect || { x: 0, y: 0, h: 26 }, btn = titleOf(T.open), app = pop && pop.parentNode;
   if (!pop || !btn) return;
   const vw = app && app.clientWidth > 0 ? app.clientWidth : 1e5, vh = app && app.clientHeight > 0 ? app.clientHeight : 1e5;
-  const x = Math.max(0, Math.min(R.x + (btn.offsetLeft || 0), vw - (pop.offsetWidth || 240) - 2)), y = R.y + R.h;
+  const x = Math.max(0, Math.min(R.x + (btn === T.el.menus ? parseFloat(btn.style.getPropertyValue('--x')) || 0 : (btn.offsetLeft || 0) - (T.el.bar.scrollLeft || 0)), vw - (pop.offsetWidth || 240) - 2)), y = R.y + R.h;
   pop.style.maxHeight = Math.max(120, vh - y - 6) + 'px';
-  pop.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
+  T.menuPos = { x: Math.round(x), y: Math.round(y) };
+  pop.style.transform = 'translate(' + T.menuPos.x + 'px,' + T.menuPos.y + 'px)';
   T.placed = R.x + ',' + R.y + ',' + R.w;
 }
 const sigOf = items => JSON.stringify(items.map(x => (x ? [x.label || x.h, x.on, x.check, x.sub ? x.sub.length : -1] : 0)));
 function menuClose() {
   if (T.open < 0) return;
-  T.open = -1; T.hi = -1; subClose();
-  if (T.el.pop) { T.el.pop.hidden = true; T.el.pop.textContent = ''; }
-  for (const b of T.el.items || []) b.setAttribute('aria-expanded', 'false');
+  T.was = T.open; T.open = -1; T.hi = -1; subClose();
+  dismissMenu(T.el.pop);
+  for (const b of [...(T.el.items || []), T.el.menus]) if (b) b.setAttribute('aria-expanded', 'false');
 }
-function subClose() { if (T.sub) { T.sub = null; if (T.el.subPop) { T.el.subPop.hidden = true; T.el.subPop.textContent = ''; } } }
+function subClose() { if (T.sub) { T.sub = null; dismissMenu(T.el.subPop); } }
 function fillMenu(box, items, isSub) {
   box.textContent = '';
   items.forEach((x, k) => {
@@ -1204,85 +1297,115 @@ function fillMenu(box, items, isSub) {
     if (x.check != null) row.setAttribute('aria-checked', x.check ? 'true' : 'false');
     if (!x.on) row.setAttribute('aria-disabled', 'true');
     const tip = !x.on && x.why ? x.why : x.title || '';
-    if (tip) row.title = tip;
+    if (tip) row.title = tip; else if (isSub && String(x.label).length > 30) row.title = x.label; // (a long name is cut in the Studio layout)
     if (x.check) row.appendChild(mk('b', '', '✓'));
     row.appendChild(mk('span', '', x.label));
-    if (x.sub) { row.appendChild(mk('i', '', '›')); row.setAttribute('aria-haspopup', 'true'); }
-    else if (x.key) row.appendChild(mk('kbd', '', P.keyLabel(x.key, MAC)));
+    if (x.sub || x.menu != null) { row.appendChild(mk('i', '', '›')); row.setAttribute('aria-haspopup', 'true'); }
+    else if (x.key) row.appendChild(mk('kbd', '', studioEditor()?.enabled && UIo().keyText ? UIo().keyText(x.key.replace(/, shortcut.*/, '')).replace(/\+/g, ' + ').replace(/\b(Right|Left|Up|Down)$/, k => ({ Right: '→', Left: '←', Up: '↑', Down: '↓' })[k]) : P.keyLabel(x.key, MAC))); // ((1.1.15) named as the right-click menus name them
     row.addEventListener('pointerenter', () => { if (isSub) { T.sub.hi = k; hiPaint(); return; } T.hi = k; hiPaint(); if (x.sub && x.on) subOpen(k, row); else subClose(); });
     row.addEventListener('click', e => { e.stopPropagation(); choose(x, row, k, isSub); });
     row._k = k;
     box.appendChild(row);
   });
 }
-function choose(x, row, k, isSub) {
+function choose(x, row, k, isSub, keys) {
   if (!x || !x.on) return;
+  if (x.menu != null) { menuOpen(x.menu, false, keys); return; }
   if (x.sub) { if (!isSub) subOpen(k, row, true); return; }
   menuClose();
   doAct(x.act);
 }
 function subOpen(k, row, keys) {
-  const M = T.model && T.model[T.open], x = M && M.items[k];
+  const M = T.menu, x = M && M.items[k];
   if (!x || !x.sub || !x.on) return;
   if (T.sub && T.sub.k === k) { if (keys) { T.sub.hi = P.nextItem(x.sub, -1, 1); hiPaint(); } return; }
+  const sp = T.el.subPop, glide = T.sub && !sp.hidden && studioEditor()?.menuGlide;
   T.sub = { k, items: x.sub, hi: keys ? P.nextItem(x.sub, -1, 1) : -1 };
+  const put = () => subPut(x, row);
+  if (glide) glide(sp, put); else { put(); studioEditor()?.menuMotion?.(sp, true); }
+  hiPaint();
+  if (T.el.pop) T.el.pop.setAttribute('aria-activedescendant', '');
+}
+function subPut(x, row) {
   const sp = T.el.subPop, pop = T.el.pop, app = sp.parentNode;
   fillMenu(sp, x.sub, true);
   sp.hidden = false;
-  const ar = app && app.getBoundingClientRect ? app.getBoundingClientRect() : { left: 0, top: 0 }, rr = row && row.getBoundingClientRect ? row.getBoundingClientRect() : { left: 0, right: 200, top: 0 };
-  const vw = app && app.clientWidth > 0 ? app.clientWidth : 1e5, vh = app && app.clientHeight > 0 ? app.clientHeight : 1e5, w = sp.offsetWidth || 200, h = sp.offsetHeight || 100;
-  let x0 = rr.right - ar.left - 2;
-  if (x0 + w > vw) x0 = Math.max(0, rr.left - ar.left - w + 2); // (no room at the right: to the left)
-  const y0 = Math.max(0, Math.min(rr.top - ar.top - 5, vh - h - 4));
-  sp.style.maxHeight = Math.max(120, vh - 8) + 'px';
+  const vw = app && app.clientWidth > 0 ? app.clientWidth : 1e5, vh = app && app.clientHeight > 0 ? app.clientHeight : 1e5;
+  sp.style.maxHeight = Math.max(120, studioEditor()?.enabled ? Math.round(vh * .6) : vh - 8) + 'px'; // ((1.1.15) forty tracks: the list scrolls beside its menu, it was as high as the window
+  const w = sp.offsetWidth || 200, h = sp.offsetHeight || 100;
+  let left, right, top;
+  if (studioEditor()?.enabled && T.menuPos && row) {
+    // A pointer or arrow key can reach a submenu during the parent's tween.
+    // The row's layout offset is independent of that temporary scale.
+    left = T.menuPos.x; right = left + pop.offsetWidth;
+    T.sub.scroll = pop.scrollTop;
+    top = T.menuPos.y + row.offsetTop - T.sub.scroll;
+  } else {
+    const ar = app && app.getBoundingClientRect ? app.getBoundingClientRect() : { left: 0, top: 0 };
+    const rr = row && row.getBoundingClientRect ? row.getBoundingClientRect() : { left: 0, right: 200, top: 0 };
+    left = rr.left - ar.left; right = rr.right - ar.left; top = rr.top - ar.top;
+  }
+  const x0 = right - 2 + w > vw ? Math.max(0, left - w + 2) : right - 2;
+  const y0 = Math.max(0, Math.min(top - 5, vh - h - 4));
   sp.style.transform = 'translate(' + Math.round(x0) + 'px,' + Math.round(y0) + 'px)';
-  hiPaint();
-  if (pop) pop.setAttribute('aria-activedescendant', '');
+  if (studioEditor()?.enabled) { const on = sp.querySelector('[aria-checked=true]'); sp.scrollTop = on ? on.offsetTop - (sp.clientHeight - on.offsetHeight) / 2 : 0; } // (the ticked one in sight)
 }
 function hiPaint() {
   const rows = (box, hi) => { for (const r of box.children) if (r._k != null) r.classList.toggle('vt-hi', r._k === hi); };
   if (T.el.pop) rows(T.el.pop, T.sub ? T.sub.k : T.hi);
   if (T.el.subPop && T.sub) rows(T.el.subPop, T.sub.hi);
 }
-/* the keys while a menu is open: up / down, right (a submenu, or the next menu), left, Enter, Esc */
+/* the keys while a menu is open: up / down, Home / End, right (a submenu, or the next menu), left, Enter, Esc */
 function menuKey(e) {
-  const k = e.key, M = T.model && T.model[T.open];
+  const k = e.key, M = T.menu;
   if (!M) { menuClose(); return; }
   if (k === 'Shift' || k === 'Control' || k === 'Alt' || k === 'Meta') return;
   e.preventDefault(); e.stopImmediatePropagation(); // (no key reaches the notes behind an open menu: not the editor's, not vocalcurves.js's)
   const S = T.sub;
   if (k === 'Escape') { if (S) { subClose(); hiPaint(); } else menuClose(); return; }
   if (k === 'Tab') { menuClose(); return; }
-  if (k === 'ArrowDown' || k === 'ArrowUp') {
-    const dir = k === 'ArrowDown' ? 1 : -1;
-    if (S) S.hi = P.nextItem(S.items, S.hi, dir); else T.hi = P.nextItem(M.items, T.hi, dir);
-    hiPaint(); return;
+  if (k === 'ArrowDown' || k === 'ArrowUp' || k === 'Home' || k === 'End') {
+    const dir = k === 'ArrowDown' || k === 'Home' ? 1 : -1, end = k === 'Home' || k === 'End'; // (Home, End: the first, the last)
+    if (S) S.hi = P.nextItem(S.items, end ? -1 : S.hi, dir); else T.hi = P.nextItem(M.items, end ? -1 : T.hi, dir);
+    hiPaint();
+    if (studioEditor()?.enabled) {
+      const box = S ? T.el.subPop : T.el.pop, item = box.querySelector('.vt-hi');
+      if (item && box.scrollHeight > box.clientHeight) {
+        const top = item.offsetTop, bottom = top + item.offsetHeight;
+        if (top < box.scrollTop + 5) box.scrollTop = top - 5;
+        else if (bottom > box.scrollTop + box.clientHeight - 5) box.scrollTop = bottom - box.clientHeight + 5;
+      }
+    }
+    return;
   }
   if (k === 'ArrowRight') {
     const x = !S && T.hi >= 0 ? M.items[T.hi] : null;
     if (x && x.sub && x.on) { const row = [...T.el.pop.children].find(r => r._k === T.hi); subOpen(T.hi, row, true); return; }
-    menuOpen((T.open + 1) % T.model.length, false, true); return;
+    menuOpen(x && x.menu != null ? x.menu : T.open < MENUS.length ? (T.open + 1) % MENUS.length : T.gone, false, true); return;
   }
-  if (k === 'ArrowLeft') { if (S) { subClose(); hiPaint(); return; } menuOpen((T.open + T.model.length - 1) % T.model.length, false, true); return; }
+  if (k === 'ArrowLeft') { if (S) { subClose(); hiPaint(); return; } menuOpen(T.open < MENUS.length ? (T.open + MENUS.length - 1) % MENUS.length : T.gone - 1, false, true); return; }
   if (k === 'Enter' || k === ' ') {
     if (S) { const x = S.items[S.hi]; if (x) choose(x, null, S.hi, true); return; }
     const x = M.items[T.hi];
-    if (x) { const row = [...T.el.pop.children].find(r => r._k === T.hi); choose(x, row, T.hi, false); }
+    if (x) { const row = [...T.el.pop.children].find(r => r._k === T.hi); choose(x, row, T.hi, false, true); }
   }
 }
 
 /* ---- a small dialog of the editor's look: ask({ title, text, fields: [{ id, kind: 'number' | 'range' | 'check' |
-   'select' | 'text', label, value, min, max, step, options: [[value, label, on, why]], fmt }], ok, cancel, extra })
+   'select' | 'text', label, value, min, max, step, options: [[value, label, on, why]], fmt, need }], ok, cancel, extra })
+   (need: a text that has to be there; the main button is grayed without it; fmt: a slider's value in words, else as many
+   decimals as its step has)
    → Promise<{ id: value …, _btn: 'ok' | 'extra' } | null> (null: cancelled) ---- */
 function ask(o) {
   const d = T.el.dlg;
   if (!d || typeof d.showModal !== 'function') return Promise.resolve(null);
   if (!d.parentNode && document.body) document.body.appendChild(d);
-  if (d.open) try { d.close(); } catch (e) {}
+  if (d.open) { const was = T.askNo; if (was) was(); } // ((1.1.15) one question at a time: the one that is up is answered with its Cancel (it never answered)
+  const U = UIo(); if (U && U.floatsShut) try { U.floatsShut(); } catch (e) {}
   d.textContent = '';
   const h = mk('h3', '', o.title || ''); h.id = 'vtDlgT'; d.appendChild(h);
   if (o.text) d.appendChild(mk('p', '', o.text));
-  const get = {};
+  const get = {}, needs = [], outs = [];
   for (const f of o.fields || []) {
     const row = mk('div', 'vt-row'), id = 'vtF' + f.id, lab = mk('label', '', f.label);
     lab.htmlFor = id; row.appendChild(lab);
@@ -1298,22 +1421,34 @@ function ask(o) {
       inp.value = f.value; get[f.id] = () => (f.kind === 'text' ? inp.value : +inp.value);
     }
     inp.id = id; row.appendChild(inp);
-    if (f.kind === 'range') { const out = mk('output'), show = () => { out.textContent = f.fmt ? f.fmt(+inp.value) : String(+inp.value); }; show(); inp.addEventListener('input', show); row.appendChild(out); }
+    if (f.need) { needs.push([inp, v => !!v.trim()]); inp.maxLength = 80; }
+    if (f.kind === 'range') { const out = mk('output'), dec = (String(f.step || 1).split('.')[1] || '').length, show = () => { out.textContent = f.fmt ? f.fmt(+inp.value) : (+inp.value).toFixed(dec); }; show(); inp.addEventListener('input', show); row.appendChild(out); outs.push([out, [f.min, f.max].map(v => (f.fmt ? f.fmt(+v) : (+v).toFixed(dec)))]); }
     d.appendChild(row);
+    if (f.kind === 'number') { // ((1.1.15) what it takes, under it: with anything else OK is gray and the words are red (it was changed without a word once the window had closed)
+      const want = mk('p', 'sw-want', f.wants || 'A whole number from ' + f.min + ' to ' + f.max), fits = v => /^\s*\d+\s*$/.test(v) && +v >= f.min && +v <= f.max;
+      want.id = id + 'W'; inp.setAttribute('aria-describedby', want.id); d.appendChild(want); needs.push([inp, fits]);
+      inp.addEventListener('input', () => { const bad = !fits(inp.value) && (!!inp.value || !!(inp.validity && inp.validity.badInput)); want.classList.toggle('bad', bad); inp.setAttribute('aria-invalid', String(bad)); });
+    }
   }
   const btns = mk('div', 'vt-btns');
   return new Promise(res => {
     let done = false;
-    const fin = btn => { if (done) return; done = true; let v = null; if (btn) { v = { _btn: btn }; for (const k of Object.keys(get)) v[k] = get[k](); } try { d.close(); } catch (e) {} res(v); };
+    const fin = btn => { if (done) return; done = true; T.askNo = null; let v = null; if (btn) { v = { _btn: btn }; for (const k of Object.keys(get)) v[k] = get[k](); } try { d.close(); } catch (e) {} res(v); };
     const add = (label, cls, fn) => { const b = mk('button', cls, label); b.type = 'button'; b.addEventListener('click', e => { e.stopPropagation(); fn(); }); btns.appendChild(b); return b; };
     if (o.extra) { add(o.extra, '', () => fin('extra')); btns.appendChild(mk('span', 'vt-grow')); }
     if (o.cancel !== false) add('Cancel', '', () => fin(null));
-    const ok = add(o.ok || 'OK', 'vt-ok', () => fin('ok'));
+    const ok = add(o.ok || 'OK', 'vt-ok', () => { if (!ok.disabled) fin('ok'); });
+    const full = () => { ok.disabled = needs.some(([i, fits]) => !fits(String(i.value))); };
+    for (const [i] of needs) i.addEventListener('input', full);
+    full();
     d.appendChild(btns);
-    d.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' && !(e.isComposing === true || e.keyCode === 229) && !(e.target && e.target.tagName === 'BUTTON')) { e.preventDefault(); fin('ok'); } }; // ((1.1.5) not an input method's Enter (a project name typed in Japanese…): that one takes its word
+    d.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' && !(e.isComposing === true || e.keyCode === 229) && !(e.target && e.target.tagName === 'BUTTON')) { e.preventDefault(); if (!ok.disabled) fin('ok'); } }; // ((1.1.5) not an input method's Enter (a project name typed in Japanese…): that one takes its word
     d.oncancel = e => { e.preventDefault(); fin(null); };
-    d.onclose = () => fin(null);
+    d.onclose = () => { if (!d.open) fin(null); }; // (not the word of the question before it)
+    T.askNo = () => fin(null);
     try { d.showModal(); } catch (e) { res(null); return; }
+    // ((1.1.15) a value keeps the room of its longest word: the slider beside it stays as wide while it is dragged
+    for (const [out, ends] of outs) { const now = out.textContent; let w = 0; for (const t of ends) { out.textContent = t; w = Math.max(w, out.offsetWidth || 0); } out.textContent = now; if (w) out.style.minWidth = w + 'px'; }
     const first = d.querySelector ? d.querySelector('input,select') : null;
     try { (first || ok).focus(); if (first && first.select && (first.type === 'text' || first.type === 'number')) first.select(); } catch (e) {}
   });
@@ -1350,7 +1485,9 @@ function paintTr(force) {
   const part = partNow(), now = T.clk.sec, L = T.lastShown, set = (node, k, v) => { if (L[k] !== v || force) { L[k] = v; setText(node, v); } };
   const pr = (node, on) => { const v = on ? 'true' : 'false'; if (node.getAttribute('aria-pressed') !== v) node.setAttribute('aria-pressed', v); };
   const pl = playing();
-  pr(el.play, pl); const ptl = pl ? 'Pause (Space)' : 'Play (Space)'; if (el.play.title !== ptl) el.play.title = ptl;
+  pr(el.play, pl);
+  const ptl = pl ? 'Pause (Space)' : 'Play (Space)';
+  if (el.play.title !== ptl) { el.play.title = ptl; el.play.setAttribute('aria-label', ptl); }
   pr(el.rec, !!T.rec); pr(el.loop, loopOn()); pr(el.metro, T.metro);
   const s = stopSel(), back = !!s && s.value !== 'stay';
   pr(el.back, back);
@@ -1403,8 +1540,8 @@ function attach(ui) {
   T.ui = ui; T.tickN = 0;
   if (HAS_DOC) {
     build();
-    ui.registerHead({ id: 'menubar', order: 10, wide: true, height: () => 26, el: T.el.bar, display: 'flex', place: r => { T.barRect = r; if (T.el.bar._tight !== (r.w < 600)) { T.el.bar._tight = r.w < 600; T.el.bar.classList.toggle('vt-tight', r.w < 600); } if (T.el.pop && T.el.pop.parentNode !== T.el.bar.parentNode && T.el.bar.parentNode) T.el.bar.parentNode.append(T.el.pop, T.el.subPop); if (T.open >= 0 && T.placed !== r.x + ',' + r.y + ',' + r.w) { menuPlace(); subClose(); } frame(); } });
-    ui.registerHead({ id: 'transport', order: 20, wide: true, height: room => (room > 0 && room < 230 ? 0 : 44), el: T.el.tr, display: 'flex', place: r => { T.trRect = r; if (T.el.tr._tight !== (r.w < 620)) { T.el.tr._tight = r.w < 620; T.el.tr.classList.toggle('vt-tight', r.w < 620); } } });
+    ui.registerHead({ id: 'menubar', order: 10, wide: true, height: () => studioEditor()?.enabled ? 32 : 26, el: T.el.bar, display: 'flex', place: r => { T.barRect = r; const tight = r.w < 600 && !studioEditor()?.enabled; if (T.el.bar._tight !== tight) { T.el.bar._tight = tight; T.el.bar.classList.toggle('vt-tight', tight); } menuFit(r.w); if (T.el.pop && T.el.pop.parentNode !== T.el.bar.parentNode && T.el.bar.parentNode) T.el.bar.parentNode.append(T.el.pop, T.el.subPop); if (T.open >= 0 && T.placed !== r.x + ',' + r.y + ',' + r.w) { menuPlace(); subClose(); } frame(); } });
+    ui.registerHead({ id: 'transport', order: 20, wide: true, height: room => (room > 0 && room < 230 ? 0 : 44), el: T.el.tr, display: 'flex', place: r => { T.trRect = r; transportFit(r.w); } });
     // (on the window, before the page's and vocalcurves.js's own key listeners: this file is loaded before vocalcurves.js
     // — an open menu keeps every key; Studio 2's keys that nobody else has are taken here)
     if (typeof window.addEventListener === 'function') window.addEventListener('keydown', onKey, true);
@@ -1427,6 +1564,18 @@ const API = {
   check: (id, fn) => { if (id && typeof fn === 'function') T.checks.set(String(id), fn); else if (id) T.checks.delete(String(id)); },
   open: name => { const i = ['File', 'Edit', 'View', 'Modify', 'Auto-Process', 'Project', 'Transport', 'Scripts', 'Help'].indexOf(name); if (i >= 0) menuOpen(i); },
   close: () => menuClose(),
+  /* ((1.1.15) everything in the menus, for the search window (Ctrl + K, studio-tlq-tools.js): [{ menu, label, key, on, why, go }],
+     what stands in a list of its own with that list's name before it */
+  commands: () => {
+    const out = [], put = (menu, x, under) => {
+      if (!x || !x.label) return;
+      const label = under + (x.find || x.label).replace(/…$/, ''); // (find: its name where the menu's heading isn't there to say which grid)
+      if (x.sub) { for (const y of x.sub) put(menu, y, label + ' / '); return; }
+      if (x.act) out.push({ menu, label, key: x.key || '', on: !!x.on, why: x.why || '', go: () => doAct(x.act) });
+    };
+    for (const m of P.menus(state())) for (const x of m.items) put(m.name, x, '');
+    return out;
+  },
   get metronome() { return T.metro; }, set metronome(v) { metronome(!!v); },
   get recording() { return !!T.rec; },
   _t: T, _state: () => state(), _act: a => doAct(a), _frame: () => frame(), _setText: setText, // ((1.1.5, solid) _setText: for the tests

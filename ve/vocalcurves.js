@@ -130,7 +130,9 @@ function pitchPoints(notes, series, o) {
     const t = series[i][0], n = ownerAt(notes, t);
     if (own && n !== own && i) {
       // the first tick that is the new note's, between the last place and this one
-      let a = series[i - 1][0], b = t;
+      // ((1.1.15) on whole ticks: a place between two ticks (Extract Notes from Audio's seconds) made this halving go round
+      // for ever, the middle rounded down to before a: the user's "it freezes")
+      let a = Math.floor(series[i - 1][0]), b = Math.ceil(t);
       while (b - a > 1) { const mid = Math.floor((a + b) / 2); if (ownerAt(notes, mid) === own) a = mid; else b = mid; }
       const pa = series[i - 1][0], f = k => vals[i - 1] + (vals[i] - vals[i - 1]) * (k - pa) / (t - pa);
       if (b - 1 > pa) run.push([b - 1, cents(own, f(b - 1))]);
@@ -347,7 +349,7 @@ function padKey(x, y, key, big) {
 /* The pitch deviation as one more parameter of the lane, the way Synthesizer V Studio 2's panel has it: ±300 cents in
    sight at Zoom 100 % (view), ±1200 at most. Its curve is part.pitch (breaks and all), its op { t:'pitch' }. */
 const PITCH_ID = '@pitch';
-const PITCH_DEF = { id: PITCH_ID, label: 'Pitch Deviation', min: -1200, max: 1200, def: 0, unit: "'", step: 1, view: 300 };
+const PITCH_DEF = { id: PITCH_ID, label: 'Pitch deviation', min: -1200, max: 1200, def: 0, unit: "'", step: 1, view: 300 };
 /* The values a lane shows: all of the parameter at Zoom 1 (a parameter with `view`: that much each side of its default),
    1 / zoom of that around the default (+ pan, in the parameter's unit), never outside min … max. → { lo, hi }. */
 function viewRange(d, zoom, pan) {
@@ -460,13 +462,17 @@ function look() {
   let L = null; try { L = UI && typeof UI.look === 'function' ? UI.look() : null; } catch (e) {}
   const RP = !L && UI && UI.G && UI.G.P ? UI.G.P : null; L = L || {};
   return { bg: L.bg || '#242422', bar: L.bar || '#5e5e5e', beat: L.beat || '#404040', grid: L.grid || '#353535', lyric: L.lyric || '#f2f2f2',
-    ink: L.pitch || (RP && RP.fg) || '#c8c8c8', under: L.bg || (RP && RP.bg1) || '#242422', part: L.part || L.note || '#7fb0e0',
+    ink: L.pitch || (RP && RP.fg) || '#c8c8c8', onSel: L.studio ? L.lyricSel : '', under: L.bg || (RP && RP.bg1) || '#242422', part: L.partLine || L.part || L.note || '#7fb0e0', // (partLine: a pale color dark enough for a line in the light theme)
     sel: L.ink || '#ffffff', hi: L.ink || '#f2f2f2', play: L.play || '#7fb0e0', muted: L.muted || '#9a9a93', lane: L.panel || '#1a1a18', barL: L.wave || '#4c4c49', beatL: L.bar || '#383836', gridL: L.beat || '#30302d', see: !!L.veil };
 }
 /* What the canvas is drawn in: user units to one CSS pixel (the same whether the UI paints in CSS or device pixels). */
 function measure(G) {
   try {
-    const c = G.canvas, r = c.getBoundingClientRect(), t = G.getTransform ? G.getTransform() : { a: 1, d: 1, e: 0, f: 0 };
+    // ((1.1.15, smooth) the canvas's place: read again when its size changed, else four times a second — asked for every frame,
+    // it made the page lay itself out while a panel glided)
+    const c = G.canvas, now = performance.now(), old = S.canvas === c && S.rect && S.rectOf === c.width + 'x' + c.height && now - S.rectAt < 250;
+    if (!old) { S.rectAt = now; S.rectOf = c.width + 'x' + c.height; }
+    const r = old ? S.rect : c.getBoundingClientRect(), t = G.getTransform ? G.getTransform() : { a: 1, d: 1, e: 0, f: 0 };
     S.canvas = c; S.rect = r; S.tf = t;
     S.k = ((c.width / (r.width || c.width || 1)) / (t.a || 1)) || 1;
   } catch (e) { S.k = S.k || 1; }
@@ -501,10 +507,10 @@ function apply(ops, label) {
 }
 const rightOf = e => !!e && (e.button === 2 || e.buttons === 2);
 const ctrlOf = e => !!e && (e.ctrlKey || e.metaKey);
-/* The status bar (vocaleditui.js setHint, where it is there): the place under the mouse and what the mouse does there. */
+/* The status bar (vocaleditui.js setHint, where it is there): the place under the mouse and what the mouse does there.
+   ((1.1.15) always handed on, setHint skips what it shows already: what was said last was kept here too, but others write
+   the bar as well — at the second move over the lane its words were held back and only "Parameters" was left) */
 function hint(place, hints) {
-  const sig = place + '|' + (hints || []).join('|');
-  if (S.hintSig === sig) return; S.hintSig = sig;
   try { if (UI && typeof UI.setHint === 'function') UI.setHint(place, hints || []); } catch (e) {}
 }
 /* Two presses at one place within a moment: a double-click (the UI's own dblclick is not relied on). */
@@ -538,7 +544,7 @@ const modeOf = (p, id) => (id !== PITCH_ID && p && p.paramModes && p.paramModes[
    with the reason, unless the part's format says it writes the modes (modesWritten). */
 const singerMode = p => (p && /^synthv1?$/.test(String(p.kind || '')) ? 'cubic' : 'linear');
 const modesWritten = p => { const f = p ? fmtOf(p.kind) : null; return !!(f && f.paramModes === true); };
-const modesWhy = p => (p && /^synthv1?$/.test(String(p.kind || '')) ? 'Synthesizer V keeps its own way between the points (a spline): it can’t be changed from here' : p && p.kind && p.kind !== 'score' ? 'The singer goes between the points its own way: it can’t be changed from here' : 'A score keeps no way between the points: it is drawn straight');
+const modesWhy = p => (p && /^synthv1?$/.test(String(p.kind || '')) ? 'Synthesizer V keeps its own way between the points (a spline): it can\'t be changed from here' : p && p.kind && p.kind !== 'score' ? 'The singer goes between the points its own way: it can\'t be changed from here' : 'A score keeps no way between the points: it is drawn straight');
 function selOf(id) { // (only the points that are still there)
   const s = S.sel.get(id), p = partNow(); if (!s || !s.size || !p) return new Set();
   const cur = curveOf(p, id), out = new Set();
@@ -604,6 +610,7 @@ function pasteClip(id) {
 const SVG = d => '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
 const PC_HINTS = ['Drag: Freehand edit the pitch', 'Hold the right mouse button to erase'];
 const PP_HINTS = ['Double Click: Create a control point', 'Ctrl + Drag: Draw a new curve', 'Drag: Area-select points and curves'];
+const PP_HINTS_ST = ['Right Drag: Delete the points under the mouse', 'Drag: Select points, then Delete', 'Double Click: Create a control point', 'Ctrl + Drag: Draw a new curve']; // ((1.1.15) Studio
 const pitchTool = {
   id: 'pitchCurves', label: 'Pitch Control Curves', keyAlt: '4', group: 'mode', cursor: 'crosshair',
   title: 'Pitch Control Curves Mode (Alt+4)', hint: { place: 'Piano Roll', hints: PC_HINTS },
@@ -631,7 +638,7 @@ const pitchTool = {
       apply({ t: 'pitch', from, to, pts: pitchEdit(p.pitch, from, to, []) }, 'Erase pitch');
     } else {
       if (d.st.size < 2) return redraw(); // (a click draws nothing)
-      const inner = pitchPoints(p.notes, d.st.series());
+      const inner = pitchPoints(p.notes, d.st.series(), { tol: studioOn() ? 6 : 3 }); // ((1.1.15) Studio: fewer points, so they are easy to take one by one
       from = Math.max(0, from - 1); to = to + 1;
       apply({ t: 'pitch', from, to, pts: pitchEdit(p.pitch, from, to, inner) }, 'Draw pitch');
     }
@@ -683,19 +690,76 @@ function ppMoveOp(p, g, e, q, geo, map) {
     return clamp(Math.round((a.key + pt[1] / 100 + dP - b.key) * 100), PITCH_DEF.min, PITCH_DEF.max);
   });
 }
+/* ((tlq-params) the Studio layout's two more ways with the points, as TuneLab Q's anchors have them (Classic and the
+   website keep theirs): the right button on a point takes it away; Alt + drag makes the chosen points' bends bigger or
+   smaller around their middle (up: bigger). scaleBy: the pointer's way up in CSS px → times (120 px: e times; 0.05 … 8). */
+const studioOn = () => { try { return typeof document !== 'undefined' && document.documentElement.classList.contains('studio'); } catch (e) { return false; } };
+const scaleBy = dy => clamp(Math.exp(dy / 120), 0.05, 8);
+function scalePoints(curve, ticks, f, lo, hi) {
+  const S = new Set(ticks), sel = (curve || []).filter(p => S.has(p[0]) && p[1] != null);
+  if (!sel.length) return null;
+  const mean = sel.reduce((s, p) => s + p[1], 0) / sel.length;
+  return movePoints(curve, ticks, 0, pt => clamp(Math.round(mean + (pt[1] - mean) * f), lo, hi));
+}
+/* ((1.1.15) the points of cur[i0 … i1) as dots, smaller where they stand close (zoomed out): all of them always, each kind
+   drawn in one go (over 500 of them in view had none at all, so an extracted line looked as if it had no points) */
+function paintDots(G, p, cur, i0, i1, sel, k, C, geo, map, free) { // (free: small dots standing close are a line too, and leave the words free)
+  let n = 0; for (let i = i0; i < i1; i++) if (cur[i][1] != null) n++;
+  if (!n) return;
+  const room = (geo.xOf(cur[i1 - 1][0]) - geo.xOf(cur[i0][0])) / n / k, r0 = clamp(room / 3.2, 1.2, 3.2), big = r0 > 2.1;
+  for (const on of [false, true]) {
+    const r = (on ? Math.max(r0 + 1, 2.6) : r0) * k, way = free && !on && !big && typeof Path2D === 'function' ? new Path2D() : null, to = way || G; let any = false;
+    if (!way) G.beginPath();
+    for (let i = i0; i < i1; i++) {
+      const q = cur[i]; if (q[1] == null || sel.has(q[0]) !== on) continue;
+      const x = geo.xOf(q[0]), y = map.y(pitchOfPoint(p.notes, q));
+      to.moveTo(x + r, y); to.arc(x, y, r, 0, 6.2832); any = true;
+    }
+    if (!any) continue;
+    if (on) { G.fillStyle = C.sel; G.fill(); }
+    else if (big) { G.fillStyle = C.under; G.fill(); G.lineWidth = 1.5 * k; G.strokeStyle = C.ink; G.stroke(); }
+    else { G.fillStyle = C.ink; if (way) free(() => G.fill(way)); else G.fill(); }
+  }
+}
+/* The right button dragged: the points within reach of the way from the last place to q go (g.gone: their ticks). */
+function sweep(p, g, q) {
+  const geo = UI.geo, map = rowMap(geo), k = S.k, r = 9 * k, cur = p.pitch || [], dx = q.x - g.x, dy = q.y - g.y, L2 = dx * dx + dy * dy;
+  const b = geo.tickAt(Math.max(q.x, g.x) + r);
+  for (let i = lower(cur, Math.floor(geo.tickAt(Math.min(q.x, g.x) - r))); i < cur.length && cur[i][0] <= b; i++) {
+    if (cur[i][1] == null || g.gone.has(cur[i][0])) continue;
+    const x = geo.xOf(cur[i][0]), y = map.y(pitchOfPoint(p.notes, cur[i])), f = L2 ? clamp(((x - g.x) * dx + (y - g.y) * dy) / L2, 0, 1) : 0;
+    if (Math.hypot(g.x + dx * f - x, g.y + dy * f - y) <= r) g.gone.add(cur[i][0]);
+  }
+  g.x = q.x; g.y = q.y;
+}
+/* ((1.1.15) the chosen notes in sight as the roll draws them: [x, y, w, h] */
+function chosenBoxes(p, a, b, geo, map) {
+  let ids = []; try { ids = UI.selection || []; } catch (e) {}
+  if (!ids.length) return [];
+  const S = new Set(ids), out = [];
+  for (const n of p.notes) { if (n.on >= b) break; if (n.on + n.dur <= a || !S.has(n.id)) continue; const x = geo.xOf(n.on), y = map.y(n.key + 0.5); out.push([x, y, geo.xOf(n.on + n.dur) - x, map.y(n.key - 0.5) - y]); }
+  return out;
+}
 const pointsTool = {
   id: 'pitchPoints', label: 'Pitch Control Points', keyAlt: '3', group: 'mode', cursor: 'default',
-  title: 'Pitch Control Points Mode (Alt+3)', hint: { place: 'Piano Roll', hints: PP_HINTS },
+  title: 'Pitch Control Points Mode (Alt+3)', hint: { place: 'Piano Roll', get hints() { return studioOn() ? PP_HINTS_ST : PP_HINTS; } },
   icon: SVG('<path d="M2.5 16c3-8 6-8 9.5-2s6 2 9.5-5"/><circle cx="7" cy="10.6" r="1.7" fill="currentColor"/><circle cx="15.2" cy="16.2" r="1.7" fill="currentColor"/>'),
   down(e, at) {
-    const p = partNow(); if (!p || !p.notes || !p.notes.length || !UI.geo || rightOf(e)) return;
+    const p = partNow(); if (!p || !p.notes || !p.notes.length || !UI.geo) return;
+    if (rightOf(e)) { // ((tlq-params) Studio: the right button on a point takes it away ((1.1.15) held and dragged: every point it goes over
+      if (!studioOn()) return;
+      const q = pos(e, at); S.focus = 'pitch'; S.rightAt = Date.now(); if (e.preventDefault) e.preventDefault();
+      S.pp = { kind: 'sweep', gone: new Set(), x: q.x, y: q.y };
+      sweep(p, S.pp, q); redraw();
+      return;
+    }
     S.focus = 'pitch';
     const q = pos(e, at), geo = UI.geo, map = rowMap(geo), k = S.k, hit = ppHit(p, q, geo, map, k), sel = selOf(PITCH_ID);
     const dbl = isDouble(q, 'pitch');
     if (hit != null) {
       const was = sel.has(hit);
       if (!was) setSel(PITCH_ID, [hit], ctrlOf(e) || e.shiftKey);
-      S.pp = { kind: 'move', hit, was, ctrl: ctrlOf(e), shift: !!e.shiftKey, x0: q.x, y0: q.y, ticks: [...selOf(PITCH_ID)], moved: false, op: null };
+      S.pp = { kind: 'move', hit, was, ctrl: ctrlOf(e), shift: !!e.shiftKey, x0: q.x, y0: q.y, ticks: [...selOf(PITCH_ID)], moved: false, op: null, scale: !!e.altKey && studioOn() }; // ((tlq-params) scale: Alt + drag
     } else if (dbl) {
       const t = Math.max(0, Math.round(geo.tickAt(q.x))), n = ownerAt(p.notes, t);
       const o = addPoint(p.pitch, t, clamp(Math.round((map.p(q.y) - n.key) * 100), PITCH_DEF.min, PITCH_DEF.max), true, Math.max(2, Math.round(p.tpq / 4)));
@@ -709,20 +773,27 @@ const pointsTool = {
     const g = S.pp, p = partNow(); if (!g || !p || !UI.geo) return;
     if (g.kind === 'pen') return pitchTool.move(e, at);
     const q = pos(e, at), geo = UI.geo, map = rowMap(geo), k = S.k;
+    if (g.kind === 'sweep') { sweep(p, g, q); return redraw(); }
     if (!g.moved && Math.hypot(q.x - g.x0, q.y - g.y0) > 3 * k) g.moved = true;
     if (g.kind === 'marq') g.b = { t: geo.tickAt(q.x), p: map.p(q.y) };
-    else if (g.moved) g.op = ppMoveOp(p, g, e, q, geo, map);
+    else if (g.moved) g.op = g.scale ? scalePoints(p.pitch, g.ticks, scaleBy((g.y0 - q.y) / k), PITCH_DEF.min, PITCH_DEF.max) : ppMoveOp(p, g, e, q, geo, map); // ((tlq-params) Alt: bigger or smaller
     redraw();
   },
   up(e, at) {
     const g = S.pp, p = partNow(); S.pp = null;
     if (!g || !p) return redraw();
     if (g.kind === 'pen') return pitchTool.up(e, at);
+    if (g.kind === 'sweep') {
+      S.rightAt = Date.now();
+      const o = g.gone.size ? deletePoints(p.pitch, g.gone, true) : null, s = selOf(PITCH_ID);
+      if (o) { for (const t of g.gone) s.delete(t); apply(opOf(PITCH_ID, o), g.gone.size === 1 ? 'Delete a control point' : 'Delete control points'); setSel(PITCH_ID, s); }
+      return redraw();
+    }
     if (g.kind === 'marq') {
       if (!g.moved) { if (!g.add) clearSel(); }
       else setSel(PITCH_ID, pointsIn(p.pitch || [], g.a.t, g.b.t, g.a.p, g.b.p, pt => pitchOfPoint(p.notes, pt)), g.add);
     } else if (g.moved && g.op) {
-      apply({ t: 'pitch', from: g.op.from, to: g.op.to, pts: g.op.pts }, 'Move control points');
+      apply({ t: 'pitch', from: g.op.from, to: g.op.to, pts: g.op.pts }, g.scale ? 'Scale control points' : 'Move control points');
       setSel(PITCH_ID, g.op.ticks);
     } else if (g.was && g.ctrl) { const s = selOf(PITCH_ID); s.delete(g.hit); setSel(PITCH_ID, s); }
     else if (g.was && !g.shift) setSel(PITCH_ID, [g.hit]);
@@ -735,28 +806,41 @@ const pointsTool = {
     if (g && g.kind === 'pen') return pitchTool.paint(G);
     const C = look(), map = rowMap(geo), w = G.canvas.width;
     let cur = p.pitch || [], sel = selOf(PITCH_ID);
+    if (g && g.kind === 'sweep' && g.gone.size) cur = cur.filter(q => !g.gone.has(q[0]));
     if (g && g.kind === 'move' && g.op) { cur = replaceRange(cur, g.op.from, g.op.to, g.op.pts); sel = new Set(g.op.ticks); }
     const a = Math.floor(geo.tickAt(-20 * k)), b = geo.tickAt(w + 20 * k);
     let i0 = Math.max(0, lower(cur, a) - 1), i1 = i0; while (i1 < cur.length && cur[i1][0] <= b) i1++; i1 = Math.min(cur.length, i1 + 1);
     G.save(); G.lineJoin = G.lineCap = 'round';
     // the line the points make (each note's stretch by itself: the cents are counted from the note)
-    G.beginPath();
-    let pen = false, own = null;
+    const line = typeof Path2D === 'function' ? new Path2D() : null, way = line || G;
+    if (!line) G.beginPath();
+    let pen = false, own = null, was = null;
     for (let i = i0; i < i1; i++) {
       const q = cur[i]; if (q[1] == null) { pen = false; continue; }
       const n = ownerAt(p.notes, q[0]), x = geo.xOf(q[0]), y = map.y(n.key + q[1] / 100);
-      if (pen && own !== n) { G.lineTo(x, map.y(own.key + q[1] / 100)); pen = false; } // (the line ends in the old note's count, and starts again in the new one's)
-      if (pen) G.lineTo(x, y); else G.moveTo(x, y);
-      pen = true; own = n;
+      if (pen && own !== n) { // ((1.1.15) the line ends where the next note's stretch begins, and goes on there in its count: it ran on to the next point, a stray line once some were deleted)
+        for (let j = p.notes.indexOf(own) + 1, e = p.notes.indexOf(n); j > 0 && j <= e; j++) {
+          let lo = was[0], hi = q[0]; const m = p.notes[j]; if (ownerAt(p.notes, hi) === own) break;
+          while (hi - lo > 1) { const c = (lo + hi) / 2 | 0; if (p.notes.indexOf(ownerAt(p.notes, c)) >= j) hi = c; else lo = c; }
+          const v = was[1] + (q[1] - was[1]) * (hi - was[0]) / Math.max(1, q[0] - was[0]), xe = geo.xOf(hi);
+          way.lineTo(xe, map.y(p.notes[j - 1].key + v / 100)); way.moveTo(xe, map.y(m.key + v / 100));
+        }
+      }
+      if (pen) way.lineTo(x, y); else way.moveTo(x, y);
+      pen = true; own = n; was = q;
     }
-    G.globalAlpha = 0.55; G.lineWidth = 1.25 * k; G.strokeStyle = C.ink; G.stroke(); G.globalAlpha = 1;
-    const many = i1 - i0 > 500;
-    for (let i = i0; i < i1; i++) {
-      const q = cur[i]; if (q[1] == null) continue;
-      const on = sel.has(q[0]); if (many && !on) continue;
-      const x = geo.xOf(q[0]), y = map.y(pitchOfPoint(p.notes, q)), r = (on ? 4 : 3) * k;
-      G.beginPath(); G.arc(x, y, r, 0, 6.2832);
-      G.fillStyle = on ? C.sel : C.under; G.fill(); G.lineWidth = 1.5 * k; G.strokeStyle = on ? C.sel : C.ink; G.stroke();
+    // ((1.1.15) over the chosen notes in the ink that reads on them: white points on a pale blue note could not be seen)
+    const boxes = line && C.onSel ? chosenBoxes(p, a, b, geo, map) : [];
+    // ((1.1.15) Studio: the roll draws this line itself, thinner and round the words (index.html rollSv2Curves): ours lay
+    // over it, twice as thick and through every word. Ours is there while points are moved, and where the roll shows none
+    const V = C.onSel ? UI.view : null, R = UI.G, rolls = !!(V && V.pitch) && !(g && (g.op || (g.kind === 'sweep' && g.gone.size))) && !(R && UI.rendRuns && UI.rendRuns(R.tL, R.tR)), words = C.onSel && Array.isArray(UI.wordBoxes) ? UI.wordBoxes : [];
+    const free = fn => { if (!words.length) return fn(); G.save(); G.beginPath(); G.rect(0, 0, w, G.canvas.height); for (const q of words) G.rect(q[0], q[1], q[2], q[3]); G.clip('evenodd'); fn(); G.restore(); };
+    if (!boxes.length) { G.globalAlpha = 0.55; G.lineWidth = 1.25 * k; G.strokeStyle = C.ink; if (!rolls) free(() => (line ? G.stroke(line) : G.stroke())); G.globalAlpha = 1; paintDots(G, p, cur, i0, i1, sel, k, C, geo, map, free); }
+    else for (const inside of [false, true]) {
+      G.save(); G.beginPath(); if (!inside) G.rect(0, 0, w, G.canvas.height); for (const q of boxes) G.rect(q[0], q[1], q[2], q[3]); G.clip(inside ? 'nonzero' : 'evenodd');
+      const D = inside ? Object.assign({}, C, { ink: C.onSel, sel: C.onSel }) : C;
+      G.globalAlpha = 0.55; G.lineWidth = 1.25 * k; G.strokeStyle = D.ink; if (!rolls) free(() => G.stroke(line)); G.globalAlpha = 1; paintDots(G, p, cur, i0, i1, sel, k, D, geo, map, free);
+      G.restore();
     }
     if (g && g.kind === 'marq' && g.moved) {
       const x0 = geo.xOf(g.a.t), x1 = geo.xOf(g.b.t), y0 = map.y(g.a.p), y1 = map.y(g.b.p);
@@ -808,14 +892,15 @@ function styles() {
 .vc-tab svg{width:16px;height:16px;flex:none}
 .vc-plus{width:24px;font-size:16px}
 .vc-notes{display:flex;flex-direction:column}
-.vc-ntop{padding:0 12px 10px}
-.vc-ntop:has(>[hidden]){display:none}
+.vc-notes .vc-ntop{margin:0 11px 10px}
+.vc-ntop[hidden]{display:none}
 .vc-padrow{display:flex;flex-direction:column}
 .vc-pad{position:relative;box-sizing:border-box;width:100%;max-width:240px;aspect-ratio:1/1;margin:2px auto 0;border-radius:4px;border:1px solid var(--line);background:color-mix(in srgb,#000 30%,var(--bg));cursor:crosshair;touch-action:none;overflow:hidden;outline:none}
 .vc-pad:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .vc-pad::before,.vc-pad::after{content:"";position:absolute;background:color-mix(in srgb,var(--fg) 22%,transparent);pointer-events:none}
 .vc-pad::before{left:0;right:0;top:calc(50% - .5px);height:1px}
 .vc-pad::after{top:0;bottom:0;left:calc(50% - .5px);width:1px}
+.vc-pad-sq{position:absolute;inset:-1px;pointer-events:none}.vc-pad-in{position:absolute;inset:0}
 .vc-pad-w{position:absolute;font-size:10.5px;line-height:1;color:color-mix(in srgb,var(--fg) 62%,transparent);pointer-events:none;white-space:nowrap}
 .vc-pad-w.tl{left:7px;top:7px}.vc-pad-w.tr{right:7px;top:7px}.vc-pad-w.bl{left:7px;bottom:7px}.vc-pad-w.br{right:7px;bottom:7px}
 .vc-pad-dot{position:absolute;left:50%;top:50%;box-sizing:border-box;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;border-radius:50%;border:2px solid var(--fg);box-shadow:0 0 0 1px color-mix(in srgb,var(--bg) 70%,transparent);pointer-events:none}
@@ -965,10 +1050,10 @@ function laneDom() {
   const A = el.querySelector('.vc-a'), B = el.querySelector('.vc-b');
   A.addEventListener('change', () => { const T = laneTab(); if (T) { if (T.b === A.value) T.b = T.a; T.a = A.value; } A.blur(); laneSync(); redraw(); });
   B.addEventListener('change', () => { const T = laneTab(); if (T) T.b = B.value === '' ? null : B.value; B.blur(); laneSync(); redraw(); });
-  el.querySelector('.vc-swap').addEventListener('click', e => { const T = laneTab(); if (T && T.b != null) { const a = T.a; T.a = T.b; T.b = a; } e.currentTarget.blur(); laneSync(); redraw(); });
-  el.querySelectorAll('[data-tool]').forEach(x => x.addEventListener('click', () => { S.lane.tool = x.dataset.tool; x.blur(); laneSync(); redraw(); }));
-  el.querySelectorAll('[data-mode]').forEach(x => x.addEventListener('click', () => {
-    const p = partNow(), T = laneTab(); x.blur();
+  el.querySelector('.vc-swap').addEventListener('click', e => { const T = laneTab(); if (T && T.b != null) { const a = T.a; T.a = T.b; T.b = a; } if (e && e.detail) e.currentTarget.blur(); laneSync(); redraw(); });
+  el.querySelectorAll('[data-tool]').forEach(x => x.addEventListener('click', e => { S.lane.tool = x.dataset.tool; if (e && e.detail) x.blur(); laneSync(); redraw(); }));
+  el.querySelectorAll('[data-mode]').forEach(x => x.addEventListener('click', e => {
+    const p = partNow(), T = laneTab(); if (e && e.detail) x.blur();
     if (p && T && T.a !== PITCH_ID) p.paramModes = Object.assign({}, p.paramModes, { [T.a]: x.dataset.mode });
     laneSync(); redraw();
   }));
@@ -1013,7 +1098,7 @@ function laneSync() {
       const w = document.createElement('span'); w.className = 'vc-tab'; w.setAttribute('role', 'tab'); w.setAttribute('aria-selected', String(i === L.tab));
       w.innerHTML = I.curve;
       const nb = document.createElement('button'); nb.type = 'button'; nb.className = 'vc-tn'; nb.textContent = name(t.a) + (t.b != null ? '/' + name(t.b) : '');
-      nb.addEventListener('click', () => { L.tab = i; nb.blur(); laneSync(); redraw(); });
+      nb.addEventListener('click', e => { L.tab = i; if (e && e.detail) nb.blur(); laneSync(); redraw(); });
       w.appendChild(nb);
       if (L.tabs.length > 1) {
         const xb = document.createElement('button'); xb.type = 'button'; xb.className = 'vc-tx'; xb.textContent = '×'; xb.title = 'Close this panel'; xb.setAttribute('aria-label', 'Close this panel');
@@ -1059,12 +1144,19 @@ function lanePath(G, cur, d, mode, A, R, k, hold) {
   if (hold && pen && i1 === cur.length && real(cur.length - 1)) { G.lineTo(A.xr + 2 * k, yv(cur[cur.length - 1][1])); any = true; }
   return any;
 }
+/* ((tlq-params) THE LANE'S SKIN: another file (studio-tlq-params.js: the Studio layout's lane, made like TuneLab Q's) may
+   take the parameter panel over — api.skin = { on() → is it the one now, height() CSS px, show(on), down / move / up(e, at,
+   box, IN), leave(IN), cancel(IN), paint(G, box, IN), key(e, IN) → true when the key was its own }. IN: this file's own
+   parts it works with (below). With no skin, or one that is not on, everything is as before. */
+const skinNow = () => { const K = api && api.skin; try { return K && typeof K.on === 'function' && K.on() ? K : null; } catch (e) { return null; } };
 const lanePanel = {
-  id: 'params', label: 'Parameters', height: 172,
+  id: 'params', label: 'Parameters', get least() { const K = skinNow(); return K && K.least ? K.least : 0; }, get wish() { const K = skinNow(); return K && K.wish ? K.wish() : 0; }, yield() { const K = skinNow(); if (K && K.yield) K.yield(); }, // ((1.1.15) wish: its whole height, once it was set by hand (vocaleditui.js laneAsk)
+  height: () => { const K = skinNow(); try { return K && K.height ? K.height() : 172; } catch (e) { return 172; } },
   title: 'Parameters: the pitch deviation and the singer\'s parameter curves, under the notes',
   icon: SVG('<path d="M3 20h18"/><path d="M3 15c3-8 6-8 9-2s5 2 9-4"/>'),
-  show(on) { if (!on) { hide('lane'); S.lane.drag = S.lane.hover = null; hint('', []); } },
+  show(on) { const K = skinNow(); if (K && K.show) { try { K.show(on, IN); } catch (e) {} } if (!on) { hide('lane'); S.lane.drag = S.lane.hover = null; hint('', []); } },
   down(e, at, box) {
+    { const K = skinNow(); if (K) return K.down(e, at, boxOf(box), IN); } // (tlq-params)
     const p = partNow(), T = laneTab(), d = T && defOf(T.a); if (!p || !d || !UI.geo) return;
     box = boxOf(box); const q = pos(e, at), k = S.k, A = laneGeo(box, k), L = S.lane, R = laneRange(d);
     if (q.y < A.top - 6 * k || q.y > A.top + A.h + 6 * k) return;
@@ -1091,6 +1183,7 @@ const lanePanel = {
     lanePanel.move(e, at, box);
   },
   move(e, at, box) {
+    { const K = skinNow(); if (K) return K.move(e, at, boxOf(box), IN); } // (tlq-params)
     const p = partNow(), T = laneTab(), d = T && defOf(T.a); if (!p || !d || !UI.geo) return;
     box = boxOf(box); const q = pos(e, at), k = S.k, A = laneGeo(box, k), L = S.lane, g = L.drag, R = laneRange(d);
     const t = Math.max(0, Math.round(UI.geo.tickAt(q.x))), v = yToValue(d, q.y, A.top, A.h, R);
@@ -1104,7 +1197,8 @@ const lanePanel = {
     }
     redraw();
   },
-  up() {
+  up(e, at, box) {
+    { const K = skinNow(); if (K) return K.up(e, at, box ? boxOf(box) : null, IN); } // (tlq-params)
     const L = S.lane, g = L.drag, p = partNow(); L.drag = null;
     const d = g && defOf(g.id);
     if (!g || !p || !d) return redraw();
@@ -1128,9 +1222,10 @@ const lanePanel = {
     const op = laneOp(p, d, g); if (!op) return redraw();
     apply(opOf(d.id, op), (g.kind === 'erase' ? 'Erase ' : 'Draw ') + String(d.label || d.id).toLowerCase());
   },
-  leave() { if (!S.lane.drag) { S.lane.hover = null; hint('', []); redraw(); } },
-  cancel() { if (S.lane.drag) { S.lane.drag = null; redraw(); } }, // ((1.1.1) the drag given up: it went on with the mouse hovering, and kept the right-click menus away)
+  leave() { { const K = skinNow(); if (K && K.leave) return K.leave(IN); } if (!S.lane.drag) { S.lane.hover = null; hint('', []); redraw(); } },
+  cancel() { { const K = skinNow(); if (K && K.cancel) return K.cancel(IN); } if (S.lane.drag) { S.lane.drag = null; redraw(); } }, // ((1.1.1) the drag given up: it went on with the mouse hovering, and kept the right-click menus away)
   paint(G, box) {
+    { const K = skinNow(); if (K) { hide('lane'); return K.paint(G, boxOf(box), IN); } } // (tlq-params)
     const k = measure(G), C = look(), p = partNow(), geo = UI.geo; box = boxOf(box);
     if (typeof document !== 'undefined') { place('lane', laneDom(), box, 'flex'); laneSync(); }
     const T = laneTab(), d = T && defOf(T.a), A = laneGeo(box, k), L = S.lane, read = laneEl ? laneEl.querySelector('.vc-read') : {};
@@ -1240,16 +1335,19 @@ function selectedNotes() {
    MAPVocalUI.pure.sectionOf). What a singer can't do (MAPVocalUI.side.caps) stays in its place, grayed, with one plain
    line. Several notes are changed together; where they differ a row says "Mixed". */
 const KIT = () => (UI && UI.side && UI.side.kit) || null;
-const NOTE_ICON = '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>';
+const NOTE_ICON = '<path d="M7.500 12.200V5l8-1.700v7.200"/><circle cx="5.300" cy="12.200" r="2.200"/><circle cx="13.300" cy="10.500" r="2.200"/><path d="M3 19.500h8.300M15.700 19.500H21"/><circle cx="13.500" cy="19.500" r="2.200"/>'; // ((1.1.15) a note over a slider: not the Notes tab's note
 const NOTE_SECTIONS = ['Pitch Mode', 'Vibrato', 'Expression', 'Retakes', 'Language', 'Phonemes', 'Note'];
 const isSwitch = d => d.kind === 'bool' || (d.kind == null && d.min === 0 && d.max === 1 && d.step === 1);
 const attrKind = d => (d.kind === 'choice' && Array.isArray(d.choices) ? 'choice' : isSwitch(d) ? 'bool' : 'number');
 /* A per-note value that isn't a number (a switch, a choice) over several notes: { mixed, value, set }. */
 function attrStateAny(notes, d) {
   const has = n => !!n.attrs && n.attrs[d.id] != null;
-  const vals = notes.map(n => (attrKind(d) === 'bool' ? !!(has(n) && n.attrs[d.id]) : has(n) ? n.attrs[d.id] : d.def));
+  // ((1.1.15) a note that says nothing has the setting's own default: Even syllable duration is on there, and showed off
+  const vals = notes.map(n => { const v = has(n) ? n.attrs[d.id] : d.def; return attrKind(d) === 'bool' ? !!v : v; });
   return Object.assign(mixed(vals), { set: notes.filter(has).length });
 }
+/* What a switch writes: its default is no setting at all (null), the other way is. */
+const boolValue = (d, on) => (!!on === !!d.def ? null : d.kind === 'bool' && d.max == null ? !!on : on ? 1 : 0);
 /* The Notes Panel's sections for a part's per-note defs: → { groups: [{ name, defs }], mute, detune, mode: the defs the
    fixed rows stand for (taken out of their groups) }. bySection / commonOf: MAPVocalUI.pure's. */
 function noteLayout(defs, bySection, commonOf, common) {
@@ -1259,10 +1357,10 @@ function noteLayout(defs, bySection, commonOf, common) {
   const groups = bySection ? bySection(rest, 'note', NOTE_SECTIONS, common) : NOTE_SECTIONS.map(name => ({ name, defs: name === 'Note' ? rest : [] }));
   return { groups, mute, detune, mode };
 }
-/* ((1.1.5, exppad) The expression pad on the page, as Studio 2 draws it: a dark square, a thin crosshair through the
-   middle, the four words in the corners, a ring for the dot. The dot is dragged anywhere in the square (it follows at
+/* ((1.1.5, exppad) The expression pad on the page: a square with a thin crosshair through the middle and a round knob, the
+   four words at its corners, the numbers under it ((1.1.15) both were inside, under the dot). The dot is dragged anywhere in the square (it follows at
    once; what the notes get is sent ONCE, at the release: one undo step, one write to the singer — as the Notes panel's
-   sliders are sent at theirs); a press on the ring takes it from where it is, elsewhere it jumps there. A click alone
+   sliders are sent at theirs); a press on the dot takes it from where it is, elsewhere it jumps there. A click alone
    is sent a moment later: the first click of a double-click (back to the center) sends nothing. Arrow keys (focused by
    Tab): a step, Shift + arrow a bigger one — sent when the key is let go; Home: the center. Escape during a drag: back.
    Several notes that differ: the dot at the first one's, dimmer; a drag sets them all.
@@ -1270,20 +1368,31 @@ function noteLayout(defs, bySection, commonOf, common) {
    → { el, pad, set({ x, y, mixed, off, title }) } */
 const PAD_DBL = 320; // ms: a click's wait for a second one
 function padCtl(D, h) {
+  styles(); // (Properties shows it too, before this file's own panel was ever open)
   const U = (UI && UI.pure) || {}, mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const txt = (d, v) => (U.numText ? U.numText(d, v) : String(v));
-  const el = mk('div', 'vs-row vc-padrow'), pad = mk('div', 'vc-pad'), dot = mk('i', 'vc-pad-dot'), read = mk('span', 'vc-pad-v');
+  const el = mk('div', 'vs-row vc-padrow'), pad = mk('div', 'vc-pad'), square = mk('div', 'vc-pad-sq'), inner = mk('div', 'vc-pad-in'), dot = mk('i', 'vc-pad-dot'), read = mk('span', 'vc-pad-v'); // (inner: −1 … 1, so far inside of the square that the dot is whole everywhere)
   pad.tabIndex = 0; pad.setAttribute('role', 'slider'); pad.setAttribute('aria-label', 'Expression pad'); pad.setAttribute('aria-valuemin', '-1'); pad.setAttribute('aria-valuemax', '1');
   PAD_WORDS.forEach((w, i) => pad.appendChild(mk('span', 'vc-pad-w ' + ['tl', 'tr', 'bl', 'br'][i], w)));
-  pad.append(dot, read);
+  inner.appendChild(dot); square.appendChild(inner); pad.append(square, read);
   el.appendChild(pad);
   const C = { x: 0, y: 0, mixed: false, off: true };
   let drag = null, keyed = false, wait = 0, waitAt = null;
+  const moves = () => typeof window !== 'undefined' && !!window.MAPMotion && window.MAPMotion.live();
+  // ((1.1.15) sent somewhere by a click on another note, an undo, a double-click: it glides there (dragged, it is where the pointer is)
+  const glide = (x, y) => {
+    const w = (x !== C.x || y !== C.y) && dot.animate && moves() ? inner.clientWidth / 2 : 0;
+    if (w) dot.animate([{ translate: (C.x - x) * w + 'px ' + (y - C.y) * w + 'px' }, { translate: '0px 0px' }], { duration: 220, easing: 'cubic-bezier(.2,.7,.2,1)', composite: 'add' });
+  };
   const show = (x, y, live) => {
+    if (!live) glide(x, y);
     C.x = x; C.y = y;
     dot.style.left = Math.round((x + 1) * 5000) / 100 + '%'; dot.style.top = Math.round((1 - y) * 5000) / 100 + '%';
     const t = 'X ' + txt(D.x, x) + '   Y ' + txt(D.y, y);
-    read.textContent = C.mixed && !live ? 'Mixed' : t;
+    const says = C.mixed && !live ? 'Mixed' : t, was = read.textContent;
+    read.textContent = says;
+    pad.classList.toggle('unset', says !== 'Mixed' && !padNum(x) && !padNum(y)); // ((1.1.15) the center: nothing set, the voice's own (padOps). Its numbers are gray, as every other's
+    if (was && says !== was && (says === 'Mixed' || was === 'Mixed') && read.animate && moves()) read.animate([{ opacity: 0 }, { opacity: 1 }], 220);
     pad.setAttribute('aria-valuenow', String(x)); pad.setAttribute('aria-valuetext', C.mixed && !live ? 'Mixed' : t);
   };
   const send = (x, y, at) => { try { h.change(padNum(x), padNum(y), at || null); } catch (e) {} };
@@ -1302,8 +1411,8 @@ function padCtl(D, h) {
   };
   pad.addEventListener('pointerdown', e => {
     if (C.off || drag || (e.button != null && e.button !== 0)) return;
-    const r = pad.getBoundingClientRect ? pad.getBoundingClientRect() : null;
-    if (!r || !(r.width > 0) || !(r.height > 0)) return;
+    const r = [inner, pad].map(q => (q.getBoundingClientRect ? q.getBoundingClientRect() : null)).find(q => q && q.width > 0 && q.height > 0);
+    if (!r) return;
     const px = r.left + (C.x + 1) / 2 * r.width, py = r.top + (1 - C.y) / 2 * r.height, onDot = Math.hypot(e.clientX - px, e.clientY - py) <= 8;
     drag = { id: e.pointerId, r, gx: onDot ? px - e.clientX : 0, gy: onDot ? py - e.clientY : 0, cx: e.clientX, cy: e.clientY, moved: false, x0: C.x, y0: C.y, mixed: C.mixed, at: h.at ? h.at() : null };
     if (waitAt) drag.at = waitAt.at; // (the second press of a double-click: the notes of the first)
@@ -1324,7 +1433,7 @@ function padCtl(D, h) {
     if (C.off) return;
     if (e && e.preventDefault) e.preventDefault();
     const a = unwait();
-    show(0, 0, true); send(0, 0, a ? a.at : h.at ? h.at() : null);
+    show(0, 0); send(0, 0, a ? a.at : h.at ? h.at() : null);
   });
   pad.addEventListener('keydown', e => {
     if (C.off) return;
@@ -1375,15 +1484,14 @@ function propsBuild(el, p, F) {
   const F0 = fmtOf(F.kind), plain = !!(F0 && F0.ghosts === false); // ((1.1.5, solid) no made-up grayed controls for what the singer has not (voicepanel.js says why)
   el.textContent = '';
   const R = el._ = { rows: [], vib: [], vibOff: caps.vibrato === false, phOff: caps.phonemes === false, modOff: caps.vibratoMod === false };
-  R.title = K.title(el, 'Notes', NOTE_ICON);
-  const top = document.createElement('div'); top.className = 'vc-ntop'; el.appendChild(top);
-  R.none = K.line('Select one or more notes to see and change them here.', top);
+  R.title = K.title(el, 'Note settings', NOTE_ICON);
+  R.none = K.line('Select one or more notes to see and change them here.', el); R.none.className += ' vc-ntop st-fold';
   const Lay = noteLayout(p && p.noteAttrDefs, U.bySection, U.commonOf, common), of = name => (Lay.groups.find(g => g.name === name) || { defs: [] }).defs;
   const label = (d, sec) => (U.defLabel ? U.defLabel(d, common, sec) : d.label || d.id);
   const sendAttr = (d, v, what) => { const ns = selectedNotes(); if (ns.length) apply(setOps(ns, ['attr', d.id, v]), what || d.label || d.id); };
   const row = (host, d, sec, lab) => {
     const kind = attrKind(d), name = lab || label(d, sec);
-    const ctl = kind === 'bool' ? K.check({ id: d.id, label: name }, { change: on => sendAttr(d, on ? (d.kind === 'bool' && d.max == null ? true : 1) : null, name) })
+    const ctl = kind === 'bool' ? K.check({ id: d.id, label: name }, { change: on => sendAttr(d, boolValue(d, on), name) })
       : kind === 'choice' ? K.choice({ id: d.id, label: name, choices: d.choices }, { scope: 'vn', change: v => sendAttr(d, v, name) })
       : K.slider(Object.assign({}, d, { label: name }), { scope: 'vn', change: v => sendAttr(d, snapValue(d, v), name) });
     host.appendChild(ctl.el);
@@ -1392,47 +1500,47 @@ function propsBuild(el, p, F) {
     return r;
   };
   const backs = R.backs = [];
-  const back = (host, ds) => { if (ds.length) backs.push(K.button('Back to the singer’s defaults', 'The selected notes sing these values as the singer decides again', () => {
+  const back = (host, ds, vib) => { if (ds.length) backs.push(K.button('Back to the singer\'s defaults', 'The selected notes sing these values as the singer decides again', () => {
     const ns = selectedNotes(); if (!ns.length) return;
-    apply(ns.map(n => { const a = Object.assign({}, n.attrs); for (const d of ds) delete a[d.id]; return { t: 'set', id: n.id, f: { attrs: a } }; }), 'Back to the singer’s defaults');
-  }, host)); if (ds.length) backs[backs.length - 1]._ds = ds; }; // ((1.1.5, wf-ui) _ds: what it takes off (propsFill grays it where none of it is set)
+    apply(ns.map(n => { const a = Object.assign({}, n.attrs); for (const d of ds) delete a[d.id]; return { t: 'set', id: n.id, f: Object.assign({ attrs: a }, vib && n.vib ? { vib: null } : null) }; }), 'Back to the singer\'s defaults');
+  }, host)); if (ds.length) Object.assign(backs[backs.length - 1], { _ds: ds, _vib: !!vib }); }; // ((1.1.5, wf-ui) _ds: what it takes off (propsFill grays it where none of it is set); ((1.1.15) _vib: the note's own vibrato too
   // PITCH MODE: Singing / Rap
-  const sPM = K.section(el, 'notes.Pitch Mode', 'Pitch Mode'), dPM = caps.rap === false ? null : Lay.mode;
+  const sPM = K.section(el, 'notes.Pitch Mode', 'Pitch mode'), dPM = caps.rap === false ? null : Lay.mode;
   const pmChoices = dPM && attrKind(dPM) === 'choice' ? dPM.choices : [{ value: 0, label: 'Singing' }, { value: 1, label: 'Rap' }];
-  R.pm = K.seg({ id: 'pitchMode', label: 'Pitch Mode', choices: pmChoices }, { change: v => { if (dPM) sendAttr(dPM, attrKind(dPM) !== 'choice' && !v ? null : dPM.kind === 'bool' ? !!v : v, 'Pitch mode'); } });
+  R.pm = K.seg({ id: 'pitchMode', label: 'Pitch mode', choices: pmChoices }, { change: v => { if (dPM) sendAttr(dPM, attrKind(dPM) !== 'choice' && !v ? null : dPM.kind === 'bool' ? !!v : v, 'Pitch mode'); } });
   R.pmDef = dPM; R.pm0 = pmChoices[0].value;
   if (dPM || !plain) sPM.body.appendChild(R.pm.el);
   if (!dPM) sPM.off(why('rap') || 'Nothing to set here for these notes');
   for (const d of of('Pitch Mode')) row(sPM.body, d, 'Pitch Mode').off = !dPM;
   // VIBRATO: the singer's own, or this note's
   const sV = K.section(el, 'notes.Vibrato', 'Vibrato');
-  R.dc = K.check({ id: 'vibDefault', label: 'Singer’s default' }, { change: on => { const ns = selectedNotes(); if (ns.length) apply(setOps(ns, ['vibDefault', on]), 'Vibrato'); } });
+  R.dc = K.check({ id: 'vibDefault', label: 'Singer\'s default' }, { change: on => { const ns = selectedNotes(); if (ns.length) apply(setOps(ns, ['vibDefault', on]), 'Vibrato'); } });
   sV.body.appendChild(R.dc.el);
   for (const f of vibFieldsOf(fmtOf(F.kind))) { const ctl = K.slider(f, { scope: 'vnv', change: v => { const ns = selectedNotes(); if (ns.length) apply(setOps(ns, ['vib', f.id, snapValue(f, v)]), 'Vibrato'); } }); sV.body.appendChild(ctl.el); R.vib.push({ d: f, ctl }); }
   // ((1.1.5, solid) only the vibrato MODULATION is off where the singer has none: VOCALOID7's AI vibrato depths (this
   // section by their ids) were grayed with it, never to be changed)
-  for (const d of of('Vibrato')) row(sV.body, d, 'Vibrato', (U.commonOf ? U.commonOf(d, common) : d.common) === 'vibratoMod' ? 'Vibrato Modulation' : '').off = vibRowOff(d, R.modOff, U.commonOf, common);
-  back(sV.body, of('Vibrato'));
+  for (const d of of('Vibrato')) row(sV.body, d, 'Vibrato', (U.commonOf ? U.commonOf(d, common) : d.common) === 'vibratoMod' ? 'Vibrato modulation' : '').off = vibRowOff(d, R.modOff, U.commonOf, common);
+  back(sV.body, of('Vibrato'), !R.vibOff);
   if (R.vibOff && (R.modOff || !of('Vibrato').length)) sV.off(why('vibrato')); else if (R.vibOff) K.line(why('vibrato'), sV.body);
   // EXPRESSION, AI RETAKES, LANGUAGE
   const sE = K.section(el, 'notes.Expression', 'Expression'), exD = R.padD = padDefs(of('Expression')); // ((1.1.5, exppad) Studio 2's pad for its pair, not two sliders
   if (exD) { R.pad = padCtl(exD, { at: () => ({ s: session(), ids: selectedIds() }), change: (x, y, at) => padSend(exD, x, y, at) }); sE.body.appendChild(R.pad.el); }
   for (const d of of('Expression')) if (!exD || (d !== exD.x && d !== exD.y)) row(sE.body, d, 'Expression');
   if (!of('Expression').length || caps.expression === false) { for (const r of R.rows) if (of('Expression').includes(r.d)) r.off = true; R.padOff = true; sE.off(why('expression') || 'Nothing to set here for these notes'); }
-  const sT = K.section(el, 'notes.Retakes', 'AI Retakes');
+  const sT = K.section(el, 'notes.Retakes', 'AI retakes');
   for (const d of of('Retakes')) row(sT.body, d, 'Retakes');
   // ((1.1.1, singer) the takes themselves — new, chosen, liked, cropped — are made here now: sidepanels.js AI RETAKES)
   const TKS = typeof window !== 'undefined' && window.MAPSidePanels && window.MAPSidePanels.takes;
   try { R.takes = TKS && caps.takes ? TKS.build(sT.body) : null; } catch (e) { R.takes = null; }
   if (!of('Retakes').length && !R.takes) sT.off(why('takes') || 'This singer has no AI retakes');
   const sL = K.section(el, 'notes.Language', 'Language');
-  for (const d of of('Language')) row(sL.body, d, 'Language', 'Note Language');
-  if (!of('Language').length || caps.noteLanguage === false) { for (const r of R.rows) if (of('Language').includes(r.d)) r.off = true; sL.off(why('noteLanguage') || (caps.language ? 'The language is the whole part’s: see the Voice panel' : why('language'))); }
+  for (const d of of('Language')) row(sL.body, d, 'Language', 'Note language');
+  if (!of('Language').length || caps.noteLanguage === false) { for (const r of R.rows) if (of('Language').includes(r.d)) r.off = true; sL.off(why('noteLanguage') || (caps.language ? 'The language is the whole part\'s: see the Voice panel' : why('language'))); }
   // PHONEMES
   const sP = K.section(el, 'notes.Phonemes', 'Phonemes');
   R.ph = K.text({ id: 'phon', label: '', title: 'Phonemes' }, { scope: 'vn', change: v => { const ns = selectedNotes(); if (ns.length) apply(setOps(ns, ['phon', v]), 'Phonemes'); } });
   sP.body.appendChild(R.ph.el);
-  if (R.phOff) sP.off(why('phonemes') || 'Phonemes can’t be typed for this singer'); else K.line('Typed as the singer writes them. Empty: automatic.', sP.body);
+  if (R.phOff) sP.off(why('phonemes') || 'Phonemes can\'t be typed for this singer'); else K.line('Typed as the singer writes them. Empty: automatic.', sP.body);
   // NOTE: Mute, Detune, and the singer's other plain values of a note
   const sN = K.section(el, 'notes.Note', 'Note'), dM = caps.mute === false ? null : Lay.mute, dD = caps.detune === false ? null : Lay.detune;
   R.mute = K.check({ id: 'mute', label: 'Mute' }, { change: on => { if (dM) sendAttr(dM, on ? (dM.kind === 'bool' && dM.max == null ? true : 1) : null, on ? 'Mute' : 'Unmute'); } });
@@ -1470,23 +1578,23 @@ function propsFill() {
   for (const r of R.rows) {
     const whenOff = !!r.when && !!modeNow && r.when !== modeNow;
     const st = r.kind === 'number' ? attrState(ns, r.d) : attrStateAny(ns, r.d);
-    r.ctl.set({ v: n0 ? (r.kind === 'bool' ? false : r.d.def) : r.kind === 'bool' ? !!st.value : st.value, mixed: st.mixed, unset: !n0 && !st.set, off: n0 || r.off || whenOff,
-      title: n0 ? '' : whenOff ? (r.when === 'rap' ? 'Only for rap notes' : 'Only for sung notes') : st.mixed ? 'The selected notes differ. A value set here goes to all of them' : !st.set ? 'The singer’s default' : '' });
+    r.ctl.set({ v: n0 ? (r.kind === 'bool' ? !!r.d.def : r.d.def) : r.kind === 'bool' ? !!st.value : st.value, mixed: st.mixed, unset: !n0 && !st.set, off: n0 || r.off || whenOff,
+      title: n0 ? '' : whenOff ? (r.when === 'rap' ? 'Only for rap notes' : 'Only for sung notes') : st.mixed ? 'The selected notes differ. A value set here goes to all of them' : !st.set ? 'The singer\'s default' : '' });
   }
   if (R.pmDef) { const st = attrStateAny(ns, Object.assign({}, R.pmDef, { def: R.pmDef.def != null ? R.pmDef.def : R.pm0 })); R.pm.set({ v: n0 ? R.pm0 : attrKind(R.pmDef) === 'bool' ? (st.value ? 1 : 0) : st.value, mixed: st.mixed, off: n0 }); }
   else R.pm.set({ v: R.pm0, off: true });
   if (R.pad) { // ((1.1.5, exppad)
     const ps = padState(ns, R.padD), U = UI.pure || {}, num = (d, v) => (U.numText ? U.numText(d, v) : String(v));
     R.pad.set({ x: ps.x, y: ps.y, mixed: ps.mixed, off: n0 || !!R.padOff,
-      title: n0 ? '' : R.padOff ? (typeof F.why === 'function' ? F.why('expression') : '') : (ps.mixed ? 'The selected notes differ: the dot is the first one’s. A drag sets them all.\n' : 'X ' + num(R.padD.x, ps.x) + '   Y ' + num(R.padD.y, ps.y) + (ps.set ? '' : ' (the voice’s own)') + '\n')
-        + 'Drag the dot: how the notes are sung. Double-click: the center (the voice’s own). Arrow keys: a step' });
+      title: n0 ? '' : R.padOff ? (typeof F.why === 'function' ? F.why('expression') : '') : (ps.mixed ? 'The selected notes differ: the dot is the first one\'s. A drag sets them all.\n' : 'X ' + num(R.padD.x, ps.x) + '   Y ' + num(R.padD.y, ps.y) + (ps.set ? '' : ' (the voice\'s own)') + '\n')
+        + 'Drag the dot: how the notes are sung. Double-click: the center (the voice\'s own). Arrow keys: a step' });
   }
   const pm = mixed(ns.map(n => n.phon || ''));
   R.ph.set({ v: n0 ? '' : pm.value, mixed: pm.mixed, placeholder: n0 ? '' : 'Automatic', off: n0 || R.phOff });
   if (R.muteDef) { const st = attrStateAny(ns, Object.assign({}, R.muteDef, { kind: 'bool' })); R.mute.set({ v: !n0 && !!st.value, mixed: st.mixed, off: n0, title: 'Mute Note (Ctrl+M): a muted note is not sung' }); }
   else R.mute.set({ v: false, off: true, title: R.muteWhy });
   // ((1.1.5, wf-ui) grayed where the selected notes hold none of its values already — it was on, and did nothing
-  for (const b of R.backs) { const some = !n0 && ns.some(n => n.attrs && (b._ds || []).some(d => n.attrs[d.id] != null)); b.disabled = !some; const t = some || n0 ? 'The selected notes sing these values as the singer decides again' : 'The selected notes sing the singer’s own values here already'; if (b.title !== t) b.title = t; }
+  for (const b of R.backs) { const some = !n0 && ns.some(n => (b._vib && n.vib) || (n.attrs && (b._ds || []).some(d => n.attrs[d.id] != null))); b.disabled = !some; const t = some || n0 ? 'The selected notes sing these values as the singer decides again' : 'The selected notes sing the singer\'s own values here already'; if (b.title !== t) b.title = t; }
   if (R.takes) { try { R.takes.fill(ns); } catch (e) {} } // (1.1.1, singer)
 }
 function propsSig() {
@@ -1494,8 +1602,8 @@ function propsSig() {
   return (p ? p.key : '') + '|' + selectedIds().join(',') + '|' + (S.props.rev || 0) + '|' + (s ? 1 : 0);
 }
 const propsPanel = {
-  id: 'props', label: 'Notes Panel', side: true, order: 20, icon: NOTE_ICON,
-  title: 'Notes Panel (Ctrl+B): the selected notes. Pitch mode, vibrato, language, phonemes, mute, detune and the singer\'s own values. Alt+double-click a note opens it too',
+  id: 'props', label: 'Note settings', side: true, order: 20, icon: NOTE_ICON,
+  title: 'Note settings (Ctrl+B): the selected notes. Pitch mode, vibrato, language, phonemes, mute, detune and the singer\'s own values. Alt+double-click a note opens it too',
   show(on) { S.props.open = !!on; if (on) { S.props.sig = propsSig(); propsFill(); } },
   paint() {
     if (!S.props.open) return;
@@ -1558,6 +1666,7 @@ function key(e) {
   if (alt && !mod && !sh && (code === 'Digit3' || code === 'Digit4' || (!code && (k === '3' || k === '4')))) { try { UI.tool && UI.tool(code === 'Digit4' || k === '4' ? 'pitchCurves' : 'pitchPoints'); } catch (er) {} return true; }
   if (alt && !mod && !sh && is('s')) { if (!selCount()) return false; simplifySel(); return true; }
   if (mod && !alt && !sh && is('a')) { // all the points of the panel's parameter — while the panel is where the mouse last worked
+    if (S.focus === 'pitch' && UI.tool && UI.tool() === 'pitchPoints') { const t = curveOf(p, PITCH_ID).filter(q => q[1] != null).map(q => q[0]); if (t.length) { setSel(PITCH_ID, t); return true; } } // ((1.1.15) the points mode: all the pitch's points
     const T = laneTab(); if (S.focus !== 'lane' || !laneOpen() || !T) return false;
     setSel(T.a, curveOf(p, T.a).filter(q => q[1] != null).map(q => q[0])); return true;
   }
@@ -1573,7 +1682,7 @@ function key(e) {
   if (k === 'Escape' && S.sel.size) clearSel(); // (not taken: the notes' selection goes with it)
   return false;
 }
-function onKey(e) { let mine = false; try { mine = key(e); } catch (er) {} if (mine) { e.preventDefault(); e.stopImmediatePropagation(); } }
+function onKey(e) { let mine = false; try { const K = skinNow(); mine = !!(K && K.key && UI && UI.active !== false && session() && partNow() && !typing(e) && !dialogUp() && !UI.holding && K.key(e, IN)) || key(e); } catch (er) {} if (mine) { e.preventDefault(); e.stopImmediatePropagation(); } }
 
 /* ---------------- joining the UI */
 
@@ -1594,7 +1703,7 @@ function attach(ui) {
   on('mode', m => { hook(); if (m === false || m === 'off' || m === 'view' || (m && m.on === false)) { hide('lane'); S.pitch = null; S.pp = null; S.lane.drag = null; S.sel.clear(); } });
   // (notes chosen: the control points let go — Delete is the notes' again)
   on('selection', a => { S.props.own = null; if (a && a.length && S.sel.size && !S.pp && !S.lane.drag) S.sel.clear(); if (S.props.open) { S.props.sig = propsSig(); propsFill(); } });
-  on('tool', id => { const T = id === 'pitchPoints' ? pointsTool : id === 'pitchCurves' ? pitchTool : null; if (T) hint(T.hint.place, T.hint.hints); else S.hintSig = ''; if (id !== 'pitchPoints' && S.sel.has(PITCH_ID) && !laneOpen()) S.sel.delete(PITCH_ID); });
+  on('tool', id => { const T = id === 'pitchPoints' ? pointsTool : id === 'pitchCurves' ? pitchTool : null; if (T) { hint(T.hint.place, T.hint.hints); S.focus = 'pitch'; } if (id !== 'pitchPoints' && S.sel.has(PITCH_ID) && !laneOpen()) S.sel.delete(PITCH_ID); });
   hook();
   S.hook = hook;
   if (typeof document !== 'undefined' && !S.dom) {
@@ -1608,10 +1717,12 @@ function attach(ui) {
   return true;
 }
 
-const api = { attach, key, noteLayout, Stroke, smooth, thin, ownerAt, pitchPoints, evalCurve, replaceRange, pitchEdit, evalParam, paramEdit, snapValue,
-  valueToY, yToValue, fmt, rowMap, centsToY, yToCents, mixed, vibState, attrState, setOps, VIB_FIELDS, VIB_NEW,
-  pad: { WORDS: PAD_WORDS, STEP: PAD_STEP, BIG: PAD_BIG, DBL: PAD_DBL, defs: padDefs, state: padState, ops: padOps, from: padFrom, key: padKey }, // (1.1.5, exppad)
-  PITCH_ID, PITCH_DEF, laneDefs, vibFieldsOf, vibRowOff, viewRange, lower, interp, movePoints, tidyBreaks, deletePoints, addPoint, pointsIn, pointsForNotes, simplifyPoints,
+/* ((tlq-params) what a skin works with */
+const IN = { S, get UI() { return UI; }, look, measure, pos, boxOf, toClient, fromClient, partNow, session, allDefs, defOf, curveOf, opOf, curveEdit, modeOf, lanePath, laneOp, apply, redraw, hint, over, place, hide, rightOf, ctrlOf, PITCH_ID, Stroke, smooth, thin, snapValue, valueToY, yToValue, evalParam, evalCurve, replaceRange, fmt, fmtOf };
+const api = { attach, key, noteLayout, skin: null, _in: IN, Stroke, smooth, thin, ownerAt, pitchPoints, evalCurve, replaceRange, pitchEdit, evalParam, paramEdit, snapValue,
+  valueToY, yToValue, fmt, rowMap, centsToY, yToCents, mixed, vibState, attrState, attrStateAny, boolValue, setOps, VIB_FIELDS, VIB_NEW,
+  pad: { WORDS: PAD_WORDS, STEP: PAD_STEP, BIG: PAD_BIG, DBL: PAD_DBL, defs: padDefs, state: padState, ops: padOps, from: padFrom, key: padKey, control: padCtl, send: padSend }, // (1.1.5, exppad)
+  PITCH_ID, PITCH_DEF, laneDefs, vibFieldsOf, vibRowOff, viewRange, lower, interp, movePoints, tidyBreaks, deletePoints, addPoint, pointsIn, scalePoints, scaleBy, pointsForNotes, simplifyPoints,
   selection: () => { const o = {}; for (const id of [...S.sel.keys()]) { const s = selOf(id); if (s.size) o[id] = [...s].sort((a, b) => a - b); } return o; },
   lane: S.lane,
   tools: { pitchPoints: pointsTool, pitchCurves: pitchTool }, panels: { params: lanePanel, props: propsPanel } };

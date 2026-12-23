@@ -15,6 +15,16 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.1.16
+<!-- date: 2026-12-23T10:17 -->
+- When a song ends, its video stays on its last picture, also when the app or its tab was out of sight. It could stop partway or jump back to its first picture.
+- The Mac app and multiaudioplayer.com are up to date again. 1.1.15 had reached Windows only.
+- On a Mac, the tips in the vocal editor name the Mac's own keys, such as Option+L for Loop Mode.
+
+## 1.1.15
+<!-- date: 2026-12-23T01:13 -->
+whole thing changed
+
 ## 1.1.14
 <!-- date: 2026-12-18T17:26 -->
 - A phone call pauses the song, and it stays paused when the call ends: press Play to go on from the same place. Unplugging headphones, or Bluetooth headphones turning off or going out of range, pauses it too. Plugging them in keeps it playing.

@@ -354,7 +354,7 @@ function lyricsFit(text, n, o) {
 function lyricsSplit(text, n, o) { return lyricsFit(text, n, o).words; }
 
 /* ================= notes ================= */
-const PH_TIMING = /^ph[OSDWP]\d+$/; // ((1.1.5, solid) a note's phoneme timing in its attrs (vocalphon.js, the adapters' PHON): see 'split'
+const PH_TIMING = /^ph[OSDWPA]\d+$/; // ((1.1.5, solid) a note's phoneme timing in its attrs (vocalphon.js, the adapters' PHON): see 'split'
 function vibOf(v) {
   if (!v || typeof v !== 'object') return null;
   return { depth: Math.max(0, num(v.depth, VIB.depth)), rate: Math.max(0.1, num(v.rate, VIB.rate)), start: Math.max(0, num(v.start, VIB.start)),
@@ -1277,7 +1277,7 @@ function vibLine(part, every) {
   for (const r of runs) for (const p of r[2]) out.push(p);
   return out.sort((x, y) => x[0] - y[0]);
 }
-function lineOf(part) {
+function lineOf(part, some) { // (some: a stretch of a part (lineIn): whether its notes are chords is the whole part's to say)
   const STEP = 0.01, GAP = 0.35, src = part.notes;
   if (!src || !src.length) return null;
   const notes = [];
@@ -1296,7 +1296,7 @@ function lineOf(part) {
     }
     notes.push({ t0, t1, p, curve, rest, v });
   }
-  if (over > Math.max(2, notes.length * 0.05)) return null; // (a part of chords has no one line — as the page's pitchOfScore)
+  if (!some && over > Math.max(2, notes.length * 0.05)) return null; // (a part of chords has no one line — as the page's pitchOfScore)
   const X = [], Y = [], B = [];
   let pe = null, runStart = 0;
   for (const n of notes) {
@@ -1327,29 +1327,85 @@ function lineOf(part) {
   }
   const C = curveOf(part);
   if (C) { // the drawn stretches: the stepped note line + the curve, in place of what was there
-    const N = notes.length, S2 = [], P2 = [];
-    const sw = q => (notes[q + 1].t0 <= notes[q].t1 ? notes[q + 1].t0 : (notes[q].t1 + notes[q + 1].t0) / 2); // where the line steps from note q to the next
-    let k = 0, j = 0;
+    const N = notes.length, S2 = [], P2 = [], NEAR = 0.05;
+    const next = q => notes[q + 1].t0 <= notes[q].t1, sw = q => (next(q) ? notes[q + 1].t0 : (notes[q].t1 + notes[q + 1].t0) / 2); // where the line steps from note q to the next
+    let k = 0, j = 0, tp = -Infinity, qp = -1; // (tp, qp: where the stretch before this one ended, on which note)
     for (const [ta, tb] of C.runs) {
-      while (k < s.length && s[k] < ta) { S2.push(s[k]); P2.push(pp[k]); k++; }
+      // ((1.1.15) a stretch that starts just where the next note does is that note's (counted from the one before, its first
+      // point stood a jump away: a spike at every join of a file's line once a note was edited)
+      while (j + 1 < N && (sw(j) < ta || (next(j) && sw(j) <= ta + 1e-6))) j++;
+      // … and the short break the file's line has at a join is crossed straight, from the one stretch to the other
+      const link = qp >= 0 && qp + 1 === j && notes[j].t0 - notes[qp].t1 <= GAP && Math.abs(tp - notes[qp].t1) <= NEAR && Math.abs(ta - notes[j].t0) <= NEAR;
+      while (k < s.length && s[k] < ta) { if (!link) { S2.push(s[k]); P2.push(pp[k]); } k++; }
       while (k < s.length && s[k] <= tb) k++;
       const ts = [];
-      for (let i = 0, m = Math.max(1, Math.ceil((tb - ta) / STEP)); i <= m; i++) ts.push(ta + (tb - ta) * i / m);
-      while (j + 1 < N && sw(j) < ta) j++;
-      for (let q = j; q + 1 < N; q++) { const b = sw(q); if (b >= tb) break; if (b >= ta) { ts.push(b); if (b + 1e-4 < tb) ts.push(b + 1e-4); } }
+      for (let i = 0, m = Math.max(1, Math.ceil((tb - ta) / STEP)); i <= m; i++) ts.push(i < m ? ta + (tb - ta) * i / m : tb); // (tb itself: a hair past it nothing is drawn, and the line fell to the note's key there)
+      for (let q = j; q < N && notes[q].t0 < tb; q++) { // (each note's own ends, and the steps)
+        const { t0, t1 } = notes[q], b = q + 1 < N ? sw(q) : Infinity;
+        if (t0 > ta) ts.push(t0);
+        if (t1 > ta && t1 < tb) ts.push(t1);
+        if (b >= ta && b < tb) { ts.push(b); if (b + 1e-4 < tb) ts.push(b + 1e-4); }
+      }
       ts.sort((x, y) => x - y);
       let q = j;
-      for (const t of ts) {
+      for (let i = 0; i < ts.length; i++) {
+        const t = ts[i];
+        if (i && t === ts[i - 1]) continue;
         while (q + 1 < N && sw(q) < t) q++;
         const n = notes[q], d = C.at(t);
-        S2.push(t); P2.push(n.p + (d === null ? 0 : d) + (n.v && t >= n.t0 && t <= n.t1 ? n.v(t) : 0));
+        const v = n.p + (d === null ? 0 : d) + (n.v && t >= n.t0 && t <= n.t1 ? n.v(t) : 0);
+        if (link && !i) { const x0 = S2[S2.length - 1], y0 = P2[P2.length - 1]; for (let m = Math.ceil((t - x0) / STEP), c = 1; c < m; c++) { S2.push(x0 + (t - x0) * c / m); P2.push(y0 + (v - y0) * c / m); } }
+        S2.push(t); P2.push(v);
       }
+      tp = tb; qp = q;
     }
     while (k < s.length) { S2.push(s[k]); P2.push(pp[k]); k++; }
     s = S2; pp = P2;
+    // ((1.1.15) Nobody sings between two notes, before the first and after the last: where a drawn stretch goes on there
+    // (a note was made shorter, moved or deleted), the line ends with its note and starts with the next. The points stay in
+    // the part. A rest with nothing drawn in it, and one too short to be seen, are crossed as ever.
+    const cuts = [];
+    let r = 0, end = -Infinity;
+    for (let q = 0; q <= N; q++) {
+      const from = end, to = q < N ? notes[q].t0 : Infinity;
+      if (q < N) end = Math.max(end, notes[q].t1);
+      if (to - from <= NEAR) continue;
+      while (r < C.runs.length && C.runs[r][1] <= from + 0.005) r++;
+      let k = r, lo = from, hi = to; // (a stretch that starts just where the note ends, or ends just where the next one starts, is the gap's altogether)
+      for (; k < C.runs.length && C.runs[k][0] < to - 0.005; k++) { if (Math.abs(C.runs[k][0] - from) < 1e-4) lo = from - 1e-4; if (Math.abs(C.runs[k][1] - to) < 1e-4) hi = to + 1e-4; }
+      if (k > r) cuts.push([lo, hi]);
+    }
+    if (cuts.length) {
+      const S3 = [], P3 = [];
+      let c = 0, off = false;
+      for (let i = 0; i < s.length; i++) {
+        while (c < cuts.length && cuts[c][1] <= s[i]) c++;
+        if (c < cuts.length && s[i] > cuts[c][0]) { if (!off) { off = true; S3.push(s[i]); P3.push(NaN); } continue; }
+        off = false; S3.push(s[i]); P3.push(pp[i]);
+      }
+      s = S3; pp = P3;
+    }
   }
   if (!s.length) return null;
   return { s: Float32Array.from(s), p: Float32Array.from(pp), uta: true };
+}
+
+/* ((1.1.15, smooth) The part's line made anew between two of its seconds only, in place of what `line` has there: a note
+   being dragged changes the line around it, and the line of the whole song was made for every frame of the drag. The notes
+   and points two seconds round the stretch go into it, so it is the line lineOf gives there. line null (no notes, or
+   chords): null. */
+function lineIn(part, line, from, to) {
+  if (!line || !line.s || !line.s.length) return line || null;
+  const ns = part.notes || [], ta = tickOf(part, Math.max(0, from - 2)), tb = tickOf(part, to + 2), pts = Array.isArray(part.pitch) ? part.pitch : [];
+  const first = (L, t, at) => { let lo = 0, hi = L.length; while (lo < hi) { const m = (lo + hi) >> 1; if (at(L[m]) < t) lo = m + 1; else hi = m; } return lo; };
+  const i0 = Math.max(0, first(ns, ta, n => n.on) - 3), i1 = Math.min(ns.length, first(ns, tb, n => n.on) + 3);
+  const p0 = Math.max(0, first(pts, ta, q => q[0]) - 1), p1 = Math.min(pts.length, first(pts, tb, q => q[0]) + 1);
+  const mid = lineOf(Object.assign({}, part, { notes: ns.slice(i0, i1), pitch: pts.slice(p0, p1) }), true);
+  const cut = (L, t) => { let lo = 0, hi = L.length; while (lo < hi) { const m = (lo + hi) >> 1; if (L[m] < t) lo = m + 1; else hi = m; } return lo; };
+  const a = cut(line.s, from), b = Math.max(a, cut(line.s, to)), ma = mid ? cut(mid.s, from) : 0, mb = mid ? cut(mid.s, to) : 0;
+  const N = a + (mb - ma) + (line.s.length - b), out = { s: new Float32Array(N), p: new Float32Array(N), uta: true };
+  for (const k of ['s', 'p']) { out[k].set(line[k].subarray(0, a)); if (mb > ma) out[k].set(mid[k].subarray(ma, mb), a); out[k].set(line[k].subarray(b), a + (mb - ma)); }
+  return out;
 }
 
 /* ================= the page's score object =================
@@ -1516,7 +1572,9 @@ function scorePart(score, t) {
   if (L && !L.auto && !(L.pv && L.pvAuto) && L.s && LP && L.s.length) {
     const pts = [];
     let k = 0, big = 0, floor = -1; // floor: the tick of the last break — the next note's points come after it
-    for (const n of own) {
+    for (let oi = 0; oi < own.length; oi++) {
+      const n = own[oi], stop = oi + 1 < own.length ? Math.round(tickOf(P, own[oi + 1].s)) : Infinity; // ((1.1.15) the very moment the next note starts is the next note's
+      const on0 = Math.round(tickOf(P, n.s));
       while (k < L.s.length && L.s[k] < n.s) k++;
       let lastC = null, held = null, lastTick = -1;
       const key = Math.min(127, Math.max(0, Math.round(n.p)));
@@ -1524,7 +1582,7 @@ function scorePart(score, t) {
         const v = LP[i];
         if (!(v === v)) continue;
         const tick = Math.max(0, Math.round(tickOf(P, L.s[i])));
-        if (tick <= floor || tick <= lastTick) continue;
+        if (tick <= floor || tick <= lastTick || (tick === stop && stop > on0)) continue;
         const c = Math.round((v - key) * 1000) / 10, pt = [tick, c];
         if (Math.abs(c) > big) big = Math.abs(c);
         if (lastC === null || Math.abs(c - lastC) >= 1.5) { if (held) pts.push(held); pts.push(pt); lastC = c; held = null; } else held = pt;
@@ -1572,6 +1630,24 @@ function regroup(from, to, gone, below, moved) {
   G.parts.forEach((p, k) => { const j = at(k); if (p && j >= 0) { G2.parts[j] = p; any = true; } });
   for (const [k, S] of G.sessions) { const j = at(k); if (j >= 0) { G2.sessions.set(j, S); G2.parts[j] = S.part; any = true; } }
   if (!any) return false;
+  GROUPS.set(to, G2);
+  claim(G2);
+  return true;
+}
+/* ((1.1.15) A PART TAKEN BACK INTO A SCORE THAT CHANGED MEANWHILE (index.html edTakePart: its voice taken off again, or its
+   plugin didn't load): the score is a new one, and regroup carries on the OTHER parts' sessions only. The part that came back
+   had its notes, words and name - and lost its drawn parameter lanes, its muted notes and other settings, and every undo
+   step from before the voice. rejoin(from, t, to, at): what `from` held of its part t (its session, its undo with it) goes on
+   as part `at` of `to`. Only where the time is still the same: another tempo or time signature since -> as the score has it.
+   -> true: it goes on */
+function rejoin(from, t, to, at) {
+  const G = from && typeof from === 'object' ? from.veGroup || GROUPS.get(from) || null : null, S = G ? G.sessions.get(t) : null, p = S ? S.part : G ? G.parts[t] : null;
+  if (!p || !to || to === from || to.veGroup || !Array.isArray(to.notes) || !Array.isArray(to.names) || !(at >= 0 && at < to.names.length)) return false;
+  const q = scorePart(to, at), time = x => JSON.stringify([x.tpq, x.tempo, x.meter]);
+  if (time(p) !== time(q)) return false;
+  const G2 = GROUPS.get(to) || newGroup(to);
+  G2.parts[at] = p;
+  if (S) G2.sessions.set(at, S);
   GROUPS.set(to, G2);
   claim(G2);
   return true;
@@ -1660,6 +1736,14 @@ function scoreParts(score) {
   return G ? G.root.names.map((_, t) => G.part(t)) : [];
 }
 
+/* ((1.1.15, smooth) … only how many notes each has, and the edited ones' parts: the File menu and the Export panel ask at each
+   opening (a part made for each of eight tracks took 10 ms and more). → [{ part: the edited part | null, n }] */
+function scoreCounts(score) {
+  const G = groupOf(score || pageScore()); if (!G) return [];
+  if (!G.ns) { G.ns = G.root.names.map(() => 0); for (const n of G.root.notes) if (n.t >= 0 && n.t < G.ns.length) G.ns[n.t]++; }
+  return G.root.names.map((_, t) => ({ part: G.parts[t] || null, n: G.parts[t] ? G.parts[t].notes.length : G.ns[t] }));
+}
+
 /* ================= Save edited score… =================
    exportSVP(parts, o) → the text of a Synthesizer V Studio 2 project (.svp; the shape of scorestate.js's svProject:
    what a new instance of the plugin hands over): one track per part with its notes (lyrics, phonemes, each note's own
@@ -1707,17 +1791,20 @@ function exportSVP(parts, o) {
         if (a === 'muted') attributes.muted = n.attrs[a] >= 0.5;
         else if (a === 'detune') detune = Math.max(-50, Math.min(50, Math.round(n.attrs[a])));
         else if (a === 'pitchMode') type = n.attrs[a] >= 0.5 ? 'rap' : 'singing';
-        else if (/^ph[OSDWP]\d+$/.test(a)) continue; // ((1.1.1, phoneme timing) below, as Studio 2 keeps it)
+        else if (a === 'evenSyllableDuration') attributes.evenSyllableDuration = n.attrs[a] >= 0.5; // ((tlq) a true / false there, as Synthesizer V keeps it (the editor holds 1 / 0))
+        else if (a === 'instantMode') continue; // ((tlq) Studio 1's note field, not an attribute: on the note below
+        else if (/^ph[OSDWPA]\d+$/.test(a)) continue; // ((1.1.1, phoneme timing) below, as Studio 2 keeps it)
         else if (a !== 'language') attributes[a] = n.attrs[a]; // (a note's language is a word there, and a score names no voice to sing it)
       }
       { // ((1.1.1, phoneme timing — vocalphon.js) a phoneme's leftOffset (s) and strength (−1 … 1): attributes.phonemes, one entry a phoneme
         const ph = [];
-        if (n.attrs) for (const a of Object.keys(n.attrs)) { const m = /^ph([OS])(\d+)$/.exec(a), v = n.attrs[a]; if (!m || typeof v !== 'number' || !isFinite(v) || +m[2] > 255) continue; const e = ph[+m[2]] || (ph[+m[2]] = { leftOffset: 0, strength: 0 }); if (m[1] === 'O') e.leftOffset = v; else e.strength = Math.max(-1, Math.min(1, v)); }
+        if (n.attrs) for (const a of Object.keys(n.attrs)) { const m = /^ph([OSA])(\d+)$/.exec(a), v = n.attrs[a]; if (!m || typeof v !== 'number' || !isFinite(v) || +m[2] > 255) continue; const e = ph[+m[2]] || (ph[+m[2]] = { leftOffset: 0, strength: 0 }); if (m[1] === 'O') e.leftOffset = v; else if (m[1] === 'A') { if (v) e.alt = Math.round(v); } else e.strength = Math.max(-1, Math.min(1, v)); } // ((tlq) A: the phoneme's alternative pronunciation (vefmt-sv.js phA<i>)
         if (ph.length) attributes.phonemes = Array.from(ph, e => e || { leftOffset: 0, strength: 0 });
       }
       if (n.vib) { attributes.dF0Vbr = n.vib.depth; attributes.fF0Vbr = n.vib.rate; attributes.tF0VbrStart = n.vib.start; attributes.tF0VbrLeft = n.vib.fadeIn; attributes.tF0VbrRight = n.vib.fadeOut; }
       const word = String(n.lyric == null ? '' : n.lyric).trim();
-      return { uuid: hex16(k++), musicalType: type, onset: b(n.on), duration: Math.max(1, b(n.on + n.dur) - b(n.on)), lyrics: word || (typeof o.blank === 'string' ? o.blank : 'la'), /* ((1.1.5, hunt5) o.blank: a project's own edited score keeps a note with no word as one (index.html edProjFile) — "la" came back on every note of a MIDI file's part */ phonemes: n.phon ? String(n.phon) : '', accent: '', pitch: n.key, detune, attributes, takes: take() };
+      const inst = n.attrs && typeof n.attrs.instantMode === 'number' && isFinite(n.attrs.instantMode) ? { instantMode: n.attrs.instantMode >= 0.5 } : null; // ((tlq) Studio 1's instantMode, a true / false on the note
+      return { ...(inst || {}), uuid: hex16(k++), musicalType: type, onset: b(n.on), duration: Math.max(1, b(n.on + n.dur) - b(n.on)), lyrics: word || (typeof o.blank === 'string' ? o.blank : 'la'), /* ((1.1.5, hunt5) o.blank: a project's own edited score keeps a note with no word as one (index.html edProjFile) — "la" came back on every note of a MIDI file's part */ phonemes: n.phon ? String(n.phon) : '', accent: '', pitch: n.key, detune, attributes, takes: take() };
     });
     // ((1.1.5) o.mix: the parts' mixer values as the score says them now (score.mix — vol dB, pan −1 … 1, mute, solo):
     // Save edited score… wrote every track at 0 dB, in the middle, unmuted — an edited .svp lost its tracks' gains and pans)
@@ -2305,7 +2392,7 @@ function translate(part, to, o) {
   return { part: Object.assign({}, part, { notes, translated: { from, to: String(to) } }), report: R };
 }
 
-Object.assign(api, { session, scoreSession, scoreParts, regroup, /* ((1.1.5, hunt5) index.html edDropPart */ retimed, /* ((1.1.5, hunt6) index.html retimeScore */ touched, /* ((1.1.5, hunt6) index.html scoreJoin */ secOf, tickOf, snap, snapStep, barAt, minLen, lyricsSplit, lyricsFit, exportSVP, lineOf, VIB, page: null,
+Object.assign(api, { session, scoreSession, scoreParts, scoreCounts, regroup, /* ((1.1.5, hunt5) index.html edDropPart */ rejoin, /* ((1.1.15) index.html edTakePart */ retimed, /* ((1.1.5, hunt6) index.html retimeScore */ touched, /* ((1.1.5, hunt6) index.html scoreJoin */ secOf, tickOf, snap, snapStep, barAt, minLen, lyricsSplit, lyricsFit, exportSVP, lineOf, lineIn, VIB, page: null,
   caps, capsWhy, common, commonFirst, wordKind, typing, typed, syllables, spread, wordPieces, translate, CAPS, COMMON: { params: COMMON_PARAMS, notes: COMMON_NOTES, sections: SECTIONS }, // (1.0.29, all singers)
   timeNorm, timeKey, timeOps: true, BPM: [BPM_LO, BPM_HI], // ((1.1.1, arrange) the session's 'time' operation is here
   groupOps: true, groupsOf, groupSpans, noteGroup, ownerAt, relayLine, // ((1.1.1, arrange) … and its note groups ('group')

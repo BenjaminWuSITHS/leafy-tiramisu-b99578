@@ -195,7 +195,7 @@ function bankWords(e, name) {
   if (noBankErr(e)) return e.cloud === 'missing' && m ? m : WORDS.noBank;
   if (e && e.cloud === 'auth') return m || WORDS.signIn;
   if (e && e.cloud && m) return m;
-  return 'Couldn’t get ' + name + ' from your account' + (m ? ': ' + m : '');
+  return 'Couldn\'t get ' + name + ' from your account' + (m ? ': ' + m : '');
 }
 const plain = (words, more) => Object.assign(new Error(words), { words }, more || {});
 
@@ -270,12 +270,12 @@ function make(env) {
   const partSig = p => { try { return p ? JSON.stringify([(p.notes || []).map(n => [n.on, n.dur, n.key, n.lyric, n.phon || '', n.vib || null, n.attrs || {}]), p.pitch || [], p.params || {}, p.tempo || [], p.meter || [], p.name || '']) : ''; } catch (e) { return ''; } };
   async function open(targetId, partKey) {
     const E = core();
-    if (!E || typeof E.session !== 'function') throw plain('The editor isn’t there');
+    if (!E || typeof E.session !== 'function') throw plain('The editor isn\'t there');
     const a = trackOf(targetId);
     if (!a) throw plain('That singer is no longer on a track');
     close();
     const st = plugOf(a).state, parts = freshParts(st);
-    if (!parts) throw plain(LABEL + '’s project could not be read');
+    if (!parts) throw plain(LABEL + '\'s project could not be read');
     if (!parts.length) throw plain(LABEL + ' has no part to edit yet');
     const part = (partKey != null && parts.find(p => p.key === String(partKey))) || (partKey == null ? parts[0] : null);
     if (!part) throw plain('That part is no longer in ' + LABEL);
@@ -429,9 +429,9 @@ function make(env) {
         if (!blob) throw plain(WORDS.noBank);
         // (blob.stored: the browser keeps that pack already — an empty Blob, handed to addBank all the same, which finds its cid)
         const cid = (typeof blob.cid === 'string' && blob.cid) || (info && info.cid) || (await cidOf(blob)) || '';
-        if (!cid) throw plain('Couldn’t tell which voice ' + name + ' is');
+        if (!cid) throw plain('Couldn\'t tell which voice ' + name + ' is');
         try { await WS.addBank(blob, { id: singer, cid }); }
-        catch (e) { throw plain(e && e.words ? e.words : 'Couldn’t keep ' + name + ' in this browser' + (e && e.message ? ': ' + e.message : '')); }
+        catch (e) { throw plain(e && e.words ? e.words : 'Couldn\'t keep ' + name + ' in this browser' + (e && e.message ? ': ' + e.message : '')); }
         return cid;
       })();
       BANKS.set(bk, p);
@@ -508,11 +508,11 @@ function make(env) {
         at(0);
         const r = await WS.render({ ustx, track: x.tn, banks, rate }, { onProgress: f0 => at(fracOf(f0)), signal: s.ac.signal });
         if (aborted(s, a)) return false;
-        if (!r || !r.wav) throw plain('Couldn’t sing “' + labelOf(a) + '”');
+        if (!r || !r.wav) throw plain('Couldn\'t sing “' + labelOf(a) + '”');
         const bytes = new Uint8Array(await r.wav.arrayBuffer());
         if (aborted(s, a)) return false;
         const w = readWav(bytes);
-        if (!w) throw plain('Couldn’t read the sound sung for “' + labelOf(a) + '”');
+        if (!w) throw plain('Couldn\'t read the sound sung for “' + labelOf(a) + '”');
         outs.push({ bus: x.bus, bytes, w, rate: +r.rate || w.rate, start: Number.isFinite(+r.start) ? +r.start : 0, warnings: Array.isArray(r.warnings) ? r.warnings : [] });
       }
       word('sing', 'Singing… 100%', 1);
@@ -534,7 +534,7 @@ function make(env) {
       return true;
     } catch (e) {
       if (aborted(s, a)) return false;
-      const words = (e && e.words) || (e && e.name === 'AbortError' ? '' : 'Couldn’t sing “' + labelOf(a) + '”' + (e && e.message ? ': ' + e.message : ''));
+      const words = (e && e.words) || (e && e.name === 'AbortError' ? '' : 'Couldn\'t sing “' + labelOf(a) + '”' + (e && e.message ? ': ' + e.message : ''));
       if (!words) { show(a, null); return false; }
       s.phase = 'error'; s.words = words; s.frac = NaN; s.error = words; s.ac = null;
       show(a, s);

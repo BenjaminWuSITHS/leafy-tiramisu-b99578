@@ -389,10 +389,115 @@ function expsOf(O) {
     if (!L || L.some(d => d.id === id)) continue; // (OpenUtau's own keep their ranges here: they are its program's, not a project's)
     L.push({ id, label: cap1(e.name) || id, min, max, def: clamp(def, min, max), unit: '', step: 1 });
   }
-  return { curves, notes };
+  return { curves, notes, tab: obj(T) ? T : null, O, need: new Set() }; // ((tlq-params) the table itself, the project, and the curves a write must name in it: expsFor, regExps)
 }
 const paramDefOf = d => Object.assign({ id: d.id, label: d.label, min: d.min, max: d.max, def: d.def, unit: d.unit || '', step: d.step }, d.common ? { common: d.common } : {}, { section: 'Parameters' });
-const attrDefOf = d => Object.assign({ id: d.id, label: d.label, min: d.min, max: d.max, def: d.def, unit: d.unit || '', step: d.step }, d.common ? { common: d.common } : {}, { section: 'Note' });
+const attrDefOf = d => Object.assign({ id: d.id, label: d.label, min: d.min, max: d.max, def: d.def, unit: d.unit || '', step: d.step }, d.common ? { common: d.common } : {}, d.kind ? { kind: d.kind, choices: list(d.choices).map(c => Object.assign({}, c)) } : {}, { section: d.section || 'Note' }); // ((tlq-params) a choice's kind and choices; a def's own section)
+
+/* ((tlq-params) WHAT OPENUTAU HAS BESIDES, each where it counts (a part's own list: expsFor(X, its track's number)):
+   - an UTAU track's further note values: normalize, modulation plus (OpenUtau's "mod+": the id here is modp), and its
+     choices: resampler engine, direct. Shown where the project's table names them, or the table is not OpenUtau's own
+     writing (a project this app made has none: OpenUtau fills its table in when it opens the project);
+   - voice color (any track whose voicebank has two colors or more: the track's voice_color_names; the value is the
+     color's place in that list) and a project's own Options expressions: choices;
+   - a DiffSinger track's own curves: velocity, energy, pitch expressiveness. A curve written is named in the project's
+     `expressions` too where it is not (regExps): OpenUtau reads no curve its table does not know;
+   - api.full = true (OFF by default: tests/vefmt-ou.test.js and tests/webpipe.test.js hold the lists as they were): a
+     note's vibrato phase shift, pitch drift and volume link, its first sound's start, preutterance and overlap changes
+     (phoneme_overrides, index 0), and a track's resampler, wavtool and own default note values (track_expressions).
+   A value of these is only written for a part whose own noteAttrDefs show it (a part read before is never emptied). */
+let FULL = false;
+const NOTE_EXPS_UTAU = [
+  { id: 'norm', name: 'normalize', label: 'Normalize (NORM)', min: 0, max: 100, def: 86, step: 1, tlq: 1 },
+  { id: 'modp', abbr: 'mod+', name: 'modulation plus', label: 'Modulation plus (MOD+)', min: 0, max: 100, def: 0, step: 1, tlq: 1 },
+];
+const DS_CURVES = [
+  { id: 'velc', name: 'velocity (curve)', label: 'Velocity', min: 0, max: 200, def: 100, unit: '', step: 1, tlq: 1 },
+  { id: 'ene', name: 'energy (curve)', label: 'Energy', min: -100, max: 100, def: 0, unit: '', step: 1, tlq: 1 },
+  { id: 'pexp', name: 'pitch expressiveness (curve)', label: 'Pitch expressiveness', min: 0, max: 100, def: 100, unit: '', step: 1, tlq: 1 },
+];
+const NOTE_PROPS = [
+  { id: 'vibShift', at: 'vib', key: 'shift', label: 'Vibrato phase shift', min: 0, max: 100, def: 0, unit: '%', step: 1, section: 'Vibrato', tlq: 1 },
+  { id: 'vibDrift', at: 'vib', key: 'drift', label: 'Vibrato pitch drift', min: -100, max: 100, def: 0, unit: '%', step: 1, section: 'Vibrato', tlq: 1 },
+  { id: 'vibVolLink', at: 'vib', key: 'vol_link', label: 'Vibrato volume link', min: -100, max: 100, def: 0, unit: '%', step: 1, section: 'Vibrato', tlq: 1 },
+  { id: 'phOffset', at: 'ph', key: 'offset', whole: 1, label: 'First sound start', min: -480, max: 480, def: 0, unit: 'ticks', step: 1, section: 'Phoneme', tlq: 1 },
+  { id: 'phPreutter', at: 'ph', key: 'preutter_delta', label: 'Preutterance change', min: -500, max: 500, def: 0, unit: 'ms', step: 1, section: 'Phoneme', tlq: 1 },
+  { id: 'phOverlap', at: 'ph', key: 'overlap_delta', label: 'Overlap change', min: -500, max: 500, def: 0, unit: 'ms', step: 1, section: 'Phoneme', tlq: 1 },
+];
+const EXP_FLAGS = { gen: 'g', bre: 'B', lpf: 'H', norm: 'P' }; // (the resampler flag each of OpenUtau's own is)
+/* X (the project's: expsOf) → the same for the part of track tn: its kind's own curves and note values added */
+function expsFor(X, tn) {
+  if (!X || !X.O || X.type) return X;
+  if (!X.by) X.by = new Map();
+  const ck = tn + (FULL ? 'f' : '');
+  if (X.by.has(ck)) return X.by.get(ck);
+  if (!X.tracks) X.tracks = itemsOf(sec(X.O, 'tracks'));
+  const T = trackSubs(X, tn), rs = subVal(T, 'renderer_settings'), type = typeOfRenderer(obj(rs) ? rs.renderer : '', subVal(T, 'phonemizer'));
+  const tab = X.tab, ours = !tab || !obj(tab.dyn), ent = k => (tab && obj(tab[k]) ? tab[k] : null), curves = X.curves.slice(), notes = X.notes.slice();
+  if (type === 'diffsinger') for (const d of DS_CURVES) if (!curves.some(c => c.id === d.id)) curves.push(Object.assign({}, d));
+  if (type === 'utau') for (const d of NOTE_EXPS_UTAU) {
+    const at = notes.findIndex(x => x.id === d.id);
+    if (at >= 0) notes[at] = Object.assign({}, notes[at], { label: d.label }); else if (ours || ent(d.abbr || d.id)) notes.push(Object.assign({}, d));
+  }
+  const opt = (id, label, opts, def) => {
+    opts = list(opts).map(str);
+    if (opts.length < 2 || notes.some(x => x.id === id)) return;
+    notes.push({ id, label, kind: 'choice', min: 0, max: opts.length - 1, def: clamp(Math.round(num(def, 0)), 0, opts.length - 1), step: 1, choices: opts.map((o, i) => ({ value: i, label: o.trim() || 'Default' })), tlq: 1 });
+  };
+  opt('clr', 'Voice color (CLR)', subVal(T, 'voice_color_names'), 0);
+  if (type === 'utau') {
+    const e = ent('eng'), d = ent('dir');
+    if (e || ours) opt('eng', 'Resampler engine (ENG)', e ? e.options : ['', 'worldline'], e ? e.default_value : 0);
+    if (d || ours) opt('dir', 'Direct (DIR)', d ? d.options : ['off', 'on'], d ? d.default_value : 0);
+  }
+  if (tab) for (const k of Object.keys(tab)) {
+    const e = tab[k], id = obj(e) ? str(e.abbr || k).trim() : '';
+    if (!id || str(e.type) !== 'Options' || ['clr', 'eng', 'dir'].includes(id) || !/^[A-Za-z][\w]{0,15}$/.test(id)) continue;
+    opt(id, cap1(e.name) || id, e.options, e.default_value);
+  }
+  if (FULL) for (const d of NOTE_PROPS) if (!notes.some(x => x.id === d.id)) notes.push(Object.assign({}, d));
+  const out = { curves, notes, tab, O: X.O, need: X.need, type, T };
+  X.by.set(ck, out);
+  return out;
+}
+const propOf = (X, id) => { const d = X.notes.find(x => x.id === id); return d && d.at ? d : null; };
+/* a note's value as the model says it (a vibrato's or a first sound's own at 0 is none: the file keeps no 0) */
+const attrOf = (X, attrs, id) => (fin(attrs[id]) && !(attrs[id] === 0 && propOf(X, id)) ? attrs[id] : undefined);
+/* the file's note n → the model's note with the values noteIn does not read (ids: what the part shows) */
+function noteMore(note, n, X, ids) {
+  for (const d of X.notes) {
+    if (!d.tlq || !ids.has(d.id)) continue;
+    let v = 0;
+    if (d.abbr) { const e = list(n.phoneme_expressions).find(x => obj(x) && num(x.index, 0) === 0 && str(x.abbr) === d.abbr); if (e && fin(num(e.value, NaN))) note.attrs[d.id] = num(e.value, 0); }
+    else if (d.at === 'vib') v = obj(n.vibrato) ? num(n.vibrato[d.key], 0) : 0;
+    else if (d.at === 'ph') { const o = list(n.phoneme_overrides).find(x => obj(x) && num(x.index, 0) === 0); v = o ? num(o[d.key], 0) : 0; }
+    if (v) note.attrs[d.id] = v;
+  }
+  return note;
+}
+/* the note n (the caller's own copy) with those values of its vibrato and of its first sound as attrs says */
+function propsOut(n, ids, attrs, X) {
+  for (const id of ids) {
+    const d = propOf(X, id);
+    if (!d) continue;
+    let v = fin(attrs[id]) ? clamp(Math.round(attrs[id] * 1000) / 1000, d.min, d.max) : 0;
+    if (d.whole) v = Math.round(v);
+    if (d.at === 'vib') { n.vibrato = Object.assign({}, VIB0, obj(n.vibrato) ? n.vibrato : null); n.vibrato[d.key] = v; continue; }
+    let L = list(n.phoneme_overrides).filter(obj).map(o => Object.assign({}, o)), o = L.find(x => num(x.index, 0) === 0);
+    if (v) { if (!o) { o = { index: 0 }; L.unshift(o); } o[d.key] = v; }
+    else if (o) { delete o[d.key]; if (Object.keys(o).every(k => k === 'index')) L = L.filter(x => x !== o); }
+    n.phoneme_overrides = L;
+  }
+}
+/* O with the curves a write drew (X.need) named in the project's `expressions`, where the table has them not */
+function regExps(O, X) {
+  const want = X && X.need ? DS_CURVES.filter(d => X.need.has(d.id) && !(X.tab && obj(X.tab[d.id]))) : [];
+  if (!want.length) return O;
+  const s = sec(O, 'expressions'), lines = s && s.lines.length > 1 ? s.lines.slice() : ['expressions:'];
+  while (lines.length > 1 && !lines[lines.length - 1].trim()) lines.pop();
+  for (const d of want) lines.push('  ' + d.id + ':', '    name: ' + d.name, '    abbr: ' + d.id, '    type: Curve', '    min: ' + d.min, '    max: ' + d.max, '    default_value: ' + d.def, '    is_flag: false', '    flag: \'\'');
+  return withSec(O, 'expressions', lines, 'time_signatures');
+}
 
 /* ---- lyrics: OpenUtau's own marks ↔ the editor's ---- */
 const HINT = /^([^]*?)\[([^\]]*)\]\s*$/;
@@ -468,10 +573,11 @@ const partAt = (Y, key) => Y.parts.find(p => p.key === String(key)) || null;
 const trackSubs = (Y, tn) => (Y.tracks[tn] ? subsOf(Y.tracks[tn]) : []);
 const busOfTrack = tn => (tn >= 1 && tn <= BUSES ? tn : 0);
 function readPart(O, Y, P, song, X) {
+  X = expsFor(X, P.tn); // ((tlq-params) the part's own list: its track's kind)
   const S = P.S, pos = Math.max(0, Math.round(num(subVal(S, 'position'), 0))), T = trackSubs(Y, P.tn), ids = new Set(X.notes.map(d => d.id));
   const tname = str(subVal(T, 'track_name')).trim(), pname = str(subVal(S, 'name')).trim();
   const notes = [];
-  chunksOf(sub(S, 'notes')).forEach((c, i) => { const n = chunkVal(c); if (n && notes.length < LIM.notes) notes.push(noteIn(n, i, pos, song, ids)); });
+  chunksOf(sub(S, 'notes')).forEach((c, i) => { const n = chunkVal(c); if (n && notes.length < LIM.notes) notes.push(noteMore(noteIn(n, i, pos, song, ids), n, X, ids)); }); // ((tlq-params) noteMore)
   notes.sort((a, b) => a.on - b.on || a.src.i - b.src.i);
   const params = {};
   let pitch = [];
@@ -509,8 +615,10 @@ function read(state) {
 const newNote = () => ({ position: 0, duration: TPQ, tone: 60, lyric: BLANK, pitch: { data: [{ x: -40, y: 0, shape: 'io' }, { x: 40, y: 0, shape: 'io' }], snap_first: true }, vibrato: Object.assign({}, VIB0), phoneme_expressions: [], phoneme_overrides: [] });
 function patchPart(P, part, song, X) {
   let S = P.S;
+  X = expsFor(X, P.tn); // ((tlq-params) the part's own list; of the new values only those the part's own defs show)
+  const shown = Array.isArray(part.noteAttrDefs) && part.noteAttrDefs.length ? new Set(part.noteAttrDefs.filter(obj).map(d => str(d.id))) : null;
   const pos0 = Math.max(0, Math.round(num(subVal(S, 'position'), 0))), dur0 = Math.max(0, Math.round(num(subVal(S, 'duration'), 0)));
-  const ids = new Set(X.notes.map(d => d.id)), k = TPQ / (part.tpq > 0 ? part.tpq : TPQ) * (song.tpq / TPQ);
+  const ids = new Set(X.notes.filter(d => !d.tlq || !shown || shown.has(d.id)).map(d => d.id)), k = TPQ / (part.tpq > 0 ? part.tpq : TPQ) * (song.tpq / TPQ);
   const tick = v => Math.round(v * k);
   const ns = list(part.notes).filter(n => obj(n) && fin(n.on) && n.dur > 0 && fin(n.key)).map((n, i) => ({ n, i, on: Math.max(0, tick(n.on)), dur: Math.max(1, tick(n.on + n.dur) - tick(n.on)) })).sort((a, b) => a.on - b.on || a.i - b.i);
   if (ns.length > LIM.notes) return null;
@@ -528,23 +636,25 @@ function patchPart(P, part, song, X) {
     const sec = secOf(song, x.on + x.dur) - secOf(song, x.on), attrs = obj(x.n.attrs) ? x.n.attrs : {};
     if (n0) {
       used.add(i);
-      const was = noteIn(n0, i, pos0, song, ids);
+      const was = noteMore(noteIn(n0, i, pos0, song, ids), n0, X, ids); // ((tlq-params) noteMore)
       const d = { time: was.on !== x.on || pos !== pos0 || was.dur !== x.dur, key: was.key !== Math.round(x.n.key), word: was.lyric.trim() !== str(x.n.lyric).trim() || was.phon.trim() !== str(x.n.phon).trim(), vib: !sameVib(was.vib, obj(x.n.vib) ? x.n.vib : null),
-        attrs: [...ids].filter(id => (fin(attrs[id]) ? attrs[id] : undefined) !== was.attrs[id]) };
+        attrs: [...ids].filter(id => attrOf(X, attrs, id) !== was.attrs[id]) }; // ((tlq-params) attrOf)
       if (!d.time && !d.key && !d.word && !d.vib && !d.attrs.length) { out.push(c0); continue; }
       const n = clone(n0);
       if (d.time) { n.position = x.on - pos; n.duration = x.dur; }
       if (d.key) n.tone = clamp(Math.round(x.n.key), 0, 127);
       if (d.word) n.lyric = lyricOut(x.n.lyric, x.n.phon);
       if (d.vib) n.vibrato = vibOut(n.vibrato, x.n.vib, sec);
-      if (d.attrs.length) n.phoneme_expressions = expsOut(n.phoneme_expressions, d.attrs, attrs, X);
+      if (d.attrs.some(id => !propOf(X, id))) n.phoneme_expressions = expsOut(n.phoneme_expressions, d.attrs, attrs, X); // ((tlq-params) the expressions among them …
+      propsOut(n, d.attrs, attrs, X); // … and the vibrato's and the first sound's own)
       out.push(chunkOf(n)); changed = true;
     } else {
       const n = newNote();
       n.position = x.on - pos; n.duration = x.dur; n.tone = clamp(Math.round(x.n.key), 0, 127); n.lyric = lyricOut(x.n.lyric, x.n.phon);
       if (obj(x.n.vib)) n.vibrato = vibOut(null, x.n.vib, sec);
       const set = [...ids].filter(id => fin(attrs[id]));
-      if (set.length) n.phoneme_expressions = expsOut([], set, attrs, X);
+      if (set.some(id => !propOf(X, id))) n.phoneme_expressions = expsOut([], set, attrs, X); // ((tlq-params) as above)
+      propsOut(n, set, attrs, X);
       out.push(chunkOf(n)); changed = true;
     }
   }
@@ -562,6 +672,7 @@ function patchPart(P, part, song, X) {
     curves = curves.slice(); cChanged = true;
     if (!want.xs.length) { if (at >= 0) curves.splice(at, 1); return; }
     const c = chunkOf({ xs: want.xs, ys: want.ys, abbr: d.id });
+    if (d.tlq && X.need) X.need.add(d.id); // ((tlq-params) the project's table must name it: regExps)
     if (at >= 0) curves[at] = c; else curves.push(c);
   };
   if (Array.isArray(part.pitch)) setCurve(PITD, part.pitch);
@@ -577,9 +688,10 @@ function patchPart(P, part, song, X) {
 function expsOut(was, ids, attrs, X) {
   let out = list(was).filter(obj).map(e => Object.assign({}, e));
   for (const id of ids) {
-    const d = X.notes.find(x => x.id === id), v = fin(attrs[id]) && d ? clamp(Math.round(attrs[id] * 1000) / 1000, d.min, d.max) : null;
-    out = out.filter(e => !(num(e.index, 0) === 0 && str(e.abbr) === id));
-    if (v !== null) out.push({ index: 0, abbr: id, value: v });
+    const d = X.notes.find(x => x.id === id), v = fin(attrs[id]) && d ? clamp(Math.round(attrs[id] * 1000) / 1000, d.min, d.max) : null, ab = (d && d.abbr) || id; // ((tlq-params) ab: OpenUtau's own name where the id is another (mod+))
+    if (d && d.at) continue; // ((tlq-params) no expression: propsOut)
+    out = out.filter(e => !(num(e.index, 0) === 0 && str(e.abbr) === ab));
+    if (v !== null) out.push({ index: 0, abbr: ab, value: v });
   }
   return out;
 }
@@ -598,7 +710,7 @@ function write(state, parts) {
       if (item !== P.item) { items[P.at] = item; changed = true; }
     }
     if (!changed) return same(state);
-    return packed(state, withSec(O, 'voice_parts', listSec('voice_parts', items)));
+    return packed(state, regExps(withSec(O, 'voice_parts', listSec('voice_parts', items)), X)); // ((tlq-params) regExps)
   } catch (e) { return null; }
 }
 
@@ -724,11 +836,11 @@ function tracksInto(O, ps, v, o, S) {
     const made = addTrack(O, v, names[i], roomTicks(S));
     O = made[0];
     if (!ps[i]) continue;
-    const Y = layout(O), P = partAt(Y, made[1]), item = patchPart(P, partIn(told(ps[i], formats), made[1], formats), song, X);
+    const Xi = expsOf(O), Y = layout(O), P = partAt(Y, made[1]), item = patchPart(P, partIn(told(ps[i], formats), made[1], formats), song, Xi); // ((tlq-params) Xi: the project WITH the new track, for its kind's own curves and values)
     if (!item) return null;
     const items = Y.parts.map(p => p.item);
     items[P.at] = item;
-    O = withSec(O, 'voice_parts', listSec('voice_parts', items));
+    O = regExps(withSec(O, 'voice_parts', listSec('voice_parts', items)), Xi); // ((tlq-params) regExps)
   }
   return O;
 }
@@ -881,6 +993,60 @@ function trackNow(state, partKey) {
   const rs = subVal(S, 'renderer_settings'), renderer = obj(rs) ? str(rs.renderer) : '', phonemizer = str(subVal(S, 'phonemizer'));
   return { S, renderer, phonemizer, type: typeOfRenderer(renderer, phonemizer), rs: obj(rs) ? rs : null };
 }
+/* ((tlq-params) api.full: a track's further settings. An UTAU track's resampler and wavtool (renderer_settings, as
+   OpenUtau names them: text), and the track's own default of each note value (track_expressions: a copy of the
+   expression's descriptor whose default is the track's; UNVERIFIED on the real OpenUtau: the lead checks). */
+const TRK_KEYS = ['custom_default_value', '_custom_default_value'];
+const trkExps = S => list(subVal(S, 'track_expressions')).filter(obj);
+const trkDef = e => { for (const k of TRK_KEYS.concat(['default_value'])) if (e[k] != null && fin(num(e[k], NaN))) return num(e[k], 0); return NaN; };
+/* the note values a track can have a default of its own for: the numbers its parts show */
+function trkDefs(state, partKey) {
+  const O = open(state), Y = O && layout(O), P = Y && partAt(Y, partKey);
+  if (!P) return { X: null, defs: [] };
+  const X = expsFor(expsOf(O), P.tn);
+  return { X, defs: X.notes.filter(d => !d.at && d.kind !== 'choice') };
+}
+const trkNow = (S, d) => { const e = trkExps(S).find(x => str(x.abbr) === (d.abbr || d.id)), v = e ? trkDef(e) : NaN; return fin(v) ? clamp(v, d.min, d.max) : d.def; };
+function moreVoiceDefs(state, partKey, T) {
+  const out = [];
+  if (T.type === 'utau') out.push({ id: 'resampler', label: 'Resampler', kind: 'text', def: '', section: 'Voice' }, { id: 'wavtool', label: 'Wavtool', kind: 'text', def: '', section: 'Voice' });
+  for (const d of trkDefs(state, partKey).defs) out.push({ id: 'exp.' + d.id, label: d.label, min: d.min, max: d.max, def: d.def, unit: d.unit || '', step: d.step, section: 'Note defaults' });
+  return out;
+}
+function moreVoiceParams(state, partKey, T) {
+  const out = {};
+  if (T.type === 'utau') { out.resampler = T.rs ? str(T.rs.resampler) : ''; out.wavtool = T.rs ? str(T.rs.wavtool) : ''; }
+  for (const d of trkDefs(state, partKey).defs) out['exp.' + d.id] = trkNow(T.S, d);
+  return out;
+}
+/* the track's subs N with those of values (what it does not name, or names as it is, stays to the letter) */
+function moreVoiceOut(N, values, state, partKey) {
+  const rs = subVal(N, 'renderer_settings'), keep = obj(rs) ? Object.assign({}, rs) : {};
+  let ch = false;
+  if (typeOfRenderer(keep.renderer, subVal(N, 'phonemizer')) === 'utau') for (const k of ['resampler', 'wavtool']) {
+    const v = typeof values[k] === 'string' ? values[k].trim() : null;
+    if (v === null || !/^[^\r\n\0]{0,200}$/.test(v) || v === str(keep[k])) continue;
+    if (v) keep[k] = v; else delete keep[k];
+    ch = true;
+  }
+  if (ch) N = withSub(N, 'renderer_settings', Object.keys(keep).length ? ['  renderer_settings:'].concat(yEmit(keep, 4)) : null, 'phonemizer');
+  const R = trkDefs(state, partKey);
+  let L = null;
+  for (const d of R.defs) {
+    const v0 = values['exp.' + d.id];
+    if (typeof v0 !== 'number' || !fin(v0)) continue;
+    const v = clamp(Math.round(v0 * 1000) / 1000, d.min, d.max), ab = d.abbr || d.id;
+    if (v === trkNow(N, d)) continue;
+    if (!L) L = trkExps(N).map(e => Object.assign({}, e));
+    const at = L.findIndex(e => str(e.abbr) === ab);
+    if (v === d.def) { if (at >= 0) L.splice(at, 1); continue; } // (the expression's own default: the track keeps none)
+    if (at >= 0) { L[at][TRK_KEYS.find(k => L[at][k] != null) || 'default_value'] = v; continue; }
+    const e = R.X.tab && obj(R.X.tab[ab]) ? R.X.tab[ab] : null;
+    L.push(Object.assign({ name: d.name || str(d.label).replace(/\s*\([^)]*\)\s*$/, '').toLowerCase(), abbr: ab, type: 'Numerical', min: d.min, max: d.max }, e, { default_value: v }, e && 'is_flag' in e ? null : { is_flag: !!EXP_FLAGS[d.id], flag: EXP_FLAGS[d.id] || '' }));
+  }
+  if (L) N = withSub(N, 'track_expressions', L.length ? ['  track_expressions:'].concat(yEmit({ x: L }, 2).slice(1)) : ['  track_expressions: []'], 'pan');
+  return N;
+}
 function voiceParamDefs(state, partKey) {
   try {
     const T = trackNow(state, partKey);
@@ -889,11 +1055,11 @@ function voiceParamDefs(state, partKey) {
     if (T.phonemizer && !ph.some(c => c.value === T.phonemizer)) ph.unshift({ value: T.phonemizer, label: T.phonemizer.split('.').pop().replace(/Phonemizer$/, '').replace(/([a-z])([A-Z])/g, '$1 $2') });
     if (T.renderer && !rn.some(c => c.value === T.renderer)) rn.push({ value: T.renderer, label: T.renderer });
     return [{ id: 'phonemizer', label: 'Phonemizer (how words become sounds)', kind: 'choice', def: PHONEMIZER[T.type] || PHONEMIZER.utau, choices: ph, section: 'Language' },
-      { id: 'renderer', label: 'Renderer', kind: 'choice', def: rn[0].value, choices: rn, section: 'Voice' }];
+      { id: 'renderer', label: 'Renderer', kind: 'choice', def: rn[0].value, choices: rn, section: 'Voice' }].concat(FULL ? moreVoiceDefs(state, partKey, T) : []); // ((tlq-params) api.full)
   } catch (e) { return []; }
 }
 function voiceParams(state, partKey) {
-  try { const T = trackNow(state, partKey); return T ? { phonemizer: T.phonemizer || PHONEMIZER[T.type] || PHONEMIZER.utau, renderer: T.renderer } : {}; } catch (e) { return {}; }
+  try { const T = trackNow(state, partKey); return T ? Object.assign({ phonemizer: T.phonemizer || PHONEMIZER[T.type] || PHONEMIZER.utau, renderer: T.renderer }, FULL ? moreVoiceParams(state, partKey, T) : null) : {}; } catch (e) { return {}; } // ((tlq-params) api.full)
 }
 function setVoiceParams(state, partKey, values) {
   if (!obj(values)) return null;
@@ -908,6 +1074,7 @@ function setVoiceParams(state, partKey, values) {
       const o2 = rn ? Object.assign({ renderer: rn }, keep) : keep;
       N = withSub(N, 'renderer_settings', Object.keys(o2).length ? ['  renderer_settings:'].concat(yEmit(o2, 4)) : null, 'phonemizer');
     }
+    if (FULL) N = moreVoiceOut(N, values, state, partKey); // ((tlq-params) api.full)
     return N;
   });
 }
@@ -954,6 +1121,8 @@ const api = { kind: KIND, label: 'OpenUtau', read, write,
   // the plain parts, for the tests
   textOf: state => { const O = open(state); return O ? textOfDoc(O) : null; }, stateOfText: text => ({ data: b64enc(TE.encode(String(text))), ara: null }),
   _: { yParse, yEmit, yStr, parseDoc, lyricIn, lyricOut, curveOut, vibIn, vibOut } };
+/* ((tlq-params) api.full: the further note values and track settings above, on or off (off: all as it was) */
+Object.defineProperty(api, 'full', { enumerable: true, get: () => FULL, set: v => { FULL = !!v; READS.length = 0; } });
 if (typeof module === 'object' && module && module.exports) module.exports = api;
 if (typeof window !== 'undefined') { window.MAPVocalFormats = window.MAPVocalFormats || {}; window.MAPVocalFormats.openutau = api; }
 })();

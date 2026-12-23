@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "models": {
+    "game-large": {
+      "label": "GAME 1.0.3 large",
+      "what": "Finds the notes in a recording of singing",
+      "source": "https://github.com/openvpi/GAME",
+      "licence": "Model files: CC BY-NC-SA 4.0 (non-commercial use only). Code: MIT",
+      "credit": "GAME by openvpi (yqzhishen and contributors)",
+      "size": 361619205,
+      "zip": {
+        "url": "https://github.com/openvpi/GAME/releases/download/v1.0.3/GAME-1.0.3-large-onnx.zip",
+        "sha256": "8a5480539fe7d995800dc0efe149b83a1cd4f4e4a36aa2a1f7665f1765dcac08",
+        "size": 361619205,
+        "root": "GAME-1.0.3-large-onnx",
+        "files": [
+          { "name": "config.json", "size": 198 },
+          { "name": "encoder.onnx", "size": 80398908 },
+          { "name": "dur2bd.onnx", "size": 2632 },
+          { "name": "segmenter.onnx", "size": 159935922 },
+          { "name": "bd2dur.onnx", "size": 4569 },
+          { "name": "estimator.onnx", "size": 153459702 }
+        ]
+      }
+    },
+    "rmvpe": {
+      "label": "RMVPE",
+      "what": "Follows the pitch line of the singing",
+      "source": "https://huggingface.co/Scicom-intl/rmvpe-onnx",
+      "licence": "MIT (weights from RVC; original RMVPE code Apache-2.0)",
+      "credit": "RMVPE (Wei et al., 2023), weights from the RVC project, ONNX export by Scicom-intl",
+      "size": 185845903,
+      "files": [
+        {
+          "name": "rmvpe.onnx",
+          "url": "https://huggingface.co/Scicom-intl/rmvpe-onnx/resolve/main/rmvpe.onnx",
+          "sha256": "648e1a7bf3795f39498841d35c2a100ab4997c045e7d5ed555b02aef0f3dfa32",
+          "size": 185845903
+        }
+      ]
+    },
+    "whisper": {
+      "label": "Whisper large-v3-turbo",
+      "what": "Hears the lyrics and when each word is sung",
+      "source": "https://huggingface.co/onnx-community/whisper-large-v3-turbo_timestamped",
+      "licence": "MIT",
+      "credit": "Whisper by OpenAI, ONNX conversion by the ONNX Community (Transformers.js)",
+      "size": 566459832,
+      "hf": {
+        "repo": "onnx-community/whisper-large-v3-turbo_timestamped",
+        "files": [
+          { "name": "config.json" },
+          { "name": "generation_config.json" },
+          { "name": "preprocessor_config.json" },
+          { "name": "tokenizer.json" },
+          { "name": "tokenizer_config.json" },
+          { "name": "special_tokens_map.json" },
+          { "name": "added_tokens.json" },
+          { "name": "normalizer.json" },
+          {
+            "name": "onnx/encoder_model_q4f16.onnx",
+            "sha256": "65261f977474ce30e46ed2c2b885e8ef68ef917941f78af48b098b86fad1adaa",
+            "size": 370035242
+          },
+          {
+            "name": "onnx/decoder_model_merged_q4f16.onnx",
+            "sha256": "617e5b4f91ca190c43fa4d3bd2e671cfbee19c9a6ac4890f0a4bbaf658f00cf4",
+            "size": 193566135
+          }
+        ]
+      }
+    }
+  }
+}

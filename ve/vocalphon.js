@@ -156,6 +156,13 @@ P.pinyin = word => {
   if (m[3]) out.push(m[3]);
   return out;
 };
+/* the ends a Mandarin syllable can have, as typed: "over" and "love" have none of them, so they are no pinyin */
+const FINALS = new Set('a o e i u v ai ei ao ou an en ang eng ong ia ie iao iu iou ian in iang ing iong io ua uo uai ui uei uan un uen uang ueng ue ve van vn'.split(' '));
+P.isPinyin = word => {
+  const w = String(word == null ? '' : word).trim().toLowerCase().replace(/ü|u:/g, 'v').replace(/[1-5]$/, '');
+  const m = /^(?:zh|ch|sh|[bpmfdtnlgkhjqxrzcsyw])?([aeiouv]+(?:ng|n)?)(r?)$/.exec(w);
+  return !!m && FINALS.has(m[1]);
+};
 /* Spanish: letters → sounds (Latin American: c / z before e, i as s) */
 P.spanish = word => {
   let w = String(word == null ? '' : word).trim().toLowerCase().normalize('NFD').replace(/[\u0301\u0300]/g, '').normalize('NFC');
@@ -188,22 +195,43 @@ P.spanish = word => {
 const LANG_WORDS = ['japanese', 'english', 'mandarin', 'cantonese', 'korean', 'spanish', 'french', 'german', 'italian', 'portuguese'];
 P.langOf = part => {
   const x = part && part.extra ? part.extra.lang : null;
-  if (typeof x === 'string') { const w = x.trim().toLowerCase(); return LANG_WORDS.find(L => w.startsWith(L)) || w; }
+  if (typeof x === 'string' && x.trim()) { const w = x.trim().toLowerCase(); return LANG_WORDS.find(L => w.startsWith(L)) || w; }
   if (isNum(x)) return ['japanese', 'english', 'korean', 'spanish', 'mandarin'][x] || ''; // (VOCALOID's langID)
-  return '';
+  return P.guess(part && part.notes);
+};
+/* ((1.1.15) nothing says it, as in a score: when clearly more of its different words can be neither romaji nor pinyin than
+   can, it is sung in 'words' that aren't split here, also the few that could be ("are" was a r e, "over" oüe r); else '':
+   each word as it can be read. (Clearly: a verse in romaji with some English behind it stays split.) What is sung in every
+   language says nothing (a breath, "ah", "la"), an English word that could be romaji or pinyin as well says little ("you",
+   "time") or nothing ("me", "no"); with a tone's number it is pinyin ("long2"). (Asked in every frame: the words are looked
+   through once a second at most.) */
+const GUESSED = new WeakMap();
+const SOUNDS = /^(?:br|cl|ap|sp|sil|pau|[aeou]+h+|h*m+|[bdhlmnpry]a)$/;
+const EITHER = new Set('an are be been before bite bone can dive do done even everyone fate fine fire five for game gate gave gimme give given go gone gonna gotta hang hate have he heaven here hero hi hide home hope in into joke late long made make man me men mine minute moon more move name nine no nose note on one open or our rain ride rise rope rose run safe sake same save see seen she shine side sing so some someone son song soon sun sure take ten time to tone too tune upon use vote wake wanna wave we were wide win wine wise woman won you your zone'.split(' '));
+P.guess = notes => {
+  if (!Array.isArray(notes) || !notes.length) return '';
+  const had = GUESSED.get(notes), now = Date.now();
+  if (had && had.n === notes.length && now - had.at < 1000) return had.lang;
+  const words = new Set();
+  for (const n of notes) { const t = n && !n.phon && n.lyric ? String(n.lyric).trim() : '', w = t[0] === '.' ? '' : t.toLowerCase().replace(/^[^a-z]+|(?![1-5]$)[^a-z]+$/g, ''); if (w.length > 1) words.add(w); } // (".k a" is phonemes)
+  let not = 0, can = 0;
+  for (const w of words) if (!SOUNDS.test(w)) { if (EITHER.has(w)) not += w.length > 2 ? 0.5 : 0; else if (P.romaji(w) || P.isPinyin(w)) can++; else not++; }
+  const lang = not > can * 1.5 ? 'words' : '';
+  GUESSED.set(notes, { n: notes.length, at: now, lang });
+  return lang;
 };
 const HAS_KANA = /[\u3041-\u3096\u30a1-\u30fa\u30fc]/, HAS_HANG = /[\uac00-\ud7a3]/, HAS_HAN = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
 /* A lyric → { syms, why }: syms null with why when it can't be worked out here */
 P.fromLyric = (lyric, lang) => {
   const w = String(lyric == null ? '' : lyric).trim();
   if (!w) return { syms: null, why: 'This note has no lyric' };
-  if (HAS_KANA.test(w)) { const s = P.kana(w); return s ? { syms: s, why: '' } : { syms: null, why: 'Kanji need the singer\u2019s own dictionary: type the phonemes to time them' }; }
+  if (HAS_KANA.test(w)) { const s = P.kana(w); return s ? { syms: s, why: '' } : { syms: null, why: 'Kanji need the singer\'s own dictionary: type the phonemes to time them' }; }
   if (HAS_HANG.test(w)) { const s = P.hangul(w); return s ? { syms: s, why: '' } : { syms: null, why: 'This word could not be split here: type its phonemes to time them' }; }
-  if (HAS_HAN.test(w)) return { syms: null, why: 'Chinese characters need the singer\u2019s own dictionary: type the pinyin or the phonemes to time them' };
+  if (HAS_HAN.test(w)) return { syms: null, why: 'Chinese characters need the singer\'s own dictionary: type the pinyin or the phonemes to time them' };
   const L = lang || '';
-  const tries = L === 'japanese' ? [P.romaji] : L === 'mandarin' || L === 'cantonese' ? [P.pinyin] : L === 'spanish' ? [P.spanish] : L === 'korean' ? [] : L === '' ? [P.romaji, P.pinyin] : [];
+  const tries = L === 'japanese' ? [P.romaji] : L === 'mandarin' || L === 'cantonese' ? [P.pinyin] : L === 'spanish' ? [P.spanish] : L === 'korean' ? [] : L === '' ? [P.romaji, s => (P.isPinyin(s) ? P.pinyin(s) : null)] : L === 'words' ? [s => (/^[bdfghklmnprstvwyz]a$/i.test(s) ? [...s.toLowerCase()] : null)] : []; // (la, na, da: the same in every language)
   for (const f of tries) { const s = f(w); if (s) return { syms: s, why: '' }; }
-  if (L === 'english' || (!L && /^[a-z']+$/i.test(w))) return { syms: null, why: 'English words need the singer\u2019s own dictionary: double-click above the note to type its phonemes' };
+  if (L === 'english' || L === 'words' || (!L && /^[a-z']+$/i.test(w))) return { syms: null, why: (L === 'english' ? 'English words need' : 'This word needs') + ' the singer\'s own dictionary: right-click the note and pick Edit Phonemes to type its phonemes' };
   return { syms: null, why: 'The phonemes of this word could not be worked out here: type them to time them' };
 };
 /* A note's phonemes → { syms, from: 'typed' | 'singer' | 'lyric' | 'hold' | 'none', why }. o: { lang, own: the singer's
@@ -240,10 +268,12 @@ P.modeOf = part => {
 };
 P.KEYS = { offset: { len: 'phO', str: 'phS' }, scale: { len: 'phD', str: 'phW' }, pos: { len: 'phP', str: null } };
 P.STR = { offset: { min: -1, max: 1, def: 0, vowels: true }, scale: { min: 0.2, max: 1.8, def: 1, vowels: false } };
-P.isMine = k => /^ph[OSDWP]\d+$/.test(String(k));
+P.isMine = k => /^ph[OSDWPA]\d+$/.test(String(k));
 /* the note's attrs without its phoneme timing (Reset Timing and Phonemes) */
 P.strip = attrs => { const o = {}; for (const k of Object.keys(attrs || {})) if (!P.isMine(k)) o[k] = attrs[k]; return o; };
 P.hasTiming = attrs => Object.keys(attrs || {}).some(P.isMine);
+/* the keys this way of keeping them has for lengths and strengths (not phA: a pronunciation chosen in Synthesizer V) */
+const timing = (attrs, K) => Object.keys(attrs || {}).filter(k => P.isMine(k) && (k.startsWith(K.len) || (K.str && k.startsWith(K.str))));
 const POS_NONE = -2147483648;
 
 /* ================================================================== the layout
@@ -350,6 +380,7 @@ P.ratio = (R, i) => { const d = R.def[i + 1] - R.def[i], a = R.at[i + 1] - R.at[
 P.changed = (R, i, mode) => {
   const A = R.n.attrs || {}, K = P.KEYS[mode];
   if (!K) return false;
+  if (R.from === 'none') return timing(A, K).length > 0; // (a word shown whole: whatever its phonemes were given, when they were shown)
   if (mode === 'scale') return isNum(A['phD' + i]) && Math.abs(A['phD' + i] - 1) > 1e-6;
   const own = k => isNum(A[K.len + k]) && (mode !== 'pos' || A[K.len + k] !== POS_NONE) && (mode !== 'offset' || Math.abs(A[K.len + k]) > 1e-6);
   return own(i) || (i + 1 < R.syms.length && own(i + 1)) || (mode === 'pos' && i + 1 === R.syms.length && own(i + 1));
@@ -361,7 +392,7 @@ P.changed = (R, i, mode) => {
    seconds it may go between) or { why } when this singer can't move it. */
 P.edgeRange = (rows, r, k, mode, o) => {
   const R = rows[r], N = R.syms.length, prev = r > 0 ? rows[r - 1] : null, next = r + 1 < rows.length ? rows[r + 1] : null;
-  if (!P.KEYS[mode]) return { why: 'VoiSona keeps its phoneme timing its own way: change it in VoiSona\u2019s window' };
+  if (!P.KEYS[mode]) return { why: 'VoiSona keeps its phoneme timing its own way: change it in VoiSona\'s window' };
   if (R.hold) return { why: R.why };
   if (k > 0 && k < N && !R.edit) return { why: R.why || 'The phonemes of this note are not known here' };
   const leftLimit = () => {
@@ -370,7 +401,7 @@ P.edgeRange = (rows, r, k, mode, o) => {
     return Math.max(0, pe, R.on - 1.8);
   };
   if (mode === 'offset') {
-    if (k >= N) return { why: 'The end of a note\u2019s last phoneme follows the note: make the note longer or shorter' };
+    if (k >= N) return { why: 'The end of a note\'s last phoneme follows the note: make the note longer or shorter' };
     return { lo: k === 0 ? leftLimit() : R.at[k - 1] + P.MIN, hi: R.at[k + 1] - P.MIN };
   }
   if (mode === 'pos') {
@@ -383,7 +414,7 @@ P.edgeRange = (rows, r, k, mode, o) => {
     if (!R.edit) return { why: R.why || 'The phonemes of this note are not known here' };
     if (k < R.a) { const right = R.at[k + 1]; return { lo: right - R.base[k] * 1.8, hi: right - R.base[k] * 0.2 }; }
     if (k > R.b && k < N) { const right = R.at[k + 1]; return { lo: right - R.base[k] * 1.8, hi: right - R.base[k] * 0.2 }; }
-    return { why: 'Synthesizer V Studio 1 keeps the vowel where its note starts: drag a consonant\u2019s outer edge' };
+    return { why: 'Synthesizer V Studio 1 keeps the vowel where its note starts: drag a consonant\'s outer edge' };
   }
   return { why: '' };
 };
@@ -405,6 +436,7 @@ P.withAttrs = (attrs, ch) => {
 P.resetOne = (R, i, mode) => {
   const K = P.KEYS[mode], ch = {};
   if (!K) return ch;
+  if (R.from === 'none') { for (const k of timing(R.n.attrs, K)) ch[k] = null; return ch; } // (all of the word's: P.changed)
   if (mode === 'scale') ch['phD' + i] = null;
   else { ch[K.len + i] = null; if (i + 1 < R.syms.length || mode === 'pos') ch[K.len + (i + 1)] = null; }
   if (K.str) ch[K.str + i] = null;
@@ -417,6 +449,10 @@ const S = {
   rows: [], k: 1, hover: null, drag: null, last: null, tabEl: null, under: null, // (rows: the notes in sight as last drawn — what the pointer finds)
 };
 const HEADLESS = typeof document === 'undefined';
+/* ((1.1.15) the Studio look: the lane as the parameters' one is (studio-tlq-params.js) — its name at the left, blocks in the
+   track's color with round corners, the app's font, a close button; no tab row of its own */
+const ST = () => { try { return !HEADLESS && document.documentElement.classList.contains('studio'); } catch (e) { return false; } };
+const PadY = 9, StGap = 4, StStr = 36;
 const RowH = 24, StrH = 42, StrH2 = 34, TabH = 24; // CSS px: the phonemes' row, the strength under it (alone / under the parameters), the tabs
 const partNow = () => (UI && (UI.part || (UI.session && UI.session.part))) || null;
 const VE = () => (typeof window !== 'undefined' && window.MAPVocalEdit) || null;
@@ -439,7 +475,7 @@ function look() {
   L = L || {};
   // ((1.1.1, round 4) the editor's palette: the app's theme colors, its blue where a part has no color of its own (it
   // was Studio 2's green); without the editor (the tests): the app's dark theme)
-  return { part: L.part || '#7fb0e0', ink: L.ink || '#ecece6', muted: L.muted || '#9a9a93', block: L.surface || '#343432', blockHi: L.mute || '#4c4c49', sep: L.panel || '#1a1a18', lane: L.panel || '#1a1a18',
+  return { part: L.partLine || L.part || '#7fb0e0', ink: L.ink || '#ecece6', muted: L.muted || '#9a9a93', block: L.surface || '#343432', blockHi: L.mute || '#4c4c49', sep: L.panel || '#1a1a18', lane: L.panel || '#1a1a18',
     str: L.rowIn || '#2d2d2b', strLine: L.muted || '#9a9a93', bar: L.bar || '#383836', beat: L.beat || '#30302d', tabBg: L.panel || '#1a1a18', edge: L.line || '#3a3a36', play: L.play || '#7fb0e0', tip: L.panel || '#1a1a18', see: !!L.veil };
 }
 const redraw = () => { try { UI && UI.redraw && UI.redraw(); } catch (e) {} };
@@ -463,6 +499,7 @@ function rowsIn(p, a, b) {
 function geoOf(box, G) {
   const k = G.r || 1, lane = laneOpen(), m = P.modeOf(partNow()), str = !!P.STR[m];
   const x0 = isNum(G.x0) && G.x0 > box.x && G.x0 < box.x + box.w ? G.x0 : box.x + 46 * k;
+  if (ST()) { const y = box.y + PadY * k, h = RowH * k; return { k, x0, xr: box.x + box.w - closerW() * k, rowY: y, rowH: h, sY: y + h + StGap * k, sH: str ? StStr * k : 0, tabY: box.y + box.h, tabs: 0, str, mode: m, st: true }; }
   const rowY = box.y + 3 * k, rowH = RowH * k, sY = rowY + rowH + 2 * k, sH = str ? (lane ? StrH2 : StrH) * k - 4 * k : 0;
   const tabs = lane ? 0 : TabH * k;
   return { k, x0, xr: box.x + box.w, rowY, rowH, sY, sH, tabY: box.y + box.h - tabs, tabs, str, mode: m };
@@ -502,18 +539,19 @@ function hitOf(q, A, G) {
 }
 function hoverHints(h) {
   const p = partNow(), m = P.modeOf(p);
-  const base = ['Drag the edge between phonemes: Change their lengths', 'Double-click a phoneme: Reset it', m === 'scale' ? 'Drag the line under a phoneme: Its strength' : 'Drag the line under a vowel: Its strength'];
-  if (!m) return ['VoiSona keeps its phoneme timing its own way: change it in VoiSona\u2019s window'];
+  const base = ['Drag the edge between phonemes: Change their lengths', 'Double Click a phoneme: Reset it', m === 'scale' ? 'Drag the line under a phoneme: Its strength' : 'Drag the line under a vowel: Its strength'];
+  if (!m) return ['VoiSona keeps its phoneme timing its own way: change it in VoiSona\'s window'];
   if (!h || !S.rows[h.r]) return m === 'pos' ? base.slice(0, 2) : base;
   const R = S.rows[h.r];
   if (h.kind === 'phon' || h.kind === 'str') {
     const i = h.i, len = R.at[i + 1] - R.at[i], rt = P.ratio(R, i), ch = P.changed(R, i, m);
-    const words = ['\u201c' + R.syms[i] + '\u201d ' + ms(len) + (ch || Math.abs(rt - 1) > 0.02 ? ' (\u00d7' + rt.toFixed(2) + ' of ' + ms(R.def[i + 1] - R.def[i]) + ')' : ' (the singer\u2019s own)')];
+    const whole = R.from === 'none', words = ['\u201c' + R.syms[i] + '\u201d ' + ms(len) + ((ch && !whole) || Math.abs(rt - 1) > 0.02 ? ' (\u00d7' + rt.toFixed(2) + ' of ' + ms(R.def[i + 1] - R.def[i]) + ')' : ch ? ' (its phonemes were changed)' : ' (the singer\'s own)')];
     if (R.str && R.str[i] != null) words.push('Strength ' + (m === 'offset' ? (R.str[i] > 0 ? '+' : '') + R.str[i].toFixed(2) : '\u00d7' + R.str[i].toFixed(2)));
-    if (R.why) words.push(R.why); else words.push('Double-click: Reset this phoneme');
+    if (ch && whole) words.push('Double Click: Reset it');
+    if (R.why) words.push(R.why); else words.push('Double Click: Reset this phoneme');
     return words;
   }
-  if (h.kind === 'edge') { const g = P.edgeRange(S.rows, h.r, h.k, m, ctxOf(p)); return g.why ? [g.why] : ['Drag: Move this edge (Alt: finer)', 'Double-click a phoneme: Reset it']; }
+  if (h.kind === 'edge') { const g = P.edgeRange(S.rows, h.r, h.k, m, ctxOf(p)); return g.why ? [g.why] : ['Drag: Move this edge (Alt: finer)', 'Double Click a phoneme: Reset it']; }
   return base;
 }
 /* (1.1.1) the cursor over the lane (the editor sets its crosshair after our move: ours goes on after it) */
@@ -531,13 +569,35 @@ function isDouble(q, where) {
   S.last = yes ? null : { at: now, x: q.x, y: q.y, where };
   return yes;
 }
+/* Studio: the lane's close button, in a column of its own at the right end ((1.1.15) it lay on the notes' phonemes). With the
+   parameters open theirs is the one: the column comes and goes with them, 220 ms */
+const CLOSE_W = 44;
+const isOver = () => { try { return !!UI.panelOpen('params'); } catch (e) { return false; } };
+function closerW() {
+  const M = window.MAPMotion, to = S.x && !isOver() ? CLOSE_W : 0;
+  if (!M || !M.tween) return to;
+  const t = S.xw || (S.xw = M.tween({ value: to, manual: true }));
+  if (t.goal !== to) { if (M.live() && S.xOn) { t.to(to, 220, 'files'); if (typeof window.markLayout === 'function') window.markLayout(340); } else t.set(to); }
+  return t.at();
+}
+function closer() {
+  if (!ST() || S.x) return;
+  let host = null; try { host = UI.panelEl('phon'); } catch (e) {}
+  if (!host) return;
+  const b = S.x = document.createElement('button'); b.type = 'button'; b.className = 'tq-phon-x st-fade'; b.title = 'Close the phonemes'; b.setAttribute('aria-label', b.title);
+  b.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 6l8 8M14 6l-8 8"/></svg>';
+  for (const t of ['pointerdown', 'mousedown', 'dblclick']) b.addEventListener(t, e => e.stopPropagation());
+  b.addEventListener('click', e => { e.stopPropagation(); if (e && e.detail) b.blur(); try { UI.showPanel('phon', false); } catch (er) {} });
+  host.appendChild(b);
+  const g = document.createElement('div'); g.className = 'vp-grab'; g.title = 'Drag to move the phonemes over or under the notes'; host.appendChild(g); // ((1.1.15) studio-dock.js: the lane's own ground is its notes' phonemes
+}
 const panel = {
   id: 'phon', label: 'Phoneme Timing', place: 'Phoneme Timing',
-  title: 'Phoneme Timing: each note\u2019s phonemes along the time. Drag their edges',
-  icon: '<text x="12" y="17.5" text-anchor="middle" style="fill:currentColor;stroke:none;font:600 15px Georgia,\'Times New Roman\',serif">\u00e6</text>',
-  height() { const lane = laneOpen(), m = P.modeOf(partNow()), str = !!P.STR[m]; return 3 + RowH + 2 + (str ? (lane ? StrH2 : StrH) : m ? 6 : 22) + (lane ? 0 : TabH); }, // (VoiSona: a line saying why it is only shown)
+  title: 'Phoneme Timing: each note\'s phonemes along the time. Drag their edges',
+  icon: '<path d="M4.600 8.600C5.500 7.900 6.500 7.500 7.700 7.500c2.600 0 4.300 1.400 4.300 4.300M12 11.900H7.900c-2.300 0-3.700.900-3.700 2.500 0 1.500 1.200 2.500 3 2.500 2.800 0 4.800-1.800 4.800-5zM12 11.900h7.800c0-2.700-1.500-4.400-3.800-4.400-2.400 0-4 1.700-4 4.400 0 3 1.700 5 4.400 5 1.300 0 2.400-.4 3.100-1.200"/>', // (\u00e6, drawn in the bar's own line)
+  height() { const lane = laneOpen(), m = P.modeOf(partNow()), str = !!P.STR[m]; if (ST()) return 2 * PadY + RowH + (str ? StGap + StStr : m ? 0 : 20); return 3 + RowH + 2 + (str ? (lane ? StrH2 : StrH) : m ? 6 : 22) + (lane ? 0 : TabH); }, // (VoiSona: a line saying why it is only shown)
   hints: () => hoverHints(S.hover),
-  show(on) { if (!on) { S.drag = S.hover = null; S.rows = []; hint('', []); } syncTab(); },
+  show(on) { if (on) closer(); if (!on) { S.xOn = false; S.drag = S.hover = null; S.rows = []; hint('', []); } syncTab(); },
   down(e, at, box) {
     const G = UI && UI.G, p = partNow(); if (!G || !p) return;
     const A = geoOf(box, G), q = { x: at.x, y: at.y }, h = hitOf(q, A, G), m = A.mode;
@@ -552,7 +612,7 @@ const panel = {
       S.drag = { kind: 'edge', id: R.n.id, r: h.r, k: h.k, lo: g.lo, hi: g.hi, x0: q.x, s0: R.at[h.k], s: R.at[h.k], moved: false };
       return;
     }
-    if (h.kind === 'phon' && dbl) { const R = S.rows[h.r]; if (R.edit || h.i === 0) apply(R.n.id, P.resetOne(R, h.i, m), 'Reset the phoneme'); return; }
+    if (h.kind === 'phon' && dbl) { const R = S.rows[h.r]; if (R.edit || h.i === 0) apply(R.n.id, P.resetOne(R, h.i, m), R.from === 'none' ? 'Reset the word\'s phonemes' : 'Reset the phoneme'); return; }
     if (h.kind === 'str') {
       const R = S.rows[h.r], K = P.KEYS[m], St = P.STR[m];
       if (dbl) { apply(R.n.id, { [K.str + h.i]: null }, 'Reset the strength'); return; }
@@ -593,7 +653,10 @@ const panel = {
   },
   leave() { if (!S.drag) { S.hover = null; hint('', []); redraw(); } },
   cancel() { if (S.drag) { S.drag = null; redraw(); } },
-  paint(ctx, box, G) { try { paintLane(ctx, box, G); } catch (e) {} },
+  paint(ctx, box, G) {
+    try { paintLane(ctx, box, G); } catch (e) {}
+    if (S.hover) hint('Phoneme Timing', hoverHints(S.hover)); // ((1.1.15) the status bar says what the lane shows: also while a strength is dragged, after the edit and after its undo (it kept the value from before)
+  },
 };
 /* our own tabs (the parameter panel closed): "Pitch Deviation/Loudness" opens it, "æ Phoneme Timing" × closes ours */
 function tabGeo(A, box) {
@@ -611,7 +674,8 @@ function paintLane(ctx, box, G) {
   syncTab();
   ctx.save();
   if (!C.see) { ctx.fillStyle = C.lane; ctx.fillRect(box.x, box.y + lw, box.w, box.h - lw); } // ((1.1.1, round 4) in the editor the lane is see-through: the editor laid its thin veil over the roll's ground and the singer's portrait already — no ground of our own over it)
-  const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+  let FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+  if (A.st) { closer(); if (S.x && S.x.hidden !== isOver()) S.x.hidden = isOver(); S.xOn = true; return paintStudio(ctx, box, G, p, C, A); }
   // the left column, under the keyboard: Studio 2's "æ"
   ctx.fillStyle = C.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.font = '600 ' + (15 * k) + 'px Georgia, "Times New Roman", serif';
@@ -627,7 +691,7 @@ function paintLane(ctx, box, G) {
   if (d && dRow) { // (while dragging: the lane as it will be)
     const ch = d.kind === 'edge' ? (() => { const v = P.edgeValue(dRow, d.k, d.s, m, ctxOf(p)); return v ? { [v.key]: v.value } : {}; })() : { [P.KEYS[m].str + d.i]: Math.abs(d.v - P.STR[m].def) < 0.005 ? null : d.v };
     const ns = p.notes.map(n => (n.id === d.id ? Object.assign({}, n, { attrs: P.withAttrs(n.attrs, ch) }) : n));
-    const rows2 = P.layout(ns, S.rows[0].j, S.rows[S.rows.length - 1].j, ctxOf(Object.assign({}, p, { notes: ns })));
+    const rows2 = P.layout(ns, S.rows[0].j, S.rows[S.rows.length - 1].j, Object.assign(ctxOf(p), { notes: ns }));
     if (rows2.length === S.rows.length) S.rows = rows2;
   }
   const fs = Math.round(11 * k * 10) / 10;
@@ -655,7 +719,7 @@ function paintLane(ctx, box, G) {
         ctx.textAlign = w > wOf(tx) + 8 * k ? 'center' : 'left';
         ctx.fillText(tx, ctx.textAlign === 'center' ? (xa + xb) / 2 : xa + 2 * k, A.rowY + A.rowH / 2 + 0.5 * k);
         // its length against the singer's own, when changed and there is room
-        if ((ch || Math.abs(rt - 1) > 0.02) && w > wOf(tx) + 44 * k) { ctx.font = '400 ' + (fs * 0.85) + 'px ' + FONT; ctx.fillStyle = C.part; ctx.textAlign = 'right'; ctx.fillText('\u00d7' + rt.toFixed(2), xb - 3 * k, A.rowY + A.rowH / 2 + 0.5 * k); ctx.font = '400 ' + fs + 'px ' + FONT; }
+        if (((ch && R.from !== 'none') || Math.abs(rt - 1) > 0.02) && w > wOf(tx) + 44 * k) { ctx.font = '400 ' + (fs * 0.85) + 'px ' + FONT; ctx.fillStyle = C.part; ctx.textAlign = 'right'; ctx.fillText('\u00d7' + rt.toFixed(2), xb - 3 * k, A.rowY + A.rowH / 2 + 0.5 * k); ctx.font = '400 ' + fs + 'px ' + FONT; }
       }
       // the strength: a line across the phoneme (up: stronger), the part under it filled when it is changed
       if (A.str && R.str && R.str[i] != null) {
@@ -680,9 +744,72 @@ function paintLane(ctx, box, G) {
     ctx.globalAlpha = 1; ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.fillText(txt, xb + 7 * k, yb + 9 * k + 0.5 * k);
   }
   // VoiSona: shown, not changed here
-  if (!m) { ctx.font = '400 ' + fs + 'px ' + FONT; ctx.fillStyle = C.muted; ctx.textAlign = 'left'; ctx.fillText('Phoneme timing here is for Synthesizer V and VOCALOID voices: VoiSona keeps its own (change it in VoiSona\u2019s window)', A.x0 + 10 * k, A.sY + 10 * k); }
+  if (!m) { ctx.font = '400 ' + fs + 'px ' + FONT; ctx.fillStyle = C.muted; ctx.textAlign = 'left'; ctx.fillText('Phoneme timing here is for Synthesizer V and VOCALOID voices: VoiSona keeps its own (change it in VoiSona\'s window)', A.x0 + 10 * k, A.sY + 10 * k); }
   // the playhead, as on the roll
   if (isNum(G.playX)) { ctx.globalAlpha = 0.85; ctx.fillStyle = C.play; ctx.fillRect(Math.round(G.playX), box.y + lw, lw, (A.tabs ? A.tabY : box.y + box.h) - box.y - lw); ctx.globalAlpha = 1; }
+  ctx.restore();
+}
+/* the Studio look (ST) */
+function paintStudio(ctx, box, G, p, C, A) {
+  const k = A.k, lw = Math.max(1, Math.round(k)), type = getComputedStyle(document.documentElement).getPropertyValue('--st-type').trim() || 'system-ui, sans-serif';
+  const pure = UI.pure || {}, mix = typeof pure.mix === 'function' ? pure.mix : (a => a), font = (w, s) => { ctx.font = w + ' ' + Math.round(s * k * 10) / 10 + 'px ' + type; };
+  const round = (x, y, w, h, r) => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); };
+  const base = mix(C.lane, C.part, 0.32), baseHi = mix(C.lane, C.part, 0.5), plain = mix(C.lane, C.ink, 0.1), plainHi = mix(C.lane, C.ink, 0.18), track = mix(C.lane, C.ink, 0.045);
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'right'; ctx.fillStyle = C.muted; font(500, 11);
+  if (A.x0 - box.x > 60 * k) { ctx.fillText('Phonemes', A.x0 - 9 * k, A.rowY + A.rowH / 2 + 0.5 * k); if (A.sH) ctx.fillText('Strength', A.x0 - 9 * k, A.sY + A.sH / 2 + 0.5 * k); }
+  if (A.xr < box.x + box.w - 1) { ctx.fillStyle = C.bar; ctx.fillRect(Math.round(A.xr), box.y + lw, lw, box.h - lw); }
+  ctx.beginPath(); ctx.rect(A.x0, box.y, A.xr - A.x0, box.h); ctx.clip();
+  try { for (const ln of UI.lines(UI.G)) if (ln.k < 2) { ctx.fillStyle = ln.k === 0 ? C.bar : C.beat; ctx.fillRect(ln.x, box.y + lw, lw, box.h - lw); } } catch (e) {}
+  if (!p) { ctx.restore(); return; }
+  const m = A.mode;
+  S.rows = rowsIn(p, secAtX(G, A.x0), secAtX(G, A.xr));
+  const d = S.drag, dRow = d ? S.rows.find(R => R.n.id === d.id) : null;
+  if (d && dRow) { // (while dragging: the lane as it will be)
+    const ch = d.kind === 'edge' ? (() => { const v = P.edgeValue(dRow, d.k, d.s, m, ctxOf(p)); return v ? { [v.key]: v.value } : {}; })() : { [P.KEYS[m].str + d.i]: Math.abs(d.v - P.STR[m].def) < 0.005 ? null : d.v };
+    const ns = p.notes.map(n => (n.id === d.id ? Object.assign({}, n, { attrs: P.withAttrs(n.attrs, ch) }) : n));
+    const rows2 = P.layout(ns, S.rows[0].j, S.rows[S.rows.length - 1].j, Object.assign(ctxOf(p), { notes: ns }));
+    if (rows2.length === S.rows.length) S.rows = rows2;
+  }
+  const hov = S.hover, gap = Math.max(1, 1.5 * k), r0 = 5 * k, wOf = t => ctx.measureText(t).width;
+  S.rows.forEach((R, r) => {
+    const N = R.syms.length, x0 = xOfSec(G, R.at[0]), x1 = xOfSec(G, R.at[N]);
+    if (x1 < A.x0 || x0 > A.xr) return;
+    const known = R.from !== 'none', dim = R.hold ? 0.5 : 1;
+    for (let i = 0; i < N; i++) {
+      const xa = xOfSec(G, R.at[i]), xb = xOfSec(G, R.at[i + 1]) - gap, w = xb - xa, on = hov && hov.r === r && hov.i === i; if (w <= 0) continue;
+      const lone = Math.min(r0, w / 2), ch = P.changed(R, i, m), rt = P.ratio(R, i);
+      ctx.globalAlpha = dim; ctx.fillStyle = known ? (on ? baseHi : base) : on ? plainHi : plain;
+      round(xa, A.rowY, w, A.rowH, [i ? Math.min(lone, 2 * k) : lone, i < N - 1 ? Math.min(lone, 2 * k) : lone, i < N - 1 ? Math.min(lone, 2 * k) : lone, i ? Math.min(lone, 2 * k) : lone]); ctx.fill();
+      if (ch) { ctx.fillStyle = C.part; ctx.fillRect(xa, A.rowY + A.rowH - 2 * k, w, 2 * k); } // (changed by hand: a line in the track's color under it)
+      if (w > 7 * k) {
+        font(known ? 540 : 480, 11.5); ctx.fillStyle = known ? C.ink : C.muted;
+        const t = String(R.syms[i]); let tx = t; if (wOf(tx) > w - 4 * k) { while (tx.length > 1 && wOf(tx + '\u2026') > w - 4 * k) tx = tx.slice(0, -1); tx = tx.length < t.length ? tx + '\u2026' : tx; }
+        const tw = wOf(tx), mid = w > tw + 8 * k; ctx.textAlign = mid ? 'center' : 'left';
+        ctx.fillText(tx, mid ? (xa + xb) / 2 : xa + 2 * k, A.rowY + A.rowH / 2 + 0.5 * k);
+        if (((ch && known) || Math.abs(rt - 1) > 0.02) && w > tw + 48 * k) { font(500, 10); ctx.fillStyle = C.muted; ctx.textAlign = 'right'; ctx.fillText('\u00d7' + rt.toFixed(2), xb - 5 * k, A.rowY + A.rowH / 2 + 0.5 * k); }
+      }
+      if (A.str && R.str && R.str[i] != null) { // the strength: filled up to it, stronger up
+        const St = P.STR[m], v = R.str[i], y = A.sY + 2 * k + (St.max - v) / (St.max - St.min) * (A.sH - 4 * k), changed = Math.abs(v - St.def) > 0.004;
+        ctx.save(); round(xa, A.sY, w, A.sH, lone); ctx.clip();
+        ctx.fillStyle = track; ctx.fillRect(xa, A.sY, w, A.sH);
+        ctx.fillStyle = changed || on ? baseHi : base; ctx.globalAlpha = dim * (changed || on ? 0.9 : 0.6); ctx.fillRect(xa, y, w, A.sY + A.sH - y);
+        ctx.globalAlpha = dim; ctx.fillStyle = C.part; ctx.fillRect(xa, Math.round(y - k), w, 2 * k);
+        ctx.restore();
+      }
+    }
+    ctx.globalAlpha = 1;
+  });
+  const E = d && d.kind === 'edge' ? S.rows.find(R => R.n.id === d.id) : hov && hov.kind === 'edge' ? S.rows[hov.r] : null, Ek = d && d.kind === 'edge' ? d.k : hov ? hov.k : 0;
+  if (E && E.at[Ek] != null) { const x = xOfSec(G, E.at[Ek]) - gap / 2; ctx.fillStyle = C.ink; round(x - 1.25 * k, A.rowY - 2 * k, 2.5 * k, A.rowH + 4 * k, 1.25 * k); ctx.fill(); }
+  const hv = d && dRow ? { kind: d.kind === 'edge' ? 'phon' : 'str', r: S.rows.findIndex(R => R.n.id === d.id), i: d.kind === 'edge' ? Math.max(0, Math.min(dRow.syms.length - 1, d.k)) : d.i } : hov;
+  if (hv && (hv.kind === 'phon' || hv.kind === 'str') && S.rows[hv.r]) {
+    const R = S.rows[hv.r], i = hv.i, s = R.str && R.str[i] != null ? R.str[i] : null, txt = R.syms[i] + '   ' + ms(R.at[i + 1] - R.at[i]) + (s != null ? '   strength ' + (m === 'offset' ? (s > 0 ? '+' : '') + s.toFixed(2) : '\u00d7' + s.toFixed(2)) : '');
+    font(540, 11); const tw = wOf(txt) + 16 * k, h = 21 * k, xb = Math.min(A.xr - tw - 6 * k, Math.max(A.x0 + 4 * k, xOfSec(G, R.at[i + 1]) + 8 * k)), yb = A.str ? A.sY + (A.sH - h) / 2 : A.rowY + (A.rowH - h) / 2;
+    ctx.globalAlpha = 0.95; ctx.fillStyle = C.block; round(xb, yb, tw, h, 6 * k); ctx.fill();
+    ctx.globalAlpha = 1; ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.fillText(txt, xb + 8 * k, yb + h / 2 + 0.5 * k);
+  }
+  if (!m) { font(480, 11.5); ctx.fillStyle = C.muted; ctx.textAlign = 'left'; ctx.fillText('Phoneme timing here is for Synthesizer V and VOCALOID voices: VoiSona keeps its own (change it in VoiSona\'s window)', A.x0 + 10 * k, A.sY + 8 * k); }
+  if (isNum(G.playX)) { ctx.fillStyle = C.play; ctx.fillRect(Math.round(G.playX), box.y + lw, lw, box.h - lw); }
   ctx.restore();
 }
 function paintTabs(ctx, box, A, C, FONT) {
@@ -693,7 +820,7 @@ function paintTabs(ctx, box, A, C, FONT) {
   const cy = T.y + T.h / 2;
   // "∿ Pitch Deviation/Loudness" (not shown: gray) — a small wave drawn, then the words
   ctx.strokeStyle = C.muted; ctx.lineWidth = 1.3 * k; ctx.beginPath(); ctx.moveTo(T.a.x + 1 * k, cy + 2 * k); ctx.bezierCurveTo(T.a.x + 5 * k, cy - 7 * k, T.a.x + 8 * k, cy - 6 * k, T.a.x + 10 * k, cy); ctx.bezierCurveTo(T.a.x + 12 * k, cy + 5 * k, T.a.x + 14 * k, cy + 3 * k, T.a.x + 16 * k, cy - 3 * k); ctx.stroke();
-  ctx.font = '400 ' + fs + 'px ' + FONT; ctx.fillStyle = C.muted; ctx.fillText('Pitch Deviation/Loudness', T.a.x + 22 * k, cy + 0.5 * k);
+  ctx.font = '400 ' + fs + 'px ' + FONT; ctx.fillStyle = C.muted; ctx.fillText('Pitch deviation/Loudness', T.a.x + 22 * k, cy + 0.5 * k);
   ctx.font = '600 ' + (14 * k) + 'px Georgia, "Times New Roman", serif'; ctx.fillStyle = C.ink; ctx.fillText('\u00e6', T.b.x, cy + 0.5 * k);
   ctx.font = '600 ' + fs + 'px ' + FONT; ctx.fillText('Phoneme Timing', T.b.x + 16 * k, cy + 0.5 * k);
   ctx.font = '400 ' + (13 * k) + 'px ' + FONT; ctx.fillStyle = C.muted; ctx.textAlign = 'center'; ctx.fillText('\u00d7', T.close.x + T.close.w / 2, cy);
@@ -708,10 +835,10 @@ function syncTab() {
   if (!t) {
     t = S.tabEl = document.createElement('span'); t.className = 'vc-tab vp-tab'; t.setAttribute('role', 'tab');
     const ae = document.createElement('span'); ae.textContent = '\u00e6'; ae.setAttribute('aria-hidden', 'true'); ae.style.cssText = 'font:600 14px Georgia,"Times New Roman",serif;color:inherit';
-    const nb = document.createElement('button'); nb.type = 'button'; nb.className = 'vc-tn'; nb.textContent = 'Phoneme Timing'; nb.title = 'Phoneme Timing: show or hide the phonemes\u2019 lane';
-    nb.addEventListener('click', () => { nb.blur(); toggle(); });
+    const nb = document.createElement('button'); nb.type = 'button'; nb.className = 'vc-tn'; nb.textContent = 'Phoneme Timing'; nb.title = 'Phoneme Timing: show or hide the phonemes\' lane';
+    nb.addEventListener('click', e => { if (e && e.detail) nb.blur(); toggle(); });
     const xb = document.createElement('button'); xb.type = 'button'; xb.className = 'vc-tx'; xb.textContent = '\u00d7'; xb.title = 'Close the Phoneme Timing lane'; xb.setAttribute('aria-label', 'Close the Phoneme Timing lane');
-    xb.addEventListener('click', () => { xb.blur(); try { UI.showPanel('phon', false); } catch (e) {} });
+    xb.addEventListener('click', e => { if (e && e.detail) xb.blur(); try { UI.showPanel('phon', false); } catch (e) {} });
     t.append(ae, nb, xb);
   }
   const open = isOpen();

@@ -20,7 +20,7 @@
      everything is off.
    (1.1.1, voice) The voice list opens as a popup beside this column (voicepicker.js's side popup: MAPVocalUI.pickSide),
    not over the whole screen, as Studio 2's does.
-   A part with no singer (a score's part): where the app can make vocal tracks, Select a Voice… — (1.1.1) the voice
+   A part with no singer (a score's part): where the app can make vocal tracks, Select a voice… — (1.1.1) the voice
    picked sings THAT part: its notes become the voice's vocal track (MAPVocalUI.newVocal({ part: true })); where it can't — a
    browser, no plugins — the panel is a PREVIEW, and says so: a made-up voice (MAPVoiceCatalog.standIn(), else this
    file's own), made-up settings, kept only while the page is open; nothing sings them. So the panel can be looked at
@@ -106,7 +106,7 @@ P.standDefs = voice => {
   if (styles.length) out.push({ id: 'style', label: 'Style', kind: 'choice', section: 'Style', def: styles[0].id, choices: styles.map(s => ({ value: s.id, label: s.name })) });
   out.push(num('loudness', 'Loudness', 'Parameters', -12, 12, 0, 'dB', 0.1, 'loudness'), num('tension', 'Tension', 'Parameters', -1, 1, 0, '', 0.01, 'tension'), num('breath', 'Breathiness', 'Parameters', -1, 1, 0, '', 0.01, 'breathiness'),
     num('gender', 'Gender', 'Parameters', -1, 1, 0, '', 0.01, 'gender'), num('tone', 'Tone shift', 'Parameters', -600, 600, 0, 'cents', 10, 'tone'));
-  if (sv) out.push(num('pitchShift', 'Pitch Shift', 'Tuning', -50, 50, 0, 'cents', 1), num('keyShift', 'Key Shift', 'Tuning', -12, 12, 0, 'st', 1));
+  if (sv) out.push(num('pitchShift', 'Pitch shift', 'Tuning', -50, 50, 0, 'cents', 1), num('keyShift', 'Key shift', 'Tuning', -12, 12, 0, 'st', 1));
   out.push({ id: 'smooth', label: 'Smooth joins', kind: 'bool', section: 'Parameters', def: true }, { id: 'memo', label: 'Note to yourself', kind: 'text', section: 'Parameters', def: '' });
   return out;
 };
@@ -133,11 +133,12 @@ P.shown = (d, vals) => {
 };
 /* what makes the panel's controls anew when it changes: whose they are and which settings there are */
 P.sig = (who, voice, defs) => { try { return JSON.stringify([who, voice ? [voice.engine, voice.id == null ? '' : voice.id, voice.name] : null, (defs || []).map(d => [d.id, d.label, d.section || '', d.common || '', P.kindOf(d), d.min, d.max, d.step, d.unit, (d.choices || []).map(c => [c.value, c.label])])]); } catch (e) { return String(Math.random()); } };
-P.voiceLine = (v, engine) => [engine || '', v && v.vendor ? String(v.vendor) : '', ((v && Array.isArray(v.languages) ? v.languages : []).map(P.langName).filter(Boolean)).join(', ')].filter(Boolean).join(', ');
+P.voiceLines = (v, engine) => [[engine || '', v && v.vendor ? String(v.vendor) : ''].filter(Boolean).join(', '), ((v && Array.isArray(v.languages) ? v.languages : []).map(P.langName).filter(Boolean)).join(', ')].filter(Boolean); // (the program and its maker; the languages: a line each in the Studio's side bar)
+P.voiceLine = (v, engine) => P.voiceLines(v, engine).join(', ');
 
 /* ===================================================================== the page ==================================== */
 const W = () => (typeof window !== 'undefined' ? window : {});
-const S = { ui: null, api: null, root: null, sig: '', subs: new Set(), rows: new Map(), pend: new Map(), busy: false, open: false, stand: { voice: new Map(), vals: new Map() }, el: {}, err: '',
+const S = { ui: null, api: null, root: null, sig: '', subs: new Set(), rows: new Map(), pend: new Map(), want: new Map(), busy: false, open: false, stand: { voice: new Map(), vals: new Map() }, el: {}, err: '',
   presetNow: new Map() }; // ((1.1.1, singer) presetNow: voice key → the preset picked last)
 const pipe = () => W().MAPVocalPipe || null;
 const cat = () => W().MAPVoiceCatalog || null;
@@ -240,7 +241,7 @@ function missingNote(v) {
   if (eng === 'synthv') { let acct = null; try { acct = C && typeof C.info === 'function' ? (C.info() || {}).sv2Account || null : null; } catch (e) { acct = null; } if (!acct) return ''; }
   const ended = x => (typeof pure.expiredV === 'function' ? pure.expiredV(x) : false);
   if (list.some(x => x && !(x.plugin && x.plugin.installed === false) && x.found !== false && !ended(x) && pure.same(x, v))) return '';
-  return '“' + String(v.name) + '” isn’t installed on this computer, so this part may not sing. Click the voice above to pick another: the closest come first.';
+  return '“' + String(v.name) + '” isn\'t installed on this computer, so this part may not sing. Pick another: the closest come first.';
 }
 
 /* ---- the panel's own elements ((1.0.29, side panels) in the editor's side column, made of its kit: MAPVocalUI.side.kit) ---- */
@@ -267,12 +268,12 @@ function styles() {
     '.vp .vp-dd{width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);flex:none;margin-right:4px}',
     '.vp .vp-line{color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.vp .vp-line:empty{display:none}',
-    '.vp .vp-warn{margin:0;padding:5px 8px;border-radius:6px;color:var(--fg);background:color-mix(in srgb,#d9a514 22%,var(--surface));border:1px solid color-mix(in srgb,#d9a514 45%,var(--line));font-size:11.5px}',
+    '.vp .vp-warn{margin:0;padding:5px 8px;border-radius:6px;color:var(--fg);background:color-mix(in srgb,#d9a514 22%,var(--surface));border:1px solid color-mix(in srgb,#d9a514 45%,var(--line));font-size:11.5px}.vp .vp-warn[hidden]{display:none}',
     '.vp .vp-msg{margin:0;color:var(--muted);font-size:11.5px}',
     '.vp .vp-msg b{color:var(--fg);font-weight:600}',
     '.vp .vp-two{display:flex;gap:6px}.vp .vp-two>*{flex:1 1 0;min-width:0}',
     '.vp .vp-mode{display:flex;align-items:flex-end;gap:6px}.vp .vp-mode>.vs-row{flex:1 1 auto}',
-    '.vp .vp-plus{width:18px;height:18px;padding:0;border:1px solid var(--line);box-sizing:border-box;border-radius:4px;background:var(--surface);color:var(--muted);font:inherit;line-height:1;cursor:pointer;flex:none}.vp .vp-plus:hover{border-color:var(--accent);color:var(--fg)}',
+    '.vp .vp-plus{width:18px;height:18px;padding:0;border:1px solid var(--line);box-sizing:border-box;border-radius:4px;background:var(--surface);color:var(--muted);font:inherit;line-height:1;cursor:pointer;flex:none}.vp .vp-plus svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}.vp .vp-plus[aria-expanded=true] path:not(:first-child){display:none}.vp .vp-plus:hover{border-color:var(--accent);color:var(--fg)}',
     '.vp .vp-subs{display:flex;flex-direction:column;gap:9px;padding-left:12px;border-left:1px solid var(--line)}.vp .vp-subs[hidden]{display:none}',
     '.vp .vp-ask{display:flex;gap:4px}.vp .vp-ask[hidden]{display:none}.vp .vp-ask input{flex:1 1 auto;min-width:0;height:22px;padding:0 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg);font:inherit;-webkit-user-select:text;user-select:text}.vp .vp-ask .vs-btn{flex:none}', // ((1.1.1, singer) a new preset's name)
     '.vp .vp-seat{display:block;width:100%;height:64px;border-radius:6px;background:var(--surface);border:1px solid var(--line);box-sizing:border-box;color:var(--accent)}.vp .vp-seat.off{color:color-mix(in srgb,var(--muted) 55%,transparent)}', // ((1.1.1, singer) Unison's picture)
@@ -352,7 +353,7 @@ async function changeVoice() {
   if (!v) return;
   if (A.mode === 'preview') { S.stand.voice.set(A.key, v); S.stand.vals.delete(A.key); render(); return; }
   const p = pipe();
-  if (!p || typeof p.setVoice !== 'function') { S.ui.say('The voice can’t be changed here', 4000); return; }
+  if (!p || typeof p.setVoice !== 'function') { S.ui.say('The voice can\'t be changed here', 4000); return; }
   // ((1.1.5, solid round 3) VOCALOID7 asks — in its own words — whether the style goes with the voice where the track's
   // style was edited or is not the old voice's default (its "Replace if Default Style, Ask Otherwise"; vefmt-v7.js
   // styleAsk). Asked here the same; the answer goes on to the singer (o.style 'replace' | 'keep'). No question (another
@@ -365,7 +366,7 @@ async function changeVoice() {
   S.busy = true; S.err = '';
   render();
   try { const job = p.setVoice(A.id, A.key, v, o); await (S.ui.during ? S.ui.during(job) : job); }
-  catch (e) { S.ui.say(words(e, 'Couldn’t change the voice'), 5000); }
+  catch (e) { S.ui.say(words(e, 'Couldn\'t change the voice'), 5000); }
   S.busy = false;
   stale();
   render();
@@ -382,7 +383,7 @@ function askGoes(A, v, p) {
 /* … its words (pluginui.js says the same): the track goes */
 function goesWords(label, v, g) {
   const who = String(g.plugin || 'The singer').replace(/\s+VSTi$/i, '');
-  return who + ' runs once and is on “' + (g.into || 'another track') + '”: this track’s notes go there as a track of its own, sung by ' + String(v.name || 'this voice') + ', and “' + String(label || 'this track') + '” goes from the song. This can’t be undone.';
+  return who + ' runs once and is on “' + (g.into || 'another track') + '”: this track\'s notes go there as a track of its own, sung by ' + String(v.name || 'this voice') + ', and “' + String(label || 'this track') + '” goes from the song. This can\'t be undone.';
 }
 /* ((1.1.5, solid round 3) would the part's singer ask about its style on this change of voice? (the format's own
    styleAsk(state, partKey, voice): VOCALOID7's — a voice of the same singer only) */
@@ -401,7 +402,7 @@ function askStyle(A, v) {
   const f = fmt(A.kind);
   return new Promise(res => sure(String((f && f.label) || 'Change voice') + ': ' + String(v.name || 'the voice'), STYLE_ASK.words, STYLE_ASK.yes, () => res('replace'), { label: STYLE_ASK.no, fn: () => res('keep') }));
 }
-// ((1.1.1, voice) Select a Voice… on a score's part: the voice picked sings THIS part — its notes become that voice's
+// ((1.1.1, voice) Select a voice… on a score's part: the voice picked sings THIS part — its notes become that voice's
 // vocal track (MAPVocalUI.newVocal({ part: true })), no empty track is made)
 /* ((1.1.1) the user's "make the banner icons fit by expanding the icon size for those with the banner icons": a voice whose
    icon is wide (a VOCALOID voice's installer banner, 600 × 324) gets a box as wide as its picture, the same height —
@@ -433,10 +434,22 @@ function restore(A, before) {
   try { now = (p && typeof p.voiceParams === 'function' ? p.voiceParams(A.id, A.key) : null) || {}; } catch (e) { now = {}; }
   for (const id of Object.keys(before)) if (!sameV(now[id], before[id])) diff[id] = before[id];
   if (!Object.keys(diff).length || !p || typeof p.setVoiceParams !== 'function') return;
-  let job = null;
-  try { job = p.setVoiceParams(A.id, A.key, diff); } catch (e) { job = Promise.reject(e); }
-  Promise.resolve(job).then(() => { stale(); render(); }, e => { if (S.ui) S.ui.say(words(e, 'Couldn’t undo that voice setting'), 5000); stale(); render(); });
+  going(A, diff, 'Couldn\'t undo that voice setting');
   render();
+}
+/* ((1.1.15) values on their way into the singer: while they are, the panel shows THEM (S.want, render), not what the singer
+   still holds — a slider let go went back to its old place, and forth again once the singer had answered */
+function going(A, values, fail) {
+  const p = pipe(), ids = Object.keys(values);
+  for (const id of ids) { S.want.set(id, values[id]); S.pend.set(id, (S.pend.get(id) || 0) + 1); mark(S.rows.get(id), id); }
+  const want = S.want, pend = S.pend;
+  let job = null;
+  try { job = p.setVoiceParams(A.id, A.key, Object.assign({}, values)); } catch (e) { job = Promise.reject(e); }
+  Promise.resolve(job).then(() => null, e => { if (S.ui) S.ui.say(words(e, fail), 5000); }).then(() => {
+    for (const id of ids) { const n = Math.max(0, (pend.get(id) || 1) - 1); pend.set(id, n); if (!n) want.delete(id); }
+    stale();
+    render();
+  });
 }
 function send(A, d, v, again) {
   if (!again && (A.mode === 'real' || A.mode === 'preview')) remember(A, d.label || d.id, () => send(A, d, v, true)); // ((1.1.1, singer) again: Redo — the step is there already)
@@ -448,15 +461,7 @@ function send(A, d, v, again) {
     return;
   }
   if (A.mode !== 'real') return;
-  const p = pipe(), n = (S.pend.get(d.id) || 0) + 1;
-  S.pend.set(d.id, n); mark(row, d.id);
-  let job = null;
-  try { job = p.setVoiceParams(A.id, A.key, { [d.id]: v }); } catch (e) { job = Promise.reject(e); }
-  Promise.resolve(job).then(() => null, e => { if (S.ui) S.ui.say(words(e, 'Couldn’t change ' + (d.label || 'that setting')), 5000); }).then(() => {
-    S.pend.set(d.id, Math.max(0, (S.pend.get(d.id) || 1) - 1));
-    stale();
-    render();
-  });
+  going(A, { [d.id]: v }, 'Couldn\'t change ' + (d.label || 'that setting'));
 }
 function mark(row, id) { if (row && row.el) row.el.classList.toggle('vs-pend', (S.pend.get(id) || 0) > 0); }
 /* the picture drawn with the values the panel shows (render keeps them in S.seatF) — or as a slider being dragged has them */
@@ -485,7 +490,7 @@ function seatBox() {
   } };
 }
 
-/* ---- (1.1.1, singer) PRESETS (see P.presetDefs): the Preset list under the voice, and Save as New… / Save / Delete / Reset ---- */
+/* ---- (1.1.1, singer) PRESETS (see P.presetDefs): the Preset list under the voice, and Save as… / Save / Delete / Reset ---- */
 const PKEY = 'map-voice-presets';
 function pstore() { try { const L = W().localStorage, t = L ? L.getItem(PKEY) : null, o = t ? JSON.parse(t) : {}; return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
 function pstoreSet(o) { try { const L = W().localStorage; if (!L) return false; L.setItem(PKEY, JSON.stringify(o)); return true; } catch (e) { return false; } }
@@ -496,45 +501,77 @@ function sendAll(A, values, label, again) {
   if (!again && (A.mode === 'real' || A.mode === 'preview')) remember(A, label, () => sendAll(A, values, label, true));
   if (A.mode === 'preview') { S.stand.vals.set(A.key, Object.assign({}, S.stand.vals.get(A.key), values)); render(); return; }
   if (A.mode !== 'real') return;
-  const p = pipe(), ids = Object.keys(values);
-  for (const id of ids) { S.pend.set(id, (S.pend.get(id) || 0) + 1); mark(S.rows.get(id), id); }
-  let job = null;
-  try { job = p.setVoiceParams(A.id, A.key, Object.assign({}, values)); } catch (e) { job = Promise.reject(e); }
-  Promise.resolve(job).then(() => null, e => { if (S.ui) S.ui.say(words(e, 'Couldn’t change the voice’s settings'), 5000); }).then(() => {
-    for (const id of ids) S.pend.set(id, Math.max(0, (S.pend.get(id) || 1) - 1));
-    stale();
-    render();
-  });
+  going(A, values, 'Couldn\'t change the voice\'s settings');
 }
-function presetRow(host, A) {
-  const K = KIT(), R = S.el.pre = { sig: '' };
+/* The row: the list, Save, Save as…, Delete, Reset, and the new preset's name in place. ((1.1.15) one builder for this panel
+   and Properties' Preset card (API presets.row): they were two, in another order, with other words, and only one of them
+   had OK and Cancel). o: { bare: no name over the list (the card has it), after(): something was done } → R; R.fill = presetFill */
+function presetRow(host, A, o) {
+  const K = KIT(), R = { sig: '' }, after = (o && o.after) || (() => {});
   const live = () => { const A2 = about(); return A2.who === A.who ? A2 : null; };
+  const act = f => () => { const A2 = live(); if (A2) f(A2); after(); };
   // ((1.1.5, wf-ui) "Default" picked: the voice's default settings, as Reset makes them (what the list shows after a Reset) —
   // it did nothing, and the list went back to the preset's name)
-  R.sel = K.choice({ id: '~preset', label: 'Preset', choices: [{ value: '', label: 'Default' }] }, { scope: 'vp', change: v => { const A2 = live(); if (!A2) return; if (v) presetLoad(A2, String(v)); else presetReset(A2); } });
+  R.sel = K.choice({ id: '~preset', label: o && o.bare ? '' : 'Preset', title: 'Preset', choices: [{ value: '', label: 'Default' }] }, { scope: o && o.bare ? 'tp' : 'vp', change: v => act(A2 => (v ? presetLoad(A2, String(v)) : presetReset(A2)))() });
   host.appendChild(R.sel.el);
-  const row = mk('div', 'vs-btns');
-  R.saveNew = K.button('Save as New…', 'Save these settings as a new preset of this voice', () => { R.ask.hidden = false; R.name.value = ''; if (R.name.focus) R.name.focus(); }, row);
-  R.save = K.button('Save', 'Save these settings into the preset picked above', () => { const A2 = live(); if (A2 && R.now) presetSave(A2, R.now); }, row);
-  R.del = K.button('Delete', 'Delete the preset picked above', () => { const A2 = live(); if (A2 && R.now) presetDelete(A2, R.now); }, row);
-  R.reset = K.button('Reset', 'Unison, vocal modes, parameters and tuning back to their defaults', () => { const A2 = live(); if (A2) presetReset(A2); }, row);
+  const row = mk('div', 'vs-btns vp-acts');
+  R.save = K.button('Save', 'Save these settings into the preset picked above', act(A2 => { if (R.now) presetSave(A2, R.now); }), row);
+  // (its box open: with a name in it this saves, as Enter and OK do; empty, the box goes again. It threw the name away)
+  R.saveNew = K.button('Save as…', 'Save these settings as a new preset of this voice', () => (ask.hidden ? open() : done(true)), row);
+  // ((1.1.15) Undo doesn't bring a preset back, so it asks first, in its own place: "Delete?", and a second press within 3 s
+  // deletes. sure: the preset it asks about (another one picked meanwhile: the question is over, presetFill)
+  const sure = R.sure = { name: '', t: 0, set(name) {
+    clearTimeout(sure.t); sure.t = name ? setTimeout(() => sure.set(''), 3000) : 0;
+    if (sure.name === name) return;
+    sure.name = name;
+    const M = W().MAPMotion, b = R.del, t = name ? 'Delete?' : 'Delete';
+    b.classList.toggle('armed', !!name);
+    b.setAttribute('aria-label', name ? 'Delete: click again to confirm' : 'Delete');
+    if (M && M.words) M.words(b, t); else b.textContent = t;
+  } };
+  R.del = K.button('Delete', 'Delete the preset picked above', () => {
+    if (!R.now) return;
+    if (sure.name !== R.now) { sure.set(R.now); return; }
+    sure.set('');
+    R.keys = document.activeElement === R.del && !R.del._byPointer; // (it turns gray under the keyboard: see presetFill)
+    act(A2 => presetDelete(A2, R.now))();
+  }, row);
+  R.reset = K.button('Reset', 'Unison, vocal modes, parameters and tuning back to their defaults', act(presetReset), row);
   host.appendChild(row);
   // the new preset's name, typed in place (a desktop app has no prompt())
-  const ask = R.ask = mk('div', 'vp-ask'), name = R.name = mk('input'), ok = mk('button', 'vs-btn', 'OK'), no = mk('button', 'vs-btn', 'Cancel');
-  name.type = 'text'; name.maxLength = 60; name.placeholder = 'Preset name'; name.spellcheck = false; name.setAttribute('aria-label', 'The new preset’s name');
+  const ask = R.ask = mk('div', 'vp-ask st-fold st-seen'), name = R.name = mk('input'), ok = mk('button', 'vs-btn', 'OK'), no = mk('button', 'vs-btn', 'Cancel');
+  name.type = 'text'; name.maxLength = 60; name.placeholder = 'Preset name'; name.autocomplete = 'off'; name.spellcheck = false; name.setAttribute('aria-label', 'The new preset\'s name');
   ok.type = no.type = 'button'; ask.hidden = true;
-  const done = keep => { const t = String(name.value || '').trim(); ask.hidden = true; if (name.blur) name.blur(); const A2 = live(); if (keep && t && A2) presetSave(A2, t); };
+  const some = () => !!String(name.value || '').trim(), fit = () => { ok.disabled = !some(); ok.style.pointerEvents = some() ? '' : 'none'; }; // (no name, nothing to save: OK is gray and Enter does nothing)
+  let keys = false, coming = false; // keys: opened with the keyboard, which is given back to Save as… then. coming: (sliding open, the box is taken off the page once to be measured, which takes the keys away: given back a frame later)
+  const open = () => {
+    const M = W().MAPMotion, o = { preventScroll: true }; // (it is scrolled into sight as it slides open, st-seen: the browser would do it at once)
+    keys = document.activeElement === R.saveNew && !R.saveNew._byPointer;
+    ask.hidden = false; name.value = ''; fit(); if (name.focus) name.focus(o);
+    if (!(M && M.live()) && ask.scrollIntoView) ask.scrollIntoView({ block: 'nearest' }); // (nothing slides: at once, its two buttons too)
+    if (typeof requestAnimationFrame !== 'function') return;
+    coming = true; requestAnimationFrame(() => { coming = false; if (!ask.hidden) name.focus(o); });
+  };
+  const done = keep => { const t = String(name.value || '').trim(); ask.hidden = true; if (name.blur) name.blur(); const A2 = live(); if (keep && t && A2) presetSave(A2, t); after(); if (keys) R.saveNew.focus({ preventScroll: true }); };
+  name.addEventListener('input', fit);
   ok.addEventListener('click', () => done(true)); no.addEventListener('click', () => done(false));
-  name.addEventListener('keydown', e => { e.stopPropagation(); if (e.isComposing === true || e.keyCode === 229) return; /* ((1.1.5) an input method's Enter / Escape: its own (a name typed in Japanese…) */ if (e.key === 'Enter') { e.preventDefault(); done(true); } else if (e.key === 'Escape') { e.preventDefault(); done(false); } });
+  name.addEventListener('keydown', e => { e.stopPropagation(); if (e.isComposing === true || e.keyCode === 229) return; /* ((1.1.5) an input method's Enter / Escape: its own (a name typed in Japanese…) */ if (e.key === 'Enter') { e.preventDefault(); if (some()) done(true); } else if (e.key === 'Escape') { e.preventDefault(); done(false); } });
+  ask.addEventListener('focusout', e => { // (left empty, the box goes again. OK, Cancel and Save as… do it themselves)
+    if (coming || e.relatedTarget === R.saveNew || ask.contains(e.relatedTarget)) return;
+    setTimeout(() => { if (!coming && !ask.hidden && !name.value.trim() && !ask.contains(document.activeElement)) ask.hidden = true; });
+  });
+  ask.addEventListener('mousedown', e => { if (e.target !== name) e.preventDefault(); }); // (a press beside the box or on the gray OK, which lets it through: the keys stay in the box, which goes when they leave it empty)
   ask.append(name, ok, no);
   host.appendChild(ask);
-  R.line = K.line('', host);
+  R.line = K.line('', host); R.line.classList.add('st-fold'); R.line.hidden = true;
+  R.fill = (A2, F, off) => presetFill(R, A2, F, off || S.busy);
+  return R;
 }
 function presetCtx(A) { const F = facts(A, true), vk = P.voiceKey(F.voice, A.kind); return { F, vk, defs: pdefsOf(F) }; }
 function presetSave(A, name) {
   const X = presetCtx(A);
   if (!X.vk || !X.defs.length) return;
-  if (!pstoreSet(P.presetPut(pstore(), X.vk, name, P.presetOf(X.defs, X.F.vals)))) { S.ui.say('The preset couldn’t be kept on this computer', 4000); return; }
+  if (!pstoreSet(P.presetPut(pstore(), X.vk, name, P.presetOf(X.defs, X.F.vals)))) { S.ui.say('The preset couldn\'t be kept on this computer', 4000); return; }
   S.presetNow.set(X.vk, String(name).trim().slice(0, 60));
   S.ui.say('Preset “' + String(name).trim().slice(0, 60) + '” saved', 2400);
   render();
@@ -556,15 +593,14 @@ function presetDelete(A, name) {
 function presetReset(A) {
   const X = presetCtx(A);
   S.presetNow.delete(X.vk);
-  sendAll(A, P.presetSend(X.defs, X.F.vals, null), 'Reset the voice’s settings');
+  sendAll(A, P.presetSend(X.defs, X.F.vals, null), 'Reset the voice\'s settings');
   render();
 }
-function presetFill(A, F, off) {
-  const R = S.el.pre;
-  if (!R) return;
-  const vk = P.voiceKey(F.voice, A.kind), defs = pdefsOf(F), can = !off && F.can && !!vk && defs.length > 0 && (A.mode === 'real' || A.mode === 'preview');
+function presetFill(R, A, F, off) {
+  const vk = P.voiceKey(F.voice, A.kind), defs = pdefsOf(F), some = !!vk && defs.length > 0, can = !off && F.can && some && (A.mode === 'real' || A.mode === 'preview');
   const list = vk ? P.presetList(pstore(), vk) : [], now = vk && list.some(x => x.name === S.presetNow.get(vk)) ? S.presetNow.get(vk) : '';
   R.now = now;
+  if (R.sure.name && (R.sure.name !== now || !can)) R.sure.set('');
   const sig = JSON.stringify([vk, list.map(x => x.name)]);
   if (sig !== R.sig) {
     R.sig = sig;
@@ -572,12 +608,16 @@ function presetFill(A, F, off) {
     sel.textContent = '';
     for (const c of [{ value: '', label: 'Default' }].concat(list.map(x => ({ value: x.name, label: x.name })))) { const o = mk('option', '', c.label); o.value = c.value; sel.appendChild(o); }
   }
-  R.sel.set({ v: now, off: !can || !list.length, title: !can ? (A.mode === 'make' ? 'Pick a voice first' : 'Nothing to keep in a preset for this voice') : list.length ? 'Pick a preset: this voice’s settings become the ones it keeps' : 'No preset of this voice yet: Save as New… makes one' });
+  R.sel.set({ v: now, off: !can || !list.length, title: !can ? (A.mode === 'make' ? 'Pick a voice first' : 'Nothing to keep in a preset for this voice') : list.length ? 'Pick a preset: this voice\'s settings become the ones it keeps' : 'No preset of this voice yet: Save as… makes one' });
   R.saveNew.disabled = !can; R.save.disabled = !can || !now; R.del.disabled = !can || !now; R.reset.disabled = !can;
-  if (!can) R.ask.hidden = true;
-  const line = can ? 'Kept by this app on this computer, for this voice.' : '';
-  if (R.line.textContent !== line) R.line.textContent = line;
-  R.line.hidden = !line;
+  if (R.keys && R.del.disabled) { // (deleted with the keyboard, and nothing is picked now: on to the list, or to Save as…)
+    const a = document.activeElement;
+    R.keys = false;
+    if (!a || a === document.body || a === R.del) (R.sel.sel.disabled ? R.saveNew : R.sel.sel).focus({ preventScroll: true });
+  }
+  if (!some) R.ask.hidden = true; // (a singer busy for a moment closes nothing: a name half typed stays)
+  if (some && !R.line.textContent) R.line.textContent = 'Kept by this app on this computer, for this voice.';
+  R.line.hidden = !some;
 }
 
 /* ---- (1.0.29, side panels) Studio 2's Voice panel: the same sections for every singer ----
@@ -592,8 +632,8 @@ const SECTIONS = [ // (Studio 2's, in its order; cap: what the singer must be ab
   { name: 'Unison', cap: 'unison', ghost: [{ id: '~us', label: 'Singers', min: 1, max: 16, def: 1, step: 1 }, { id: '~up', label: 'Spacing', min: 0, max: 1, def: 0.7, step: 0.01 }] }, // ((1.1.1, singer) Studio 2's ranges: P.UNISON)
   { name: 'Vocal Mode', cap: 'vocalModes', ghost: [] },
   { name: 'Style', cap: 'styles', ghost: [] },
-  { name: 'Parameters', cap: '', ghost: [{ id: '~l', label: 'Loudness', min: -1, max: 1, def: 0 }, { id: '~t', label: 'Tension', min: -1, max: 1, def: 0 }, { id: '~b', label: 'Breathiness', min: -1, max: 1, def: 0 }, { id: '~g', label: 'Gender', min: -1, max: 1, def: 0 }, { id: '~o', label: 'Tone Shift', min: -1, max: 1, def: 0 }] },
-  { name: 'Tuning', cap: 'tuning', ghost: [{ id: '~ps', label: 'Pitch Shift', min: -50, max: 50, def: 0 }, { id: '~ks', label: 'Key Shift', min: -12, max: 12, def: 0 }] },
+  { name: 'Parameters', cap: '', ghost: [{ id: '~l', label: 'Loudness', min: -1, max: 1, def: 0 }, { id: '~t', label: 'Tension', min: -1, max: 1, def: 0 }, { id: '~b', label: 'Breathiness', min: -1, max: 1, def: 0 }, { id: '~g', label: 'Gender', min: -1, max: 1, def: 0 }, { id: '~o', label: 'Tone shift', min: -1, max: 1, def: 0 }] },
+  { name: 'Tuning', cap: 'tuning', ghost: [{ id: '~ps', label: 'Pitch shift', min: -50, max: 50, def: 0 }, { id: '~ks', label: 'Key shift', min: -12, max: 12, def: 0 }] },
 ];
 P.SECTIONS = SECTIONS.map(s => s.name);
 /* what the panel's sections hold: → [{ name, cap, sub, ghost, defs }] — Studio 2's first (there even when empty), then the singer's own */
@@ -613,6 +653,10 @@ function rowOf(A, d, can, sec, common) {
   const own = d.label && String(d.label) !== label ? String(d.label) : '';
   return { el: ctl.el, ctl, d, can, tip: own + (d.unverified ? (own ? ', ' : '') + 'Its range is a guess' : '') };
 }
+/* ((1.1.15) "Bypass audio effects" is about VOCALOID's mixer effects: while the built-in engine sings and leaves them all out
+   (Settings → Plugins), there is nothing to bypass — the box rests and says so; what the project keeps stays) */
+const FXROW = 'track.fxBypass';
+function fxRests() { const V = W().MAPPlugins && W().MAPPlugins.vocaloid; try { if (!V || typeof V.effects !== 'function' || V.effects()) return false; const u = V.use(); return !!(u && u.use && u.use === u.engine); } catch (e) { return false; } }
 /* the Parameter panel has points for this setting's parameter (Studio 2's "~") */
 function curveOf(d, common) {
   const part = S.ui && S.ui.part, U = UP();
@@ -621,12 +665,28 @@ function curveOf(d, common) {
   return ids.some(id => id != null && Array.isArray(part.params[id]) && part.params[id].length > 0);
 }
 
+/* ((1.1.15) Another part, or another voice: the panel is made anew. In the Studio the old one fades where it was and the new
+   one comes in, as a page does (MAPMotion.turn); the bar stays where it was scrolled to. → what to build into. */
+function turnRoot(r, move) {
+  const M = W().MAPMotion, box = move && M && M.live && M.live() && r.closest ? r.closest('.se-scroll') : null;
+  if (!box) { r.textContent = ''; return r; }
+  const n = S.root = mk('div', 'vp');
+  queueMicrotask(() => { // (built and filled by then)
+    const top = box.scrollTop;
+    M.turn(box, () => { r.hidden = true; r.before(n); box.scrollTop = top; }, { views: () => [r, n].filter(x => x.isConnected) });
+    setTimeout(() => r.remove(), 260);
+  });
+  return n;
+}
+
 /* ---- what the panel shows now ---- */
 function render() {
   if (!S.open || !S.ui) return;
-  const r = root(), K = KIT(), U = UP();
+  let r = root();
+  const K = KIT(), U = UP();
   if (!r || !K) return;
-  const A = about(), F = A.mode ? facts(A) : { voice: null, defs: [], vals: {}, can: false };
+  const A = about(), F1 = A.mode ? facts(A) : { voice: null, defs: [], vals: {}, can: false }, st = !!(W().MAPStudioEditor && W().MAPStudioEditor.enabled);
+  const F = S.want.size && S.sig ? Object.assign({}, F1, { vals: Object.assign({}, F1.vals, Object.fromEntries(S.want)) }) : F1; // (going)
   const off = S.busy || !!(S.ui.holding);
   // what this singer can do: the editor's word for the part (the adapters' caps, or today's fields); the preview's
   // made-up voice: by its own made-up settings
@@ -638,36 +698,42 @@ function render() {
   // ("some of the settings … are not actually existent in VOCALOID7": the user) — only the section, grayed, with its
   // line (the adapter's sectionWhy[section] where it says one)
   const F0 = pv ? null : fmt(kind), plain = !!(F0 && F0.ghosts === false), secWhy = name => (F0 && F0.sectionWhy && typeof F0.sectionWhy[name] === 'string' ? F0.sectionWhy[name] : '');
-  const sig = P.sig([A.who || '', A.mode, F.can, kind, JSON.stringify(caps)], F.voice, F.defs);
+  const sig = P.sig([A.who || '', A.mode, F.can, kind, JSON.stringify(caps), st], F.voice, F.defs);
   if (sig !== S.sig) {
-    S.sig = sig; S.rows = new Map(); S.pend = new Map(); S.seatLive = null; S.seatF = null;
-    r.textContent = '';
+    r = turnRoot(r, st && !!S.sig);
+    S.sig = sig; S.rows = new Map(); S.pend = new Map(); S.want = new Map(); S.seatLive = null; S.seatF = null;
     S.el = { style: S.el.style };
     K.title(r, 'Voice', MIC);
     if (!A.mode) { const w = mk('div', 'vp-who'); w.appendChild(mk('p', 'vp-msg', 'Open a part to see its voice.')); r.appendChild(w); return; }
-    // the voice selector: the picture, the name ("Select a Voice…" when there is none), the list's arrow
+    // the voice selector: the picture, the name ("Select a voice…" when there is none), the list's arrow
     const who = mk('div', 'vp-who'), sel = S.el.change = mk('button', 'vp-sel');
     sel.type = 'button';
     sel.setAttribute('aria-haspopup', 'dialog'); // ((1.1.1, voice) the voice list, beside the column)
     S.el.picBox = mk('span', 'vp-picbox'); S.el.name = mk('span', 'vp-name');
     sel.append(S.el.picBox, S.el.name, mk('i', 'vp-dd'));
-    sel.addEventListener('click', e => { if (e && e.stopPropagation) e.stopPropagation(); if (sel.blur) sel.blur(); if (about().mode === 'make') newVocal(); else changeVoice(); });
+    sel.addEventListener('click', e => { if (e && e.stopPropagation) e.stopPropagation(); if (e && e.detail && sel.blur) sel.blur(); if (about().mode === 'make') newVocal(); else changeVoice(); });
     S.el.line = mk('div', 'vp-line');
-    S.el.miss = mk('div', 'vp-warn'); S.el.miss.hidden = true; // ((1.1.5, voicematch) the voice isn't installed here (missingNote)
+    S.el.miss = mk('div', 'vp-warn'); S.el.miss.classList.add('st-fold'); S.el.miss.hidden = true; // ((1.1.5, voicematch) the voice isn't installed here (missingNote)
+    S.el.other = K.button('Pick another voice…', 'The voice list: the voices closest to this one come first', () => changeVoice());
     who.append(sel, S.el.line, S.el.miss); // ((1.1.1, round 2) the portrait's row went to Settings → Portrait (vocalportrait.js settingsRow; voiceNow below)
-    if (A.mode === 'make') { const msg = mk('p', 'vp-msg'); msg.append(mk('b', '', 'This part has no singer.'), mk('span', '', ' Its notes are a score: nothing sings them. Select a voice: it sings these notes, on a vocal track of its own. Synthesizer V Studio 2, Synthesizer V Studio 1, VOCALOID7 or VoiSona, all edited here the same way.')); who.appendChild(msg); } // ((1.1.1, voice) these notes, not an empty track
-    if (A.mode === 'preview') who.appendChild(mk('div', 'vp-warn', 'A preview: this part has no singer, so the voice and its settings here are made up and nothing sings them. In the desktop app a vocal track’s voice is real.'));
-    if (A.mode === 'read') who.appendChild(mk('div', 'vp-warn', 'These settings are shown as the singer holds them; they can’t be changed from here in this build.'));
+    if (A.mode === 'make' && st) { // ((1.1.15) the Studio: the one thing to do, and Scale; six grayed cards said the same six times)
+      const msg = mk('p', 'vp-msg'); msg.append(mk('b', '', 'This part has no singer.'), mk('span', '', ' Select a voice: it sings these notes, on a vocal track of its own. Its language, vocal modes and parameters show here then.')); who.appendChild(msg);
+    } else if (A.mode === 'make') { const msg = mk('p', 'vp-msg'); msg.append(mk('b', '', 'This part has no singer.'), mk('span', '', ' Its notes are a score: nothing sings them. Select a voice: it sings these notes, on a vocal track of its own. Synthesizer V Studio 2, Synthesizer V Studio 1, VOCALOID7 or VoiSona, all edited here the same way.')); who.appendChild(msg); } // ((1.1.1, voice) these notes, not an empty track
+    if (A.mode === 'preview') who.appendChild(mk('div', 'vp-warn', 'A preview: this part has no singer, so the voice and its settings here are made up and nothing sings them. In the desktop app a vocal track\'s voice is real.'));
+    if (A.mode === 'read') who.appendChild(mk('div', 'vp-warn', 'These settings are shown as the singer holds them; they can\'t be changed from here in this build.'));
     const L = P.layout(F.defs, U.bySection, common), put = (host, d, sec) => { const row = rowOf(A, d, F.can, sec, common); S.rows.set(d.id, row); host.appendChild(row.el); };
     const ghosts = S.el.ghosts = [], ghost = (host, g) => { const c = K.control(g, { scope: 'vpg' }); c.set({ v: g.def, off: true }); ghosts.push(c); host.appendChild(c.el); };
     // Version and Preset, as Studio 2 lists them under the voice (a singer's own 'Voice' settings after them)
-    S.el.ver = K.text({ id: '~ver', label: 'Version' }, { scope: 'vp' }); who.appendChild(S.el.ver.el);
-    presetRow(who, A); // ((1.1.1, singer) Preset: saved, loaded, deleted and reset here — PRESETS, above)
+    const bare = st && A.mode === 'make';
+    if (!bare) {
+      S.el.ver = K.text({ id: '~ver', label: 'Version' }, { scope: 'vp' }); who.appendChild(S.el.ver.el);
+      S.el.pre = presetRow(who, A); // ((1.1.1, singer) Preset: saved, loaded, deleted and reset here — PRESETS, above)
+    }
     for (const d of (L.find(g => g.name === 'Voice') || { defs: [] }).defs) put(who, d, 'Voice');
     r.appendChild(who);
     const secs = new Map();
     for (const g of L) {
-      if (g.name === 'Voice') continue;
+      if (g.name === 'Voice' || bare) continue;
       const none = !g.defs.length, can = !g.cap || caps[g.cap] !== false, line = none ? (g.cap && !caps[g.cap] ? why(g.cap) : A.mode === 'make' ? why('language') : secWhy(g.name) || 'Nothing to set here for this voice') : '';
       let host, sec = null;
       if (g.sub && secs.has(g.sub)) { // (Consonants: a part of the Language section)
@@ -687,10 +753,11 @@ function render() {
           const mine = kids.filter(k => k.of === d.id);
           if (!mine.length) { put(host, d, g.name); continue; }
           // (Studio 2's "+": the mode's pitch, timbre and pronunciation each on a slider of its own)
-          const wrap = mk('div', 'vp-mode'), subs = mk('div', 'vp-subs'), plus = mk('button', 'vp-plus', '+'), key = 'voice.sub.' + d.id;
+          const wrap = mk('div', 'vp-mode'), subs = mk('div', 'vp-subs st-fold'), plus = mk('button', 'vp-plus'), key = 'voice.sub.' + d.id;
+          plus.innerHTML = '<svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M1 5h8"/><path d="M5 1v8"/></svg>'; // (shown, its upright stroke goes: a minus)
           plus.type = 'button'; subs.hidden = !S.subs.has(key);
-          const sync = () => { plus.textContent = subs.hidden ? '+' : '−'; plus.setAttribute('aria-expanded', subs.hidden ? 'false' : 'true'); plus.title = (subs.hidden ? 'Show' : 'Hide') + ' this mode’s own sliders: ' + mine.map(k => String(k.sub || k.id)).join(', '); plus.setAttribute('aria-label', plus.title); };
-          plus.addEventListener('click', e => { if (e && e.stopPropagation) e.stopPropagation(); subs.hidden = !subs.hidden; if (subs.hidden) S.subs.delete(key); else S.subs.add(key); sync(); if (plus.blur) plus.blur(); });
+          const sync = () => { plus.setAttribute('aria-expanded', subs.hidden ? 'false' : 'true'); plus.title = (subs.hidden ? 'Show' : 'Hide') + ' this mode\'s own sliders: ' + mine.map(k => String(k.sub || k.id)).join(', '); plus.setAttribute('aria-label', plus.title); };
+          plus.addEventListener('click', e => { if (e && e.stopPropagation) e.stopPropagation(); subs.hidden = !subs.hidden; if (subs.hidden) S.subs.delete(key); else S.subs.add(key); sync(); if (e && e.detail && plus.blur) plus.blur(); });
           put(wrap, d, g.name); wrap.appendChild(plus);
           for (const k of mine) put(subs, Object.assign({}, k, { label: String(k.sub || k.label || k.id).replace(/^./, c => c.toUpperCase()), section: '' }), '');
           sync(); host.append(wrap, subs);
@@ -703,40 +770,59 @@ function render() {
     const ton = S.el.tonic = K.choice({ id: '~tonic', label: '', title: 'Scale: the key', choices: (U.TONICS || []).map((n, i) => ({ value: i, label: n })) }, { scope: 'vp', change: v => side.setScale({ tonic: +v, on: true }) });
     const mode = S.el.mode = K.choice({ id: '~mode', label: '', title: 'Scale: the mode', choices: Object.keys(U.SCALES || {}).map(n => ({ value: n, label: n })) }, { scope: 'vp', change: v => side.setScale({ mode: String(v), on: true }) });
     two.append(ton.el, mode.el); sc.body.appendChild(two);
-    S.el.scaleOn = K.check({ id: '~scaleOn', label: 'Light up the scale’s rows and keys' }, { change: v => side.setScale({ on: v }) }); sc.body.appendChild(S.el.scaleOn.el);
+    S.el.scaleOn = K.check({ id: '~scaleOn', label: 'Light up the scale\'s rows and keys' }, { change: v => side.setScale({ on: v }) }); sc.body.appendChild(S.el.scaleOn.el);
     void now;
   }
   if (!A.mode) return;
-  const v = F.voice, make = A.mode === 'make', name = make || !v || !v.name ? (make ? 'Select a Voice…' : 'Voice not known') : shownVoice(v), eng = S.ui.voice ? S.ui.voice.engine(v && v.engine ? v.engine : A.kind) : '';
+  const v = F.voice, make = A.mode === 'make', name = make || !v || !v.name ? (make ? 'Select a voice…' : 'Voice not known') : shownVoice(v), eng = S.ui.voice ? S.ui.voice.engine(v && v.engine ? v.engine : A.kind) : '';
   if (S.el.name.textContent !== name) { S.el.name.textContent = name; S.el.name.title = name; }
   const line = make ? '' : A.mode === 'preview' ? 'Made-up voice, preview' : P.voiceLine(v, eng);
-  if (S.el.line.textContent !== line) { S.el.line.textContent = line; S.el.line.title = line; }
-  if (S.el.miss) { const w = (A.mode === 'real' || A.mode === 'read') ? missingNote(v) : ''; if (S.el.miss.textContent !== w) S.el.miss.textContent = w; S.el.miss.hidden = !w; }
+  if (S.el.line.title !== line) {
+    S.el.line.title = line; S.el.line.textContent = st ? '' : line;
+    if (st) for (const t of A.mode === 'preview' ? [line] : make ? [] : P.voiceLines(v, eng)) S.el.line.appendChild(mk('span', '', t)); // ((1.1.15) the Studio: the program and its maker, then the languages, a line each)
+  }
+  if (S.el.miss) { const w = (A.mode === 'real' || A.mode === 'read') ? missingNote(v) : ''; if (w && S.el.missW !== w) { S.el.missW = S.el.miss.textContent = w; S.el.miss.appendChild(S.el.other); } S.el.miss.hidden = !w; }
   const pic = !make && v && S.ui.voice ? S.ui.voice.picture(v) : null;
   if (S.el.picUrl !== (pic || '')) {
     S.el.picUrl = pic || '';
-    S.el.letter = null;
-    const now = pic ? mk('img', 'vp-pic') : (S.el.letter = mk('span', 'vp-pic'));
-    if (pic) { now.alt = ''; now.src = pic; now.draggable = false; wideFit(now, now); } // ((1.1.1) a banner icon: as wide as it is
-    S.el.picBox.textContent = '';
-    S.el.picBox.appendChild(now);
+    const now = pic ? mk('img', 'vp-pic') : (S.el.letter = mk('span', 'vp-pic')), box = S.el.picBox, nm = S.el.name, MO = W().MAPMotion;
+    // (what was there fades over it, the name beside it glides: a banner is wider)
+    const put = () => {
+      if (S.el.picBox !== box || S.el.picUrl !== (pic || '')) return; // (another voice meanwhile)
+      const swap = () => { box.textContent = ''; box.appendChild(now); if (pic) { S.el.letter = null; wideFit(now, now); } };
+      if (!box.firstChild || !MO || !MO.echo || !MO.live() || !nm.offsetWidth) { swap(); return; }
+      // (the box has its new size at once and opens by a clip, the name goes by translate; a name that gets another line that way fades over)
+      const left = () => nm.getBoundingClientRect().left, letters = !!box.querySelector('span'), w = box.offsetWidth, high = nm.offsetHeight, was = left(), go = { duration: 220, easing: MO.css.out };
+      MO.echo(box);
+      const old = MO.echo(nm);
+      if (S.picGo) S.picGo.cancel();
+      swap();
+      const by = was - left(), more = box.offsetWidth - w, line = nm.offsetHeight !== high;
+      if (!line && old) old.effect.target.remove();
+      if (pic && letters) now.animate([{ opacity: 0 }, { opacity: 1 }], go);
+      if (more > 0) box.animate([{ clipPath: 'inset(0 ' + more + 'px 0 0 round 9px)' }, { clipPath: 'inset(0 round 9px)' }], go);
+      S.picGo = line ? nm.animate([{ opacity: 0 }, { opacity: 1 }], go) : Math.abs(by) >= 1 ? nm.animate([{ translate: by + 'px 0' }, { translate: '0 0' }], go) : null;
+    };
+    if (pic) { now.alt = ''; now.src = pic; now.draggable = false; }
+    if (pic && box.firstChild && typeof now.decode === 'function') now.decode().then(put, () => {}); else put(); // ((1.1.1) a banner icon: as wide as it is
   }
-  if (S.el.letter) { const ch = make ? '' : name.trim().slice(0, 1).toUpperCase(); if (S.el.letter.textContent !== ch) S.el.letter.textContent = ch; } // (no picture: the name's first letter)
+  if (S.el.letter) { const VP = W().MAPVoicePicker, ch = make ? '' : VP && VP.pure && VP.pure.initials ? VP.pure.initials(v) : name.trim().slice(0, 1).toUpperCase(); if (S.el.letter.textContent !== ch) S.el.letter.textContent = ch; } // (no picture: the name's letters, as in the voice list)
   if (S.el.change) {
-    const can = make || A.mode === 'real' || A.mode === 'preview', t = S.busy ? 'Changing the voice…' : make ? 'Select a voice: it sings this part’s notes, on a vocal track of its own' : can ? 'Change voice: pick another voice for this part. Any installed one' : 'The voice can’t be changed from here';
+    const can = make || A.mode === 'real' || A.mode === 'preview', t = S.busy ? 'Changing the voice…' : make ? 'Select a voice: it sings this part\'s notes, on a vocal track of its own' : can ? 'Change voice: pick another voice for this part. Any installed one' : 'The voice can\'t be changed from here';
     S.el.change.disabled = off || !can;
     if (S.el.change.title !== t) { S.el.change.title = t; S.el.change.setAttribute('aria-label', t + (make ? '' : ' (now: ' + name + ')')); }
     S.el.change.classList.toggle('vp-none', make);
   }
-  if (S.el.ver) S.el.ver.set({ v: !make && v && v.version != null && String(v.version) ? String(v.version) : '-', off: true, title: 'The voice’s version (shown only)' });
+  if (S.el.ver) S.el.ver.set({ v: !make && v && v.version != null && String(v.version) ? String(v.version) : '-', off: true, title: 'The voice\'s version (shown only)' });
   for (const d of F.defs) {
     const row = d && S.rows.get(d.id);
     if (!row) continue;
     const sh = P.shown(d, F.vals);
-    row.ctl.set({ v: sh.v, unset: sh.unset, off: off || !F.can, pend: (S.pend.get(d.id) || 0) > 0, curve: curveOf(d, common), title: row.tip });
+    const rest = d.id === FXROW && fxRests();
+    row.ctl.set({ v: sh.v, unset: sh.unset, off: off || !F.can || rest, pend: (S.pend.get(d.id) || 0) > 0, curve: curveOf(d, common), title: rest ? 'VOCALOID\'s mixer effects are off. Turn them on in Settings, Plugins' : row.tip });
   }
   S.seatF = { F, off }; seatDraw();
-  presetFill(A, F, off, caps, why); // (1.1.1, singer)
+  if (S.el.pre) S.el.pre.fill(A, F, off); // (1.1.1, singer)
   const sc = side.scale;
   if (S.el.tonic) { S.el.tonic.set({ v: sc.tonic }); S.el.mode.set({ v: sc.mode }); S.el.scaleOn.set({ v: sc.on }); }
 }
@@ -767,7 +853,7 @@ function attach(ui) {
   return true;
 }
 
-const API = { pure: P, attach, render, voiceNow, open: () => (S.api ? S.api.open() : undefined), close: () => (S.api ? S.api.close() : undefined), _state: S }; // ((1.1.1, round 2) voiceNow: for vocalportrait.js
+const API = { pure: P, attach, render, voiceNow, about, facts, send, changeVoice, newVocal, /* ((tlq-params) for the Studio layout's Properties cards (studio-tlq-props.js): the same voice, settings, sending and presets as this panel */ presets: { can: A => { const X = presetCtx(A); return !!X.vk && X.defs.length > 0; }, row: presetRow }, open: () => (S.api ? S.api.open() : undefined), close: () => (S.api ? S.api.close() : undefined), _state: S }; // ((1.1.1, round 2) voiceNow: for vocalportrait.js
 if (typeof module === 'object' && module && module.exports) module.exports = API;
 if (typeof window !== 'undefined') { window.MAPVoicePanel = API; if (window.MAPVocalUI && typeof document !== 'undefined') attach(window.MAPVocalUI); }
 })();
