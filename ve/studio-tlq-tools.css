@@ -1,0 +1,45 @@
+/* ((tlq-tools) The Studio editor's small windows: questions (Select notes
+   with, Replace, tempo) and the Shortcut list. */
+.studio dialog.tq-dialog[open] {display:flex}
+.studio .tq-ask {width:min(380px,100vw - 32px)}
+.studio .tq-ask form {display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
+.studio .tq-ask form>p,.studio .tq-ask form>label {margin:0 20px}
+/* From the last thing in a small window to its buttons it is 20px, whatever room that thing keeps below itself: a sentence or
+   a box 12px, a row of #vtDlg the rest of its 38px (a slider or a switch is lower than a box). */
+:is(#stR,.studio) .tq-ask form>footer {padding-top:8px}
+.studio :is(#vtDlg,#veAsk)>.vt-btns,.studio :is(#vtDlg,#veAsk)>.ve-row {padding-top:8px}
+.studio #vtDlg>.vt-row+.vt-btns {padding-top:16px}
+.studio #vtDlg>.vt-row:has(>:is([type=range],[type=checkbox]))+.vt-btns {padding-top:11px}
+.studio #vtDlg>.sw-want+.vt-btns,.studio #veAsk>.sw-want+.ve-row {padding-top:20px}
+.studio #vePop>.ve-row {padding-top:11px}
+.studio .tq-ask p {font:450 12.5px/1.5 var(--st-type);color:var(--st-secondary)}
+.studio .tq-ask label {display:flex;flex-direction:column;gap:6px;font:500 12.5px/1.4 var(--st-type)}
+/* (a box for a phrase is as high as its words, to a limit; its corner to pull made the window, which stays in the middle, run away from the mouse) */
+.studio #vePop textarea {field-sizing:content;height:auto;min-height:92px;max-height:250px;resize:none}
+/* what a box wants, under it (the form's own room is 12px: a line under its box is nearer to it) */
+.studio #vtDlg>.sw-want,.studio #veAsk>.sw-want {margin:0 20px}
+.studio #vtDlg .vt-row+.sw-want {margin:2px 20px 0 calc(20px + (100% - 40px)*.42 + 12px)} /* (under the box, not under its name; its row is 4px longer than the box: 6px, as under every other box) */
+.studio #veAsk>input {margin-bottom:6px}
+/* the menus' questions (vocaltop.js), and the two over the notes (Transpose, Insert lyrics) */
+.studio #vtDlg {width:min(400px,100vw - 32px)}
+.studio #vtDlg p {white-space:pre-line}
+.studio #vtDlg .vt-row {display:flex;align-items:center;gap:12px;min-height:38px;margin:0 20px}
+.studio #vtDlg .vt-row>label {flex:0 0 42%;font:470 13px/1.4 var(--st-type)}
+.studio #vtDlg .vt-row>label:has(+input[type=checkbox]) {flex:1 1 auto}
+.studio :is(#vtDlg .vt-row,#veAsk)>input[type=number] {text-align:start}
+.studio #vtDlg .vt-row>:is(select,input:not([type=checkbox])) {flex:1 1 auto;min-width:0;max-width:none}
+.studio #vtDlg .vt-row>input[type=checkbox] {margin-left:auto}
+.studio #vtDlg .vt-row>output {flex:none;min-width:44px;text-align:right;color:var(--st-secondary);font-variant-numeric:tabular-nums}
+.studio #vtDlg .vt-grow {flex:1 1 auto}
+.studio :is(#vePop,#veAsk)[open] {display:flex}
+.studio #veAsk {width:min(360px,100vw - 32px)}
+.studio #vePop {width:min(420px,100vw - 32px)}
+.studio #vePop .ve-opts {flex:none;flex-direction:column;flex-wrap:nowrap;gap:0;margin:0 20px}
+.studio #vePop .ve-opts label {display:flex;flex-direction:row-reverse;justify-content:space-between;gap:12px;min-height:38px;font:470 13px/1.4 var(--st-type)} /* (the words left, the switch at the right end) */
+.studio .tq-keys {width:min(600px,100vw - 32px);height:560px}
+.studio .tq-keylist {flex:1;overflow-y:auto;padding:0 20px 16px;outline:0}
+html.studio .tq-keys .tq-keylist:focus-visible {outline:0!important} /* (it only takes the keys that scroll it) */
+.studio .tq-keylist h3 {margin:18px 0 4px;font:600 12px/1.3 var(--st-type);color:var(--st-secondary)}
+.studio .tq-keylist h3:first-child {margin-top:2px}
+.studio .tq-keylist div {display:grid;grid-template-columns:236px 1fr;align-items:baseline;gap:12px;padding:4px 0;font:470 12.5px/1.4 var(--st-type)}
+.studio .tq-keylist .tq-caps {color:var(--st-secondary)} /* (the caps: as on the Settings page, studio-controls.css) */

@@ -690,7 +690,7 @@ function ppMoveOp(p, g, e, q, geo, map) {
     return clamp(Math.round((a.key + pt[1] / 100 + dP - b.key) * 100), PITCH_DEF.min, PITCH_DEF.max);
   });
 }
-/* ((tlq-params) the Studio layout's two more ways with the points, as TuneLab Q's anchors have them (Classic and the
+/* ((tlq-params) the Studio layout's two more ways with the points, as the reference editor's anchors have them (Classic and the
    website keep theirs): the right button on a point takes it away; Alt + drag makes the chosen points' bends bigger or
    smaller around their middle (up: bigger). scaleBy: the pointer's way up in CSS px → times (120 px: e times; 0.05 … 8). */
 const studioOn = () => { try { return typeof document !== 'undefined' && document.documentElement.classList.contains('studio'); } catch (e) { return false; } };
@@ -1144,7 +1144,7 @@ function lanePath(G, cur, d, mode, A, R, k, hold) {
   if (hold && pen && i1 === cur.length && real(cur.length - 1)) { G.lineTo(A.xr + 2 * k, yv(cur[cur.length - 1][1])); any = true; }
   return any;
 }
-/* ((tlq-params) THE LANE'S SKIN: another file (studio-tlq-params.js: the Studio layout's lane, made like TuneLab Q's) may
+/* ((tlq-params) THE LANE'S SKIN: another file (studio-tlq-params.js: the Studio layout's lane, made like the reference editor's) may
    take the parameter panel over — api.skin = { on() → is it the one now, height() CSS px, show(on), down / move / up(e, at,
    box, IN), leave(IN), cancel(IN), paint(G, box, IN), key(e, IN) → true when the key was its own }. IN: this file's own
    parts it works with (below). With no skin, or one that is not on, everything is as before. */

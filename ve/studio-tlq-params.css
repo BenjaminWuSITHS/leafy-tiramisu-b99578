@@ -1,0 +1,160 @@
+/* (tlq-params) The Studio layout's parameter lane, its tool cards and the Properties cards. Studio only: every rule
+   starts at .studio, so Classic and the website never see them. */
+
+/* ---- the lane over the bottom of the roll: a grip on top, the parameter buttons under it ---- */
+.tq-lane[hidden],.tq-lane [hidden] {display:none!important}
+.studio .tq-lane {
+  --tq-track:var(--st-link);position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;
+  pointer-events:none;font:500 12px/1 var(--st-type);color:var(--st-fg);-webkit-user-select:none;user-select:none
+}
+.studio .tq-lane>* {pointer-events:auto}
+.studio .tq-grip {
+  height:12px;display:flex;align-items:center;justify-content:center;cursor:ns-resize;touch-action:none;outline:none
+}
+.studio .tq-grip i {width:36px;height:3px;border-radius:3px;background:var(--st-push);transition:background-color var(--tq-press,.22s) var(--tq-out,ease-out)}
+.studio .tq-grip i:not(:first-child) {display:none}
+.studio .tq-grip:is(:hover,.on,:focus-visible) i {background:var(--st-blue)}
+.studio .tq-tabs {min-height:44px;display:flex;align-items:center;gap:8px;padding:0 12px;background:transparent}
+.studio .tq-rows {flex:1;min-width:0;display:flex;flex-direction:column;padding:8px 0}
+.studio .tq-row {
+  display:flex;gap:2px;max-width:100%;overflow:hidden
+} /* (whole names only: studio-tlq-params.js rowShow; the last ones stand at the left too) */
+.studio .tq-row::after {content:"";flex:none;width:100%}
+.studio .tq-lane.tq-slim .tq-tabs {padding:0 8px;gap:6px}
+.studio .tq-lane.tq-slim2 .tq-lgrab {display:none} /* (moved by View, Panel Layout then) */
+.studio .tq-row2 {margin-top:4px}
+.studio .tq-end {display:flex;align-items:center;gap:4px;flex:none}
+/* (Draw or Smooth: the app's pill with its gliding thumb, studio-tlq-look.css; two signs in it) */
+.studio .tq-tools {flex:none;width:66px}
+.studio .tq-lane .tq-tools svg {width:16px;height:16px}
+.studio .tq-lane .tq-names,.studio .tq-lane .tq-cardsbtn,.studio .tq-lane .tq-x {
+  width:28px;height:28px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--st-secondary);cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  transition:background-color .22s,color .22s
+}
+.studio .tq-lane :is(.tq-names,.tq-cardsbtn,.tq-x) svg {width:16px;height:16px;flex:none}
+.studio .tq-lane .tq-names:hover,.studio .tq-lane .tq-cardsbtn:hover,.studio .tq-lane .tq-x:hover {color:var(--st-fg);background:var(--st-push)}
+.studio .tq-lane .tq-names[aria-expanded=true] {background:var(--se-on);color:var(--st-link)}
+.studio .tq-lane .tq-cardsbtn[aria-pressed=true] {color:var(--st-link)}
+/* a parameter: its name with a dot in its color — empty: hidden, full: shown; the edited one on its own ground */
+.studio .tq-pb {
+  position:relative;display:inline-flex;align-items:center;height:28px;padding:0 11px 0 0;border:0;border-radius:8px;background:transparent;
+  color:var(--st-secondary);font:520 12px/1 var(--st-type);white-space:nowrap;cursor:pointer;flex:none;
+  transition:background-color .22s ease-out,color .22s ease-out,opacity .22s ease-out,visibility .22s
+}
+.studio .tq-row .tq-off {opacity:0;visibility:hidden}
+.studio .tq-pb i {display:grid;place-items:center;flex:none;width:26px;height:28px;margin-right:-1px}
+.studio .tq-pb i::before {
+  content:"";width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c,var(--st-secondary)) 60%,var(--st-panel));
+  transition:background-color .22s ease-out,scale .22s ease-out
+}
+.studio.st-light .tq-pb i::before {box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c,var(--st-secondary)) 85%,var(--st-panel))}
+.studio .tq-pb i:hover::before {scale:1.3}
+.studio .tq-pb:hover {background:var(--st-push);color:var(--st-fg)}
+.studio .tq-pb[data-state=vis] {color:var(--st-fg)}
+.studio .tq-pb:is([data-state=vis],[data-state=edit]) i::before {background:var(--c)}
+.studio .tq-pb[data-state=edit] {background:color-mix(in srgb,var(--c) 20%,var(--st-field));color:var(--st-fg);font-weight:600}
+.studio .tq-pb[data-state=edit]:hover {background:color-mix(in srgb,var(--c) 34%,var(--st-field))} /* (one that is on answers the mouse too) */
+.studio .tq-phon {padding:0 11px}
+.studio .tq-phon[aria-pressed=true] {background:var(--se-on);color:var(--st-link)}
+.studio .tq-phon[aria-pressed=true]:hover,.studio .tq-lane .tq-names[aria-expanded=true]:hover {background:var(--se-on2);color:var(--st-link)}
+.studio .tq-pb.tq-none {opacity:.38;cursor:default;pointer-events:none}
+/* the phonemes' lane (vocalphon.js): its close button (a name of its own: as .vp-x it was the voice picker's too, whose
+   Close it put over "Look again") */
+.tq-phon-x,.studio .tq-phon-x[hidden] {display:none}
+/* (its place holds while it fades out too: under :not([hidden]) it lost it at once, and faded at the lane's left end) */
+.studio .tq-phon-x {
+  position:absolute;right:8px;top:8px;width:28px;height:28px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--st-secondary);cursor:pointer;
+  display:grid;place-items:center
+}
+.studio .tq-phon-x svg {width:16px;height:16px}
+.studio .tq-phon-x:hover {background:var(--st-push);color:var(--st-fg)}
+.studio .tq-why {display:inline-flex;flex:none;cursor:help}
+.studio.st-edit #veBar [data-ve-panel=tlqCards] {display:none}
+
+/* ---- the tool cards ---- */
+.studio .tq-dock {
+  --tq-track:var(--st-link);box-sizing:border-box;overflow:hidden;background:var(--st-panel);color:var(--st-fg);
+  font:500 12px/1.2 var(--st-type);-webkit-user-select:none;user-select:none
+}
+.studio .tq-dock * {box-sizing:border-box}
+.studio .tq-dhead {height:24px;display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none}
+.studio .tq-dock.tq-moving {box-shadow:0 8px 24px #0004,0 0 0 1px var(--st-rim)}
+.studio .tq-dock.tq-moving .tq-dhead {cursor:grabbing}
+.studio .tq-fold {
+  width:24px;height:24px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--tq-track);cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;transition:color .22s,background-color .22s,opacity .22s
+}
+.studio .tq-fold svg {width:18px;height:18px}
+.studio .tq-fold:enabled:hover {background:var(--st-push)}
+.studio .tq-fold:disabled {opacity:.4;cursor:default}
+.studio .tq-dock.tq-shut .tq-fold {color:var(--st-secondary)}
+.studio .tq-dock.tq-shut .tq-fold:enabled:hover {color:var(--st-fg)}
+.studio .tq-dclip {height:116px;overflow:hidden}
+.studio .tq-dbody {height:116px;position:relative;will-change:transform}
+.studio .tq-cards {
+  display:flex;gap:8px;height:104px;padding:0 14px;overflow-x:auto;scrollbar-width:none;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--fl,0px),#000 calc(100% - var(--fr,0px)),transparent)
+}
+.studio .tq-card {
+  flex:none;height:102px;margin-top:1px;display:flex;border-radius:11px;overflow:hidden;background:var(--st-card);
+  box-shadow:0 0 0 1px transparent,0 0 0 transparent;transition:opacity .22s ease-out,box-shadow .22s ease-out
+}
+.studio .tq-cards.tq-sliding .tq-card {transition:transform .22s cubic-bezier(.2,.7,.2,1),box-shadow .22s ease-out}
+.studio .tq-cards.tq-sliding .tq-card.tq-lift {position:relative;z-index:2;box-shadow:0 0 0 1px var(--st-rim),0 8px 24px #0004;transition:box-shadow .22s ease-out}
+.studio .tq-cards.tq-sliding .tq-card.tq-drop {box-shadow:0 0 0 1px transparent,0 0 0 transparent;transition:transform .22s cubic-bezier(.2,.7,.2,1),box-shadow .22s ease-out}
+.studio .tq-card.tq-lift .tq-cgrip {cursor:grabbing}
+.studio .tq-cgrip {
+  width:14px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:grab;
+  touch-action:none
+}
+.studio .tq-cgrip i {width:3px;height:3px;border-radius:50%;background:var(--st-secondary);opacity:.6;transition:opacity .22s ease-out,background-color .22s ease-out}
+/* (only the dots light up: a ground as high as the card ended right at its words) */
+.studio .tq-cgrip:hover i,.studio .tq-card.tq-lift .tq-cgrip i {background:var(--st-fg);opacity:1}
+.studio .tq-cmain {padding:9px 12px 12px 0;display:flex;flex-direction:column;min-width:0}
+.studio .tq-cmain h3 {margin:0 0 8px;height:15px;font:600 12.5px/15px var(--st-type);letter-spacing:-.01em;color:var(--st-fg);white-space:nowrap}
+/* (two rows of 26 px, 6 px between: a field's words beside the upper button, its box beside the lower one) */
+.studio .tq-cbody {display:flex;align-items:flex-end;gap:6px;height:58px}
+.studio .tq-pair {display:flex;flex-direction:column;gap:6px}
+.studio .tq-b {
+  height:var(--bt-low);padding:0 10px;border:0;border-radius:var(--bt-r);background:var(--st-field);color:var(--st-fg);
+  font:520 12px/26px var(--st-type);white-space:nowrap;cursor:pointer;min-width:52px;
+  transition:background-color .22s,color .22s,opacity .22s,scale .22s var(--st-ease)
+}
+.studio .tq-b:enabled:hover {background:var(--st-push);color:var(--st-fg)}
+.studio .tq-b:enabled:active {scale:.95;background:color-mix(in srgb,var(--tq-track) 30%,var(--st-field))}
+.studio .tq-b:disabled,.studio .tq-f select:disabled {opacity:.42;cursor:default}
+.studio .tq-dock {--box-h:26px} /* (its lists: studio-controls.css) */
+.studio .tq-f {display:flex;flex-direction:column;gap:6px;width:112px;color:var(--st-secondary);font-size:12px}
+.studio .tq-f:has(.tq-sl) {width:148px}
+.studio .tq-f>span {height:26px;line-height:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.studio .tq-sl {display:flex;align-items:center;gap:8px;height:26px}
+.studio .tq-sl input {flex:1;min-width:0;height:20px;margin:0;transition:opacity .22s} /* (its look: studio-controls.css, the one slider) */
+.studio .tq-sl output {width:54px;height:20px;border-radius:6px;background:var(--st-field);color:var(--st-fg);font:520 11px/20px var(--st-type);font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap;flex:none;transition:opacity .22s}
+.studio .tq-sl.off output {opacity:.42}
+.studio .tq-thin {position:absolute;left:14px;right:14px;bottom:0;height:12px;opacity:0;pointer-events:none;transition:opacity .22s cubic-bezier(.2,.7,.2,1);cursor:pointer;touch-action:none}
+.studio .tq-thin.on {opacity:1;pointer-events:auto}
+.studio .tq-thin::before {content:"";position:absolute;left:0;right:0;top:6px;height:2px;border-radius:1px;background:color-mix(in srgb,var(--st-fg) 9%,transparent)}
+.studio .tq-thin i {position:absolute;left:0;top:6px;height:2px;min-width:36px;border-radius:1px;background:color-mix(in srgb,var(--st-fg) 48%,transparent)}
+.studio.st-calm .tq-cards.tq-sliding .tq-card:is(.tq-lift,.tq-drop,*) {transition:none}
+.studio.st-calm :is(.tq-pb,.tq-pb i::before,.tq-fold,.tq-b,.tq-f select,.tq-sl input,.tq-sl output,.tq-card,.tq-cgrip i,.tq-grip i,.tq-thin) {transition:none}
+
+/* ---- Singer pictures (studio-tlq-props.js picturesOpen; the Properties panel itself: studio-tlq-look.css) ---- */
+.studio .tp-line {margin:2px 14px 6px;color:var(--st-secondary);font-size:11.5px;line-height:1.35}
+/* Singer pictures (a window as all the others: studio-windows.css); as high from the start as with its list */
+.studio dialog.tp-pics {--win-high:580px;width:min(700px,100vw - 32px);height:580px}
+.studio dialog.tp-pics[open] {display:flex}
+:is(#stR,.studio) .tp-pics>.tp-plist {position:relative;padding:0 2px 14px 10px}
+:is(#stR,.studio) .tp-plist>.hint {margin:6px 10px}
+.studio .tp-plist h4 {margin:16px 10px 5px;font:600 12px/1.3 var(--st-type);color:var(--st-secondary)}
+.studio .tp-plist h4:first-child {margin-top:4px}
+.studio .tp-prow {min-height:46px;font:500 13px/1.3 var(--st-type)}
+.studio .tp-pth {
+  flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:9px;overflow:hidden;
+  background:var(--st-push);color:var(--st-secondary);font:600 12px/1 var(--st-type)
+}
+.studio .tp-pth img {width:100%;height:100%;object-fit:cover;display:block;transition:opacity var(--tq-fade) var(--tq-out)}
+@starting-style {.studio .tp-pth img {opacity:0}}
+.studio .tp-pname2 {flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.studio .tp-pstate {flex:none;color:var(--st-secondary);font-size:12px}
+:is(#stR,.studio) .tp-prow .tp-clear:disabled {opacity:0;pointer-events:none}

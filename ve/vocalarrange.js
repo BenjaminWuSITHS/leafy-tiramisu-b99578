@@ -243,7 +243,7 @@ function savePrefs() { try { if (typeof localStorage !== 'undefined') localStora
 
 /* ---- the edited part, its time ---- */
 const part = () => (A.U && A.U.active && A.U.part ? A.U.part : null);
-/* ((tlq-look) The Studio layout's TuneLab Q look (studio-tlq-look.js): the track window in its sizes — a 24 px ruler
+/* ((tlq-look) The Studio layout's look (studio-tlq-look.js): the track window in its sizes — a 24 px ruler
    over two 18 px lanes (60 px with the header beside them), 80 px rows (+1 between), the heads' column 285 px after a
    22 px margin — and its heads (tlqRow) and parts (draw). Off: every size as ever (Classic, the website). */
 const PLUS_H = 56; // ((1.1.15) the "+" under the last row (studio-tlq-look.css .va-plus with its margin): the list scrolls to it too
@@ -1182,7 +1182,7 @@ function rowEl(r, i) {
   }
   return row;
 }
-/* ((tlq-look) A row as TuneLab Q's track head, from the row's own parts (their handlers go along): the color strip, the
+/* ((tlq-look) A row as the reference editor's track head, from the row's own parts (their handlers go along): the color strip, the
    singer's picture (a click: this track's Voice panel), then three lines — the name with M and S; the voice with the
    color and menu buttons; the gain slider (the knob's own −24 … +24 dB) with its number, typed anew, and the pan knob. */
 const picOf = r => { try { const U = A.U, v = r.c && (r.c.target || r.c.first) && U.voice && U.voice.of ? U.voice.of(r.c) : null; return (v && U.voice.picture && U.voice.picture(v)) || ''; } catch (e) { return ''; } };
@@ -1679,7 +1679,7 @@ function draw(L) {
       // A quiet tint keeps clip notes and waveforms legible. Selection
       // has the strongest edge, separate from the current track highlight.
       const radius = C.tlq ? Math.min(4, (bw-1)/2) : C.studio ? Math.min(6, (bw-1)/2) : 3;
-      // ((tlq-look) a part as TuneLab Q draws it: the color faint over the whole row's height, a 20 px band of the
+      // ((tlq-look) a part as the reference editor draws it: the color faint over the whole row's height, a 20 px band of the
       // color along the top with the name in it (brighter when chosen), the notes in the color under the band
       const id = r.key + '/' + (grp ? Bk.g.id : j), full = !C.tlq ? r.color : muted ? C.mute : sel ? A.U.pure.mix(r.color, C.light ? '#000000' : '#ffffff', C.light ? 0.14 : 0.3) : r.color;
       const tq = C.tlq ? { col: gone ? full : shade(id, full), k: (Bk.audio ? 1 : 0.62 + 0.38 * dim) * (muted ? 0.6 : 1), band: Math.min(20, h) } : null;

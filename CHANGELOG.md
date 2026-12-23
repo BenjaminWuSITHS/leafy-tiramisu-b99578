@@ -15,6 +15,14 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.1.17
+<!-- date: 2026-12-23T14:23 -->
+- multiaudioplayer.com has the Studio layout now, the look of the desktop app, on computers, tablets and phones. Classic is still there: turn off "Experimental Studio layout" in Settings, Appearance.
+- On a phone held upright, the video, the lyrics and the piano roll stand on top, the playback buttons under them, and the pages below. Drag the row of buttons up for more of the page or down for more of the picture.
+- On a phone held sideways, the picture has the whole screen, and the menu button brings the pages in beside it.
+- On a tablet the Studio has bigger buttons. Held upright, it is laid out as on a phone.
+- It needs a browser from 2024 or later (Safari 17.4, Chrome 125, Firefox 125). An older one shows Classic, as before.
+
 ## 1.1.16
 <!-- date: 2026-12-23T10:17 -->
 - When a song ends, its video stays on its last picture, also when the app or its tab was out of sight. It could stop partway or jump back to its first picture.

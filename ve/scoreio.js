@@ -1,4 +1,4 @@
-/* Multi Audio Player — more score files in, and the edited score out ((tlq-formats), the TuneLab Q editor round):
+/* Multi Audio Player — more score files in, and the edited score out ((tlq-formats), the editor round):
    window.MAPScoreIO. One file for the page (desktop and website) and for Node (module.exports: tests/scoreio.test.js).
    No DOM, no sound, nothing of the page: what it needs from there is handed in (index.html parseScoreFile).
 
@@ -6,7 +6,7 @@
    ticks, the shape index.html scoreOfTicks takes):
      ACE Studio      .acep   JSON { compressMethod: 'zstd', content: base64 } around the project's JSON (the Zstandard
                              unpacker is here: no browser has one)
-     TuneLab         .tlp    JSON · .tlpx the same tree as CBOR (TuneLab Q's own project)
+     TuneLab         .tlp    JSON · .tlpx the same tree as CBOR (its newer versions' own project)
      VocalShifter    .vshp   chunks: the project, tracks, items with their pitch points and notes
    … and what the page's readers leave in a file they do read (more(kind, …)): a VOCALOID5 – 7 part's parameter
    curves, a .vsqx part's, an OpenUtau part's dynamics, a .ufdata track's pitch — as lanes on the score's notes (n.cv,

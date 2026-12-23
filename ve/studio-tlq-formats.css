@@ -1,0 +1,10 @@
+/* (tlq-formats) The Studio layout's Export panel and the Import tracks choices: studio-tlq-formats.js */
+html:not(.studio) #veSideBar button[data-panel="export"] {display:none}
+html.studio #stInspector .sp-export .tf-keeps {margin:0;min-height:51px} /* (three lines, as the longest kind needs at the usual width: nothing under it moves with the kind) */
+html.studio #stInspector .sp-export .tf-tracks {display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+html.studio #stInspector .sp-export .tf-tracks[hidden] {display:none}
+html.studio #stInspector .sp-export .tf-track .vs-n {flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.studio #stInspector .sp-export .tf-track small {flex:none;margin-left:8px;color:var(--st-secondary);font-size:11px;font-variant-numeric:tabular-nums}
+#tfImp {margin:10px 0 0}
+#tfImp[hidden] {display:none}
+#tfImp .tf-imp-h {margin:0 0 4px;color:var(--st-secondary);font:450 12px/1.5 var(--st-type)}

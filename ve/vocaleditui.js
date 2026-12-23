@@ -1299,11 +1299,11 @@ const E = {
   snapOn: true, view: { pitch: true, others: true, scale: false }, scale: { tonic: 0, mode: 'Major' }, head: null,
 };
 const TB_H = 38, ST_H = 34; // (the toolbar, the part strip under it)
-// ((tlq-look) the Studio layout's TuneLab Q look (studio-tlq-look.js) while it is on: its own toolbar and ruler heights,
+// ((tlq-look) the Studio layout's look (studio-tlq-look.js) while it is on: its own toolbar and ruler heights,
 // and a side bar at the left where panels registered with side: 'left' go — else null: everything as ever)
 const TLQ = () => (typeof window !== 'undefined' && window.MAPTlqLook && window.MAPTlqLook.on ? window.MAPTlqLook : null);
 const tbH = () => { const t = TLQ(); return t ? t.barH : TB_H; };
-const leftOf = p => !!p.side && !!(TLQ() && TLQ().left); // ((1.1.15, tlq one bar) the user's "the current editor still has 2 sidebars": with the look on, EVERY side panel is in the one side bar at the left, as TuneLab Q has it
+const leftOf = p => !!p.side && !!(TLQ() && TLQ().left); // ((1.1.15, tlq one bar) the user's "the current editor still has 2 sidebars": with the look on, EVERY side panel is in the one side bar at the left, as the reference editor has it
 /* ((1.1.1, studio look) Over the toolbar, the sections other files register (registerHead: the menu bar and the
    transport of vocaltop.js, the Arrangement of vocalarrange.js), as in Studio 2: from the top, the "wide" ones across the
    whole editor (the side column starts under them), then the others across the roll's width only (left of the side
@@ -1323,7 +1323,7 @@ const headsOf = room => {
 };
 const wideH = room => headsOf(room).reduce((a, x) => a + (x[0].def.wide ? x[1] : 0), 0);
 const headsH = room => headsOf(room).reduce((a, x) => a + x[1], 0);
-/* ((1.1.15) the user's "make it so you can adjust where each panel is, like in studio 2 and tunelabq, where you can move the
+/* ((1.1.15) the user's "make it so you can adjust where each panel is, like in studio 2 …, where you can move the
    sidebar, main tab, etc to different sides": a head (the Arrangement, the playback controls) sits over the notes or, its
    spot 1, under them, over the status bar; a panel of the bottom (the parameters, the phonemes) under the notes or, its
    spot 1, over them, between the toolbar and the ruler. The order turns with them: what is nearest to the notes stays so.

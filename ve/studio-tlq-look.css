@@ -1,0 +1,860 @@
+/* ((tlq-look) The Studio vocal editor laid out and drawn like the reference editor: its two gray themes, the icon rails
+   with a side bar on both sides, the track window's heads, the 60 px function bar, flat cards and dialogs. Values
+   (colors, sizes, radii) match what the reference editor shows; every rule, icon and word here is the player's own.
+   On only while the Studio layout edits a score: html.studio.tlq.st-edit. Classic never loads it; on the website it comes with the editor. */
+
+/* ---- the theme ((1.1.15, tlq one look) the user's "change the ui to be more like the ui of the rest of the app, like
+   why is the blue a different blue than the rest of the app": every token below is worked out from the player's OWN
+   palette (studio.css --bg / --surface / --fg / --muted / --line / --accent, which also follow a video's palette), so
+   the editor has the app's grays and the app's blue in both themes. The track colors stay on notes, parts and
+   track strips only. Nothing here sets --bg, --fg, --surface, --line or --accent itself any more.) ---- */
+html.studio.tlq.st-edit:root {
+  --tq-dark:var(--bg); --tq-back:color-mix(in srgb,var(--bg) 86%,#000); --tq-face:color-mix(in srgb,var(--surface) 70%,var(--bg));
+  --tq-card:var(--surface); --tq-item:color-mix(in srgb,var(--surface) 82%,var(--fg));
+  --tq-line:color-mix(in srgb,var(--fg) 24%,transparent); --tq-hi:var(--muted); --tq-text:color-mix(in srgb,var(--fg) 72%,transparent);
+  --tq-light:var(--fg); --tq-white:color-mix(in srgb,var(--fg) 74%,var(--bg));
+  --tq-b1:color-mix(in srgb,var(--surface) 93%,var(--fg)); --tq-b1h:color-mix(in srgb,var(--surface) 84%,var(--fg));
+  --tq-b1a:color-mix(in srgb,var(--surface) 76%,var(--fg)); --tq-b2:color-mix(in srgb,var(--surface) 88%,var(--fg));
+  --tq-b2h:color-mix(in srgb,var(--surface) 80%,var(--fg)); --tq-drop:color-mix(in srgb,var(--bg) 92%,var(--fg));
+  --tq-hover:color-mix(in srgb,var(--fg) 8%,transparent); --tq-icon-on:var(--fg); --tq-tip:color-mix(in srgb,var(--surface) 86%,var(--fg));
+  --tq-glow:255 255 255; --tq-shade:rgb(0 0 0 / .5);
+  --tq-acc:var(--accent); --tq-acc-ink:#121d27;
+}
+html.studio.tlq.st-edit.st-light:root {
+  --tq-back:color-mix(in srgb,var(--bg) 90%,#000); --tq-glow:60 60 60; --tq-shade:rgb(0 0 0 / .2); --tq-acc-ink:#ffffff;
+}
+/* ((1.1.15, tlq one look) no remapping of the Studio UI's own control colors (--st-field, --st-push, --st-selected,
+   --st-rim, --se-on…): the editor uses them exactly as the rest of the Studio layout does */
+html.studio.tlq.st-edit body {
+  --tq-topline:linear-gradient(90deg,rgb(var(--tq-glow) / 0),rgb(var(--tq-glow) / .1) 22%,rgb(var(--tq-glow) / .2) 50%,rgb(var(--tq-glow) / .1) 78%,rgb(var(--tq-glow) / 0)) top center / min(82%,220px) 1px no-repeat;
+  --tq-divider:linear-gradient(180deg,rgb(var(--tq-glow) / 0),rgb(var(--tq-glow) / .11) 18%,rgb(var(--tq-glow) / .22) 50%,rgb(var(--tq-glow) / .11) 82%,rgb(var(--tq-glow) / 0));
+}
+/* ((1.1.15, tlq one bar) one side bar, at the left: the rail at the right is gone (its panels are the left one's tabs) */
+html.studio.tlq.st-edit #veSideBar {display:none!important}
+/* ((1.1.15) the user's "move the playback options back up, like how it is in studio 2": a row of its own under the menu
+   bar, in the middle of the window (its buttons and boxes: studio-editor.css) */
+html.studio.tlq.st-edit #vtTr {justify-content:safe center;gap:4px;padding:0 12px 2px;border-bottom:1px solid var(--st-rim)}
+html.studio.tlq.st-edit #vtTr.vt-t2 {padding-inline:6px}
+html.studio.tlq.st-edit {
+  /* ((1.1.15, tlq one look) the menu bar, its menus and the transport wear the Studio UI's own looks (studio-editor.css):
+     the other skin that was here (4 px corners, its grays, accent-colored icons) is gone */
+
+  /* ---- the function bar: 50 px. Left: the grid and its magnet; middle: the note tools; right: the pitch tools, the
+     volume tools, the view switches and the lanes, the scale, the zoom (each tool button carries data-ve-tool).
+     --g: between two buttons; --s: what a line between two groups has more at each side. The lines share the free
+     room, so that all groups stand as far from each other. b1 … b10 (vocaleditui.js barFit; barOrder: who stands where): the narrower the
+     bar, the less of it: the words go, then groups go into the More button at its end ---- */
+  #veBar {
+    --g:6px;--s:8px;--b:32px;--grid:96px;--key:52px;--mode:118px;
+    gap:var(--g);padding:0 14px;overflow:clip;border:0;background:var(--st-panel);color:var(--st-secondary);
+    font:500 12px/1 var(--st-type);cursor:ns-resize
+  }
+  #veBar>*,#veBar .ve-seg>* {cursor:default}
+  #veBar button:enabled {cursor:pointer}
+  #veBar .ve-cap,#veBar .ve-gap,#veBar .ve-sep,#veBar .ve-grow {display:none}
+  #veBar .ve-seg {display:contents}
+  #veBar .ve-b,#veBar .ve-seg .ve-b {
+    width:var(--b);min-width:var(--b);height:var(--b);padding:0;border:0;border-radius:8px;background:none;color:var(--st-secondary);
+    font-size:0;gap:0
+  }
+  #veBar .ve-b:disabled {cursor:default}
+  #veBar .ve-b svg {width:19px;height:19px;stroke-width:1.65}
+  /* (one that is on keeps its blue under the mouse, a little stronger: gray, nothing showed that the press had put it on) */
+  #veBar .ve-b:enabled:hover:where(:not([aria-pressed=true])) {background:var(--st-field);color:var(--st-fg)}
+  #veBar .ve-b[aria-pressed=true],#veBar .ve-seg .ve-b[aria-pressed=true],#veBar .ve-more[aria-expanded=true]:enabled,#veBar .ve-more.ve-in:enabled {background:var(--se-on);color:var(--st-link)}
+  #veBar .ve-b[aria-pressed=true]:enabled:hover,#veBar .ve-more[aria-expanded=true]:enabled:hover,#veBar .ve-more.ve-in:enabled:hover {background:var(--se-on2)}
+  #veBar .ve-b:disabled {opacity:.42}
+  #veBar .ve-b.ve-text {width:auto;font-size:12px;padding:0 10px;color:var(--st-secondary)}
+  #veBar :is(label,.ve-lab) {color:var(--st-secondary);font-weight:500;gap:8px}
+  #veBar .ve-lab select:not(:first-child) {margin-left:calc(var(--g) - 8px)}
+  #veBar select {
+    --box-h:var(--b);width:var(--grid);max-width:none;height:var(--b);margin:0;padding:0 22px 0 9px;background-position:right 7px center /* (its look: studio-controls.css, the one list) */
+  }
+  #veBar .ve-lab select {width:var(--mode)}
+  #veBar .ve-lab select.ve-join {width:var(--key);margin:0}
+  #veBar .ve-line {display:block;flex:1 1 1px;height:18px;margin:0 var(--s);background:linear-gradient(var(--st-rim),var(--st-rim)) center/1px 100% no-repeat}
+  #veBar .ve-more {display:none}
+  #veBar.b1 {--g:5px;--s:5px;--grid:84px;--key:46px;--mode:100px;padding:0 12px}
+  #veBar.b1 :is(label,.ve-lab) {font-size:0;gap:0}
+  #veBar.b1 .ve-lab select:not(:first-child) {margin-left:var(--g)}
+  #veBar.b1 select {padding:0 20px 0 8px;background-position:right 6px center}
+  /* (the zoom buttons go first: Ctrl+wheel zooms) */
+  #veBar.b2 {--g:4px;--s:4px;--b:30px;--mode:92px;padding:0 10px}
+  #veBar.b2 .ve-b svg {width:18px;height:18px}
+  #veBar.b2 .ve-b[aria-label^="Zoom"] {display:none}
+  #veBar.b2 .ve-more {display:inline-flex}
+  #veBar.b3 [data-ve-view=pitch],#veBar.b3 [data-ve-view=others] {display:none}
+  #veBar.b4 {--b:28px;--grid:80px;--key:44px;--mode:84px}
+  #veBar.b4 .ve-b svg {width:17px;height:17px}
+  #veBar.b4 [data-ve-panel],#veBar.b4 [data-ve-line=view] {display:none}
+  #veBar.b5 {--s:3px}
+  #veBar.b5 [data-ve-view=scale],#veBar.b5 .ve-lab,#veBar.b5 [data-ve-line=scale] {display:none}
+  #veBar.b6 label:has(select[aria-label=Grid]) {display:none}
+  /* (between two docked plugins, or beside the side bar with its names in a small window) */
+  #veBar.b7 [data-ve-tool^=tlqVol],#veBar.b7 [data-ve-line=vol] {display:none}
+  #veBar.b8 .ve-seg .ve-b:not([data-ve-tool=select],[data-ve-tool=draw],[data-ve-tool=tlqPitch],[data-ve-tool^=pitch]) {display:none}
+  #veBar.b9 .ve-seg [data-ve-tool=tlqPitch],#veBar.b9 .ve-seg [data-ve-tool^=pitch],#veBar.b9 .ve-seg [data-ve-line=pitch] {display:none}
+  #veBar.b10 {--g:2px;--s:2px;padding:0 6px}
+  /* ---- the strip of parts (under it while the Arrangement is hidden): rows and buttons as the Arrangement's ---- */
+  #veStrip {gap:6px;padding:0 14px;border-color:var(--st-rim);background:var(--st-panel);color:var(--st-fg);font:500 12px/1 var(--st-type)}
+  #veParts {-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--fl,0px),#000 calc(100% - var(--fr,0px)),transparent)}
+  .ve-chip,.ve-add {
+    height:28px;border:0;border-radius:8px;background:var(--st-field);color:var(--st-fg);
+    transition:background-color var(--st-fade),color var(--st-fade),opacity var(--st-fade)
+  }
+  .ve-chip {max-width:200px;padding:0 5px 0 7px;color:var(--st-secondary)}
+  :is(.ve-chip,.ve-add:enabled):hover {background:var(--st-push);color:var(--st-fg)}
+  .ve-chip[aria-pressed=true] {background:var(--st-selected);color:var(--st-fg)}
+  #veStrip .ve-chip:focus-visible {--st-ring-gap:-2px} /* (the row scrolls and cuts off what lies outside a chip) */
+  .ve-chip b {font-weight:590;min-width:28px}
+  .ve-chip .ve-tr {color:var(--st-secondary);font-weight:450;min-width:0}
+  .ve-chip .ve-eng {background:none;padding:0;color:var(--st-secondary);font-size:11px;font-weight:450}
+  .ve-dot {margin:0 2px 0 0;transition:background-color var(--st-fade)}
+  .ve-ms {
+    width:22px;height:20px;border:0;border-radius:6px;background:none;color:var(--st-secondary);font:600 11px/1 var(--st-type);
+    transition:background-color var(--st-fade),color var(--st-fade)
+  }
+  .ve-ms:last-child {margin-left:-3px}
+  .ve-ms:hover {background:var(--st-push);color:var(--st-fg)}
+  .ve-chip:hover .ve-ms:hover {background:color-mix(in srgb,var(--st-fg) 14%,transparent)}
+  .ve-ms[aria-pressed=true],.ve-chip:hover .ve-ms[aria-pressed=true]:hover {background:var(--st-muted);color:var(--st-over-muted)}
+  .ve-ms.ve-solo[aria-pressed=true],.ve-chip:hover .ve-ms.ve-solo[aria-pressed=true]:hover {background:var(--st-solo);color:#211c11}
+  .ve-add {padding:0 11px 0 8px;font:540 12px/1 var(--st-type)}
+  .ve-add:active {transform:none}
+  .ve-add[aria-expanded=true] {background:var(--se-on);color:var(--st-link)}
+  .ve-add[aria-expanded=true]:hover {background:var(--se-on2);color:var(--st-link)}
+  #veStatus {font-size:11.5px;color:var(--st-secondary)}
+  #veNote {border-radius:8px}
+  /* ((1.1.15, tlq one look) the hint bar, the side panels, the lanes over the roll and the dialogs: the Studio UI's own
+     looks (studio-editor.css). The right rail is gone (one side bar at the left) */
+}
+
+/* ---- the left side bar: the Inspector as a rail of tabs and a 280 px panel ---- */
+html.studio.tlq #stInspector {
+  --se-width:328px;--se-pad:14px;display:grid;grid-template:"rail head" 60px "rail body" minmax(0,1fr) "rail foot" auto / var(--tq-rail,48px) calc(var(--se-width) - 48px); /* ((1.1.15) the panel keeps its width while the bar folds: clipped, never squeezed */
+  background:var(--st-panel);border:0;border-right:1px solid var(--st-stroke);color:var(--st-fg)
+}
+html.studio.tlq #stInspector[hidden] {display:none}
+/* ((1.1.15, tlq one look) the rail: the Studio sidebar's own rows (studio.css #rail .rbtn), icons only */
+html.studio.tlq #stInspector #tlqRail {
+  grid-area:rail;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0 0;min-height:0;background:var(--st-panel)
+}
+html.studio.tlq #stInspector #tlqRail .se-tabs {display:flex;flex-direction:column;gap:4px;padding:0;margin:0;background:none;border-radius:0}
+html.studio.tlq #stInspector #tlqRail :is(.se-tabs button,.tq-rb) {
+  width:38px;height:38px;padding:0;border-radius:10px;background:none;font-size:0;gap:0;color:var(--st-fg)
+}
+html.studio.tlq #stInspector #tlqRail .tq-rb {color:var(--st-secondary)}
+html.studio.tlq #stInspector #tlqRail :is(.se-tabs button,.tq-rb) svg {display:block;width:18px;height:18px;stroke-width:1.8;transition:scale var(--tq-press) var(--tq-out)}
+html.studio.tlq #stInspector #tlqRail :is(.se-tabs button,.tq-rb):not(:disabled):hover {background:var(--st-rail);color:var(--st-fg)}
+html.studio.tlq #stInspector #tlqRail :is(.se-tabs button,.tq-rb):not(:disabled):hover svg {scale:1.07} /* (not transform: Redo is Undo turned round by one) */
+html.studio.tlq #stInspector:not(.se-closed) #tlqRail .se-tabs button[aria-selected=true] {background:var(--st-selected);color:var(--st-fg)}
+html.studio.tlq #stInspector #tlqRail .tq-low {margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 10px;border-top:1px solid var(--line);width:36px}
+html.studio.tlq #stInspector #tlqRail .tq-low .tq-rb {height:32px;width:36px;border-radius:8px}
+/* (Done: the Studio UI's main button, blue) */
+html.studio.tlq #stInspector #tlqRail #stEditorDone {
+  width:36px;height:34px;margin:6px 0 0;padding:0;background:var(--st-blue);color:var(--st-over-blue)
+}
+html.studio.tlq #stInspector #tlqRail #stEditorDone:hover {background:color-mix(in srgb,var(--st-blue) 88%,white)}
+html.studio.tlq #stInspector #tlqRail #stEditorDone svg {display:block;width:17px;height:17px}
+html.studio.tlq #stInspector #tlqRail #stEditorDone span {display:none}
+html.studio.tlq #stInspector header {grid-area:head;padding:0 var(--se-pad);height:60px;min-width:0}
+html.studio.tlq #stInspector header strong {
+  font:650 15px/1.35 var(--st-type);letter-spacing:-.35px;text-transform:none;color:var(--st-fg);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+html.studio.tlq #stInspector #stFoldInspector {display:none}
+/* ((1.1.15) Hide sidebar / Show sidebar as the player's own: the rail with its tabs' names (tq-wide), or icons only */
+html.studio.tlq #stInspector {--tq-rail:48px}
+html.studio.tlq #stInspector.tq-wide {--tq-rail:164px}
+html.studio.tlq #stInspector:not(.se-closed) {width:calc(var(--se-width) + var(--tq-rail) - 48px)}
+html.studio.tlq #stInspector.se-closed {width:var(--tq-rail)}
+html.studio.tlq #stInspector.tq-wide #tlqRail .se-tabs button[aria-selected=true] {font-weight:590}
+html.studio.tlq #stInspector #stEditBody {grid-area:body;width:auto;min-width:0}
+html.studio.tlq #stInspector footer {grid-area:foot;border:0;padding:8px var(--se-pad) 12px;margin:0}
+html.studio.tlq #stInspector footer:not(:has(#stExportNotes:not([hidden]))) {display:none}
+html.studio.tlq #stInspector #stExportNotes {margin:0;width:100%}
+/* ((1.1.15, tlq one look) the side panels shown in the side bar (.tq-pane: the kit of vocaleditui.js K, voicepanel.js, sidepanels.js,
+   studio-tlq-formats.js): cards, rows, fields and buttons as the Inspector's own tabs and the Settings pages have them.
+   The user's "the first few tabs are OK, but some are worse, with bad dropdowns, toggle switches" */
+html.studio.tlq #stInspector .tq-pane {padding:0 var(--se-pad) 12px;interpolate-size:allow-keywords}
+html.studio.tlq #stInspector .tq-pane :is(.vs-title,.vp[hidden]) {display:none}
+html.studio.tlq #stInspector .tq-pane .vs-sec {padding:0 11px;margin:0 0 8px;border:0;border-radius:12px;background:var(--st-card)}
+html.studio.tlq #stInspector .tq-pane .vs-h {
+  display:flex;align-items:center;justify-content:flex-start;gap:9px;width:calc(100% + 18px);height:36px;padding:0 34px 0 9px;margin:0 -9px;border:0;border-radius:12px;--st-ring-gap:-5px;
+  background:transparent;text-align:left;font:625 12.5px/1.25 var(--st-type);letter-spacing:-.08px;text-transform:none;color:var(--st-fg);cursor:pointer
+}
+html.studio.tlq #stInspector .tq-pane .vs-h:hover {background:transparent}
+html.studio.tlq #stInspector .tq-pane .vs-h:active {scale:none}
+/* (columns, no grids: only there does the gap beside a part that folds, st-fold, go with it; in a grid it stayed and went in one frame) */
+html.studio.tlq #stInspector .tq-pane .vs-in,html.studio.tlq #stInspector .tq-pane .vp-who,html.studio.tlq #stInspector .tq-pane .tk {display:flex;flex-direction:column;gap:7px}
+html.studio.tlq #stInspector .tq-pane :is(.vs-in,.vp-who,.tk)>* {flex:none;min-width:0}
+html.studio.tlq #stInspector .tq-pane .vs-in {padding:0 0 11px;height:auto;overflow:clip;
+  transition:height var(--tq-fold) var(--tq-out),opacity var(--tq-fold) var(--tq-out),padding-bottom var(--tq-fold) var(--tq-out),visibility 0s}
+html.studio.tlq #stInspector .tq-pane .vs-sec.shut .vs-in {display:flex;height:0;opacity:0;padding-bottom:0;visibility:hidden;transition:height var(--tq-fold) var(--tq-out),opacity var(--tq-fold) var(--tq-out),padding-bottom var(--tq-fold) var(--tq-out),visibility 0s var(--tq-fold)} /* (hidden: Tab doesn't go into a folded card) */
+html.studio.tlq #stInspector .tq-pane .vs-sec:not(.shut) .vs-in {overflow-clip-margin:5px} /* (room for the focus ring of a control at its edge) */
+html.studio.tlq #stInspector .tq-pane .vs-sec.vs-off .vs-h {color:var(--st-secondary)}
+html.studio.tlq #stInspector .tq-pane .vs-off .vs-in>:not(:disabled) {opacity:1} /* (what is switched off is dimmed once, each part by itself: below) */
+html.studio.tlq #stInspector .tq-pane .vs-line,html.studio.tlq #stInspector .tq-pane .vs-why {font:440 11.5px/1.48 var(--st-type);color:var(--st-secondary);overflow-wrap:anywhere}
+html.studio.tlq #stInspector .tq-pane .vs-sub {margin:4px 0 -2px;font:600 11.5px/1.35 var(--st-type);color:var(--st-fg)}
+/* buttons */
+html.studio.tlq #stInspector .tq-pane .vs-btn,html.studio.tlq #stInspector .tq-pane .vpt-btn {
+  height:auto;min-height:var(--bt-h);padding:6px 8px;border:0;border-radius:var(--bt-r);
+  font:520 12px/1.28 var(--st-type);white-space:normal;text-wrap:balance
+}
+/* (Settings, Portrait: vocalportrait.js panelRow) */
+html.studio.tlq #stInspector .tq-pane .vpt-th {border:0;border-radius:8px;background:var(--st-field)}
+html.studio.tlq #stInspector .tq-pane .vpt-th img {transition:opacity var(--tq-fade) var(--tq-out)}
+@starting-style {html.studio.tlq #stInspector .tq-pane .vpt-th img {opacity:0}}
+html.studio.tlq #stInspector .tq-pane :is(.vpt-txt span,.vpt-none) {font:440 11.5px/1.4 var(--st-type);color:var(--st-secondary);white-space:normal;overflow-wrap:anywhere}
+html.studio.tlq #stInspector .tq-pane .vpt-txt .vpt-name {font-weight:600;color:var(--st-fg)}
+html.studio.tlq #stInspector .tq-pane .vpt-btns {display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+/* a row: a name and its control. What is switched off is dimmed by its color, not by one opacity over the other */
+html.studio.tlq #stInspector .tq-pane .vs-row,html.studio.tlq #stInspector .tq-pane .vs-check {font:500 11.5px/1.35 var(--st-type);color:var(--st-secondary);--off:color-mix(in srgb,var(--st-secondary) 72%,var(--st-card))}
+html.studio.tlq #stInspector .tq-pane .vs-row {gap:5px}
+html.studio.tlq #stInspector .tq-pane .vs-lab {color:inherit;font:inherit;gap:5px;justify-content:flex-start;transition:color var(--tq-dim) var(--tq-out)}
+html.studio.tlq #stInspector .tq-pane .vs-n {min-width:0}
+html.studio.tlq #stInspector .tq-pane :is(.vs-row.vs-dis .vs-lab,.vs-check.vs-dis) {color:var(--off)}
+html.studio.tlq #stInspector .tq-pane .vs-check {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:26px;cursor:pointer;text-align:left}
+html.studio.tlq #stInspector .tq-pane .vs-check>input[type=checkbox] {order:2;margin-left:auto}
+html.studio.tlq #stInspector .tq-pane .vs-check.vs-dis {cursor:default}
+/* a slider: its name, its number in a box (a click: typed there), the track right under them; as in Properties */
+html.studio.tlq #stInspector .tq-pane .vs-sl {gap:0}
+html.studio.tlq #stInspector .tq-pane .vs-sl .vs-lab {height:22px;align-items:center}
+html.studio.tlq #stInspector .tq-pane .vs-sl .vs-v {
+  visibility:visible;box-sizing:border-box;min-width:46px;height:22px;padding:0 7px;border-radius:6px;background:var(--st-field);color:var(--st-fg);
+  font:530 11.5px/22px var(--st-type);font-variant-numeric:tabular-nums;text-align:center;cursor:text;
+  transition:background-color var(--tq-press) var(--tq-quad),color var(--tq-press) var(--tq-quad)
+}
+html.studio.tlq #stInspector .tq-pane .vs-sl .vs-v:hover {background:var(--st-push)}
+html.studio.tlq #stInspector .tq-pane .vs-sl.vs-unset .vs-v {color:var(--st-secondary);font-style:normal}
+html.studio.tlq #stInspector .tq-pane .vs-sl.vs-dis .vs-v {background:color-mix(in srgb,var(--st-field) 50%,transparent);color:var(--off);cursor:default}
+html.studio.tlq #stInspector .tq-pane .vs-sl input[type=range] {height:16px;margin:0}
+/* lists and text boxes: studio-controls.css draws them, for every place */
+@media (max-width:980px) {html.studio.tlq #stInspector .tq-pane select {padding-right:19px;background-position:right 5px center}} /* (150 px wide there: "Synthesizer V (.svp)" whole) */
+html.studio.tlq #stInspector .tq-pane input.vs-num {
+  flex:none;width:56px;height:22px;min-height:22px;padding:0 6px;border:0;border-radius:6px;text-align:center;font:530 11.5px/22px var(--st-type);font-variant-numeric:tabular-nums;
+  appearance:textfield;outline:1.5px solid var(--st-link);transition:outline-color var(--tq-press) var(--tq-quad)
+}
+@starting-style {html.studio.tlq #stInspector .tq-pane input.vs-num {outline-color:transparent}}
+html.studio.tlq #stInspector .tq-pane input.vs-num::-webkit-inner-spin-button {appearance:none;margin:0}
+/* switches: the Studio UI's own (a pill, blue when on) */
+html.studio.tlq #stInspector input[type=checkbox] {
+  appearance:none;-webkit-appearance:none;position:relative;flex:none;width:35px;height:20px;min-width:35px;margin:0;padding:0;border:0;
+  border-radius:99px;background:var(--st-rest);box-shadow:inset 0 0 0 1px #0000000b;cursor:pointer;
+  transition:background-color var(--tq-press) var(--tq-quad),box-shadow var(--tq-press) var(--tq-quad),opacity var(--tq-dim) var(--tq-out)
+}
+html.studio.tlq #stInspector input[type=checkbox]::before {
+  content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:99px;background:#fff;
+  box-shadow:0 1px 3px #0003,0 0 0 .4px #0001;transition:transform var(--tq-press) var(--tq-quad),width var(--tq-press) var(--tq-quad)
+}
+html.studio.tlq #stInspector input[type=checkbox]:checked {background:var(--st-blue)}
+html.studio.tlq #stInspector input[type=checkbox]:checked::before {transform:translateX(15px)}
+html.studio.tlq #stInspector input[type=checkbox]:indeterminate {background:color-mix(in srgb,var(--st-blue) 64%,var(--st-rest))}
+html.studio.tlq #stInspector input[type=checkbox]:indeterminate::before {transform:translateX(7.5px)}
+html.studio.tlq #stInspector input[type=checkbox]:hover:not(:disabled) {box-shadow:0 0 0 3px color-mix(in srgb,var(--st-secondary) 10%,transparent)}
+html.studio.tlq #stInspector input[type=checkbox]:active:not(:disabled,:indeterminate)::before {width:19px}
+html.studio.tlq #stInspector input[type=checkbox]:active:checked:not(:disabled,:indeterminate)::before {transform:translateX(12px)}
+html.studio.tlq #stInspector input[type=checkbox]:disabled {opacity:.44;cursor:default}
+
+/* ---- ((1.1.15, tlq one look) Properties (studio-tlq-props.js): the Inspector's cards and controls. The only rules of
+   these cards (studio-tlq-params.css had an older set under them; its .tp-b and .tp-line are for the pictures' window) ---- */
+html.studio.tlq #stInspector .tp-panel {-webkit-user-select:none;user-select:none;font:500 11.5px/1.35 var(--st-type);color:var(--st-secondary)}
+html.studio.tlq #stInspector .tp-panel * {box-sizing:border-box}
+html.studio.tlq #stInspector .tp-panel [hidden] {display:none}
+html.studio.tlq #stInspector .tp-cards {position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+html.studio.tlq #stInspector .tp-card {padding:0 11px;border-radius:12px;background:var(--st-card);box-shadow:0 0 0 1px transparent,0 0 0 transparent;transition:box-shadow var(--tq-move) var(--tq-out)}
+/* (dragged by its strip: solid, over the others; they and, let go, the card itself glide) */
+html.studio.tlq #stInspector .tp-sliding .tp-card {transition:transform var(--tq-move) var(--tq-out),box-shadow var(--tq-move) var(--tq-out)}
+html.studio.tlq #stInspector .tp-card.tp-lift {position:relative;z-index:2;box-shadow:0 0 0 1px var(--st-rim),0 10px 26px #0005}
+html.studio.tlq #stInspector .tp-card.tp-lift:not(.tp-drop) {transition:box-shadow var(--tq-move) var(--tq-out)}
+html.studio.tlq #stInspector .tp-card.tp-drop {box-shadow:0 0 0 1px transparent,0 0 0 transparent}
+/* the strip: an Inspector heading, with a grip (its arrow, just left of it: studio-editor.css) */
+html.studio.tlq #stInspector .tp-strip {position:relative;display:flex;align-items:center;gap:8px;height:36px;margin:0 -11px;padding:0 13px 0 11px;cursor:pointer;touch-action:none}
+html.studio.tlq #stInspector .tp-lift .tp-strip {cursor:grabbing}
+html.studio.tlq #stInspector .tp-fold {
+  display:flex;align-items:center;justify-content:flex-start;gap:9px;flex:1;min-width:0;height:28px;min-height:0;margin-left:-6px;padding:0 6px;border:0;border-radius:8px;background:transparent;box-shadow:none;
+  font:625 12.5px/1.25 var(--st-type);letter-spacing:-.08px;color:var(--st-fg);text-align:left;cursor:inherit;scale:none
+}
+html.studio.tlq #stInspector .tp-chip {flex:none;padding:2px 6px;border-radius:6px;background:var(--se-on);color:var(--st-link);font:600 11px/1.3 var(--st-type);opacity:0;transition:opacity var(--tq-fade) var(--tq-out)}
+html.studio.tlq #stInspector .tp-chip.on {opacity:1}
+html.studio.tlq #stInspector .tp-dots {margin-left:23px;width:8px;height:13px;flex:none;background:radial-gradient(circle,var(--st-secondary) 1.1px,transparent 1.5px) 0 0/4px 4.4px;opacity:.55;cursor:grab;transition:opacity var(--tq-fade) var(--tq-out)}
+html.studio.tlq #stInspector .tp-lift .tp-dots {cursor:grabbing}
+html.studio.tlq #stInspector .tp-strip:hover .tp-dots {opacity:1}
+/* what it holds: rows 7 px apart */
+html.studio.tlq #stInspector .tp-body {position:relative;padding-bottom:11px}
+html.studio.tlq #stInspector .tp-view,html.studio.tlq #stInspector .tp-in {display:flex;flex-direction:column;gap:7px} /* (no grid: a row sliding shut there keeps its gap to the last frame) */
+html.studio.tlq #stInspector :is(.tp-view,.tp-in)>* {flex:none}
+html.studio.tlq #stInspector .tp-sec {margin:4px 0 0;padding-top:11px;border-top:1px solid var(--st-rim);font:600 11.5px/1.35 var(--st-type);color:var(--st-fg)}
+html.studio.tlq #stInspector .tp-view>.tp-sec:first-child {margin-top:0;padding-top:0;border-top:0}
+html.studio.tlq #stInspector .tp-rule {width:100%;height:1px;margin:4px 0;border:0;background:var(--st-rim)}
+html.studio.tlq #stInspector .tp-line {margin:0;font:440 11.5px/1.48 var(--st-type);color:var(--st-secondary)}
+html.studio.tlq #stInspector .tp-name {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.studio.tlq #stInspector .tp-panel .tp-off .tp-name {color:color-mix(in srgb,var(--st-secondary) 72%,var(--st-card))}
+html.studio.tlq #stInspector .tp-name {transition:color var(--tq-dim) var(--tq-out)}
+html.studio.tlq #stInspector .tp-top {display:flex;align-items:center;justify-content:space-between;gap:8px;height:22px}
+html.studio.tlq #stInspector .tp-panel .tp-top .tp-val,html.studio.tlq #stInspector .tp-panel .tp-top .tp-type {
+  flex:none;height:22px;min-height:22px;min-width:46px;padding:0 7px;border:0;border-radius:6px;background:var(--st-field);color:var(--st-fg);
+  font:530 11.5px/22px var(--st-type);font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap;cursor:text;box-shadow:none;outline:0;scale:none;opacity:1;
+  transition:background-color var(--tq-press) var(--tq-quad),color var(--tq-press) var(--tq-quad)
+}
+html.studio.tlq #stInspector .tp-panel .tp-top .tp-val:enabled:hover {background:var(--st-push)}
+html.studio.tlq #stInspector .tp-panel .tp-unset .tp-val:enabled {color:var(--st-secondary)} /* (nothing set, the singer's own: gray, as .vs-unset in Voice and Note settings) */
+html.studio.tlq #stInspector .tp-panel .tp-top .tp-val:disabled {background:color-mix(in srgb,var(--st-field) 50%,transparent);color:color-mix(in srgb,var(--st-secondary) 72%,var(--st-card));cursor:default}
+html.studio.tlq #stInspector .tp-panel .tp-top .tp-type {padding:0;outline:1.5px solid var(--st-link)}
+html.studio.tlq #stInspector .tp-panel .tp-num input[type=range] {display:block;width:100%;height:16px;margin:0} /* (its look: studio-controls.css, the one slider) */
+html.studio.tlq #stInspector .tp-sw {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:26px;cursor:pointer}
+html.studio.tlq #stInspector .tp-sw.tp-off {cursor:default}
+html.studio.tlq #stInspector .tp-pick {display:grid;gap:5px}
+html.studio.tlq #stInspector .tp-pick>* {width:100%}
+html.studio.tlq #stInspector .tp-pick input[type=color] {height:30px;padding:3px;border:0;border-radius:8px;background:var(--st-field)}
+html.studio.tlq #stInspector .tp-panel .tp-b {
+  min-height:var(--bt-h);height:auto;font:520 12px/1.28 var(--st-type);
+  transition:background-color var(--tq-press) var(--tq-quad),scale var(--tq-press) var(--tq-out),opacity var(--tq-dim) var(--tq-out)
+}
+/* the singer: picture, name, language and program; the whole of it a button */
+html.studio.tlq #stInspector .tp-voice {display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:12px;width:auto;height:auto;min-height:0;margin:-5px;padding:5px;border:0;border-radius:12px;background:transparent;box-shadow:none;color:var(--st-fg);text-align:left;cursor:pointer;transition:background-color var(--tq-press) var(--tq-quad),scale var(--tq-press) var(--tq-out)}
+html.studio.tlq #stInspector .tp-voice:enabled:hover {background:var(--st-field)}
+html.studio.tlq #stInspector .tp-voice:disabled {cursor:default}
+html.studio.tlq #stInspector .tp-pic {position:relative;display:grid;place-items:center;width:64px;height:64px;border-radius:9px;overflow:hidden;background:color-mix(in srgb,var(--st-fg) 9%,transparent);color:var(--st-secondary);font:600 19px/1 var(--st-type)}
+html.studio.tlq #stInspector .tp-pic img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--st-card);transition:opacity var(--tq-fade) var(--tq-out)}
+@starting-style {html.studio.tlq #stInspector .tp-pic img {opacity:0}}
+html.studio.tlq #stInspector .tp-vcol {display:grid;gap:5px;min-width:0}
+html.studio.tlq #stInspector .tp-vcol b {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:590 12.5px/1.35 var(--st-type)}
+html.studio.tlq #stInspector .tp-chips {display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:4px;min-width:0}
+html.studio.tlq #stInspector .tp-chips i {max-width:100%;padding:2px 7px;border-radius:6px;background:var(--st-field);color:var(--st-secondary);font:500 11px/1.35 var(--st-type);white-space:normal;overflow-wrap:anywhere;transition:background-color var(--tq-press) var(--tq-quad)}
+html.studio.tlq #stInspector .tp-voice:enabled:hover .tp-chips i {background:var(--st-push)}
+/* (the expression pad, vocalcurves.js padCtl, here and in Note settings: a field with a knob as the sliders', its words and numbers around it) */
+html.studio.tlq #stInspector .vc-pad {
+  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px 0;width:100%;max-width:none;aspect-ratio:auto;margin:0;border:0;border-radius:10px;overflow:visible;
+  background:none;font:500 11.5px/1.35 var(--st-type);color:var(--st-secondary);cursor:default;transition:opacity var(--tq-dim) var(--tq-out)
+}
+html.studio.tlq #stInspector .vc-pad::before,html.studio.tlq #stInspector .vc-pad::after {content:none}
+html.studio.tlq #stInspector .vc-pad:focus-visible {--st-ring-gap:3px} /* (clear of the words at its corners) */
+html.studio.tlq #stInspector .vc-pad.dis {opacity:.42}
+html.studio.tlq #stInspector .vs-off .vc-pad.dis {opacity:1} /* (its section is dimmed already) */
+html.studio.tlq #stInspector .vc-pad .vc-pad-w,html.studio.tlq #stInspector .vc-pad .vc-pad-v {position:static;font:inherit;color:inherit}
+html.studio.tlq #stInspector .vc-pad-w.tl {order:1;grid-column:1/3}
+html.studio.tlq #stInspector .vc-pad-w.tr {order:2;text-align:right}
+html.studio.tlq #stInspector .vc-pad-w.bl {order:4}
+html.studio.tlq #stInspector .vc-pad-w.br {order:6;text-align:right}
+html.studio.tlq #stInspector .vc-pad .vc-pad-v {order:5;visibility:visible;color:var(--st-fg);white-space:pre;transition:color var(--tq-press) var(--tq-quad)}
+html.studio.tlq #stInspector .vc-pad.unset:not(.dis) .vc-pad-v {color:var(--st-secondary)} /* (as .vs-unset, .tp-unset) */
+html.studio.tlq #stInspector .vc-pad-sq {order:3;grid-column:1/-1;position:relative;inset:auto;aspect-ratio:1/1;border-radius:10px;background:var(--st-field);cursor:crosshair;pointer-events:auto}
+html.studio.tlq #stInspector .vc-pad.dis .vc-pad-sq {cursor:default}
+html.studio.tlq #stInspector .vc-pad-sq::before,html.studio.tlq #stInspector .vc-pad-sq::after {content:"";position:absolute;background:var(--st-rim);pointer-events:none}
+html.studio.tlq #stInspector .vc-pad-sq::before {inset:calc(50% - .5px) 0 auto;height:1px}
+html.studio.tlq #stInspector .vc-pad-sq::after {inset:0 auto 0 calc(50% - .5px);width:1px}
+html.studio.tlq #stInspector .vc-pad-in {inset:10px;pointer-events:none} /* (so far inside that the knob is whole in a corner) */
+html.studio.tlq #stInspector .vc-pad .vc-pad-dot {
+  z-index:1;width:16px;height:16px;margin:-8px 0 0 -8px;border:0;background:#fff;box-shadow:0 1px 4px #0006;opacity:1;
+  transition:box-shadow var(--tq-press) var(--tq-quad),scale var(--tq-press) var(--tq-quad),background-color var(--tq-press) var(--tq-quad)
+}
+html.studio.tlq #stInspector .vc-pad.on .vc-pad-dot {scale:1.12;box-shadow:0 0 0 4px color-mix(in srgb,var(--st-blue) 30%,transparent),0 1px 4px #0006}
+html.studio.tlq #stInspector .vc-pad.mixed:not(.on) .vc-pad-dot {background:transparent;box-shadow:inset 0 0 0 2px var(--st-secondary)}
+/* what opens inside a card (Vocal modes): a line over it, no card of its own */
+html.studio.tlq #stInspector .tp-more {margin-top:4px;padding:5px 0 0;border-top:1px solid var(--st-rim)}
+html.studio.tlq #stInspector .tp-more summary {height:26px;min-height:26px;font-size:11.5px;--st-ring-gap:-2px}
+html.studio.tlq #stInspector .tp-more .tp-in {padding-top:2px}
+/* ((1.1.15) the user's "some of the ui collapsing looks bad": folding, the panel fades as the bar narrows over it
+   (it was taken out at once and the rail jumped); unfolding, it is there at once and the bar opens over it */
+html.studio.tlq #stInspector :is(header,footer,#stEditBody) {transition:opacity var(--tq-fade) var(--tq-out),visibility 0s}
+html.studio.tlq #stInspector.se-closed :is(header,footer,#stEditBody) {opacity:0;visibility:hidden;pointer-events:none;transition:opacity var(--tq-fade) var(--tq-out),visibility 0s var(--tq-fade)}
+/* (narrower than 981 px the rail folds to its icons by itself, studio-tlq-look.js setLabels: the panel is wide again. Its names
+   shown there all the same: the narrow panel, or the notes had half of the window) */
+@media (max-width:1300px) { html.studio.tlq #stInspector {--se-width:288px} }
+@media (max-width:980px) { html.studio.tlq #stInspector:not(.tq-wide) {--se-width:328px} }
+
+/* ---- the track window ---- */
+html.studio.tlq.st-edit #vaRoot {
+  background:var(--st-panel);font:480 12px/1.25 var(--st-type);
+  --va-lw:316px;--va-head:40px;--va-lane:18px;--va-row:88px
+}
+html.studio.tlq.st-edit #vaRoot .va-left {width:var(--va-lw);background:var(--st-panel);border:0;border-right:1px solid var(--st-rim)}
+html.studio.tlq.st-edit #vaRoot .va-right {left:var(--va-lw)}
+/* ((1.1.15) a narrower room: the heads' column gives way in one glide (vocalarrange.js colFit), the pictures with it */
+html.studio.tlq.st-edit #vaRoot .va-left,html.studio.tlq.st-edit #vaRoot .va-head,html.studio.tlq.st-edit #vaRoot .va-rows {transition:width var(--tq-side) var(--tq-out)}
+html.studio.tlq.st-edit #vaRoot .va-right {transition:left var(--tq-side) var(--tq-out)}
+html.studio.tlq.st-edit #vaRoot .va-head {
+  width:var(--va-lw);height:var(--va-head);padding:0 14px 0 22px;gap:6px;background:var(--st-panel);border:0;z-index:2
+}
+/* ((1.1.15) 40 px (24 over the two lanes: 60): vocalarrange.js place() sets it, as it glides with the ruler */
+html.studio.tlq.st-edit #vaRoot .va-cap {font:630 14px/1 var(--st-type);letter-spacing:-.01em;text-transform:none;color:var(--st-fg);margin:0}
+html.studio.tlq.st-edit #vaRoot .va-ib,html.studio.tlq.st-edit #vaRoot .va-add {
+  width:24px;height:24px;border:0;border-radius:7px;background:var(--st-field);color:var(--st-secondary)
+}
+html.studio.tlq.st-edit #vaRoot .va-ib:hover,html.studio.tlq.st-edit #vaRoot .va-add:hover {background:var(--st-push);color:var(--st-fg)}
+html.studio.tlq.st-edit #vaRoot .va-ib[aria-pressed=true] {background:var(--se-on);color:var(--st-link)}
+html.studio.tlq.st-edit #vaRoot .va-ib[aria-pressed=true]:hover {background:var(--se-on2)}
+html.studio.tlq.st-edit #vaRoot .va-lab {display:none!important}
+html.studio.tlq.st-edit #vaRoot .va-rows {width:var(--va-lw)}
+html.studio.tlq.st-edit #vaRoot .va-list {left:22px}
+html.studio.tlq.st-edit #vaRoot .va-row {
+  height:var(--va-row);padding:0;gap:0;border:0;border-bottom:1px solid var(--st-rim);background:transparent;
+  align-items:stretch;border-radius:10px 0 0 10px;overflow:hidden;
+  transition:background-color var(--tq-fade) var(--tq-out),box-shadow var(--tq-fade) var(--tq-out)
+}
+html.studio.tlq.st-edit #vaRoot .va-row:not(.on,.va-lift):hover {background:color-mix(in srgb,var(--st-field) 45%,transparent)}
+/* (light: half way to the white of the chosen one; toward the gray it was nearly the buttons' own) */
+html.studio.tlq.st-edit.st-light #vaRoot:not(.va-moving) .va-row:not(.on,.va-lift):hover {background:color-mix(in srgb,var(--va-on,var(--st-card)) 60%,transparent)}
+html.studio.tlq.st-edit #vaRoot.va-moving .va-row:not(.on,.va-lift):hover {background:transparent}
+/* ((1.1.15) the user's "when adding/deleting a track, the coloring behind is weird": the ground was a block tinted in the
+   track's own color with round corners, on the heads only, so it changed its color with every track added or deleted. Now
+   the track being edited has one flat ground from its strip to the end of its lane (vocalarrange.js draws the lane's:
+   --va-on is that very color), and no other row has any */
+html.studio.tlq.st-edit #vaRoot .va-row.on {background:var(--va-on,var(--st-card))}
+html.studio.tlq.st-edit #vaRoot .va-row.va-new {animation:va-new .22s var(--tq-out,cubic-bezier(.2,.7,.2,1)) backwards}
+@keyframes va-new {from,20% {opacity:0} from {translate:0 -10px}} /* (a moment later than the row it takes the place of is off) */
+/* a row that is deleted fades where it was, under the ones that take its place (vocalarrange.js rowGone) */
+html.studio.tlq.st-edit #vaRoot .va-row.va-gone {position:absolute;left:0;right:0;z-index:-1;pointer-events:none}
+html.studio.st-calm #vaRoot .va-row.va-new {animation:none}
+html.studio.tlq.st-edit #vaRoot .va-stripe {
+  position:relative;display:block;flex:none;width:12px;height:auto;border-radius:10px 0 0 10px;background:var(--c);color:var(--ci,#fff);
+  cursor:grab;touch-action:none;transition:filter var(--tq-press) var(--tq-out),background-color var(--tq-fade) var(--tq-out),color var(--tq-fade) var(--tq-out)
+}
+html.studio.tlq.st-edit #vaRoot .va-stripe::before {
+  content:"";position:absolute;left:50%;top:50%;width:3px;height:3px;margin:-8.5px 0 0 -1.5px;border-radius:50%;background:currentColor;opacity:.55;
+  box-shadow:0 7px currentColor,0 14px currentColor;mask:none;transition:opacity var(--tq-press) var(--tq-quad)
+}
+html.studio.tlq.st-edit #vaRoot .va-stripe:hover {filter:brightness(1.08)}
+html.studio.tlq.st-edit #vaRoot .va-stripe:hover::before {opacity:1}
+/* a row being dragged: it floats over the others, which make room (vocalarrange.js rowDrag). Let go, only its shadow goes: it is
+   still over the rows it passes on its way (with no ground of its own their names showed through) */
+html.studio.tlq.st-edit #vaRoot .va-row.va-lift {z-index:3;background:var(--st-card);box-shadow:0 8px 24px #0004,0 0 0 1px var(--st-rim)}
+html.studio.tlq.st-edit #vaRoot .va-row.va-down:not(.on) {background:var(--st-panel);box-shadow:0 8px 24px #0000,0 0 0 1px transparent}
+html.studio.tlq.st-edit #vaRoot .va-row.va-down.on {background:var(--va-on,var(--st-card));box-shadow:0 8px 24px #0000,0 0 0 1px transparent}
+html.studio.tlq.st-edit #vaRoot.va-moving .va-row,html.studio.tlq.st-edit #vaRoot.va-moving .va-stripe {cursor:grabbing}
+html.studio.tlq.st-edit #vaRoot .va-pic {
+  /* --w, --h: a singer's picture that is not square keeps its shape; --va-pw: the widest of all rows, each in the middle of that
+     (vocalarrange.js fit, picRoom), so the names stand under each other */
+  --side:calc((var(--va-pw,62px) - var(--w,62px))/2);
+  display:grid;place-items:center;flex:none;width:var(--w,62px);height:var(--h,62px);align-self:center;margin:0 var(--side) 0 calc(12px + var(--side));border-radius:10px;overflow:hidden;
+  background:color-mix(in srgb,var(--c) 14%,var(--st-field));color:color-mix(in srgb,var(--cl,var(--c)) 78%,var(--st-fg));border:0;padding:0;cursor:pointer;
+  transition:background-color var(--tq-fade) var(--tq-out),color var(--tq-fade) var(--tq-out),filter var(--tq-press) var(--tq-out),margin var(--tq-fade) var(--tq-out),width var(--tq-fade) var(--tq-out),opacity var(--tq-fade) var(--tq-out),visibility 0s
+}
+html.studio.tlq.st-edit #vaRoot .va-row:not(.audio) .va-pic:hover {filter:brightness(1.14)}
+html.studio.tlq.st-edit.st-light #vaRoot .va-row:not(.audio) .va-pic:hover {filter:brightness(.95)}
+html.studio.tlq.st-edit #vaRoot.va-moving .va-pic {filter:none!important}
+html.studio.tlq.st-edit #vaRoot .va-row.audio .va-pic {cursor:default}
+html.studio.tlq.st-edit #vaRoot .va-row.audio .va-pic svg {width:30px;height:30px;stroke-width:2}
+html.studio.tlq.st-edit #vaRoot .va-pic svg {width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+html.studio.tlq.st-edit #vaRoot .va-pic img {width:100%;height:100%;object-fit:cover;display:block}
+/* ((1.1.15) the user's "revert the buttons, but make them evenly spaced, and not so close to each other": M, S, the color
+   and the menu are always there, two by two, with the same 6 px between them each way; the number sits under them, as
+   wide as the two, and the slider beside it */
+html.studio.tlq.st-edit #vaRoot .va-body {
+  display:grid;flex:1 1 auto;min-width:0;margin:8px 12px;grid-template:"nm ms" 20px "voice tools" 20px "gain gain" 20px / minmax(0,1fr) 54px;
+  align-content:center;align-items:center;gap:6px 10px
+}
+html.studio.tlq.st-edit #vaRoot .va-nm {display:contents}
+html.studio.tlq.st-edit #vaRoot .va-name {grid-area:nm;font:590 12.5px/20px var(--st-type);color:var(--st-fg);letter-spacing:-.01em}
+html.studio.tlq.st-edit #vaRoot .va-voice {grid-area:voice;font:450 11px/1.25 var(--st-type);color:var(--st-secondary)}
+html.studio.tlq.st-edit #vaRoot .va-voice svg {display:none}
+/* ((1.1.15) a track whose file couldn't be read: what the Tracks page has of it, its name and why */
+html.studio.tlq.st-edit #vaRoot .va-row.bad .va-name {color:var(--st-secondary)}
+html.studio.tlq.st-edit #vaRoot .va-row.bad .va-stripe,html.studio.tlq.st-edit #vaRoot .va-row.bad .va-pic {opacity:.55}
+html.studio.tlq.st-edit #vaRoot .va-voice.none span {font-style:normal}
+html.studio.tlq.st-edit #vaRoot .va-body:not(:has(.va-gain)) {grid-template:"nm tools" 20px "voice tools" 20px / minmax(0,1fr) 54px} /* (a score's part: nothing to mix) */
+html.studio.tlq.st-edit #vaRoot .va-ms,html.studio.tlq.st-edit #vaRoot .va-tools {display:grid;grid-template-columns:24px 24px;gap:6px;justify-self:end}
+html.studio.tlq.st-edit #vaRoot .va-ms {grid-area:ms}
+html.studio.tlq.st-edit #vaRoot .va-tools {grid-area:tools}
+html.studio.tlq.st-edit #vaRoot :is(.va-ms button,.va-tools button) {
+  width:24px;height:20px;padding:0;border:0;border-radius:6px;background:var(--st-field);color:var(--st-secondary);
+  font:620 11px/1 var(--st-type);display:grid;place-items:center;cursor:pointer;
+  transition:background-color var(--tq-press) var(--tq-quad),color var(--tq-press) var(--tq-quad)
+}
+html.studio.tlq.st-edit #vaRoot :is(.va-ms button,.va-tools button):hover {background:var(--st-push);color:var(--st-fg)}
+html.studio.tlq.st-edit #vaRoot .va-ms button.m[aria-pressed=true] {background:var(--st-muted);color:var(--st-over-muted)}
+html.studio.tlq.st-edit #vaRoot .va-ms button.s[aria-pressed=true] {background:var(--st-solo);color:#211c11}
+html.studio.tlq.st-edit #vaRoot .va-ms button.m[aria-pressed=true]:hover {background:color-mix(in srgb,var(--st-muted) 86%,var(--st-fg))}
+html.studio.tlq.st-edit #vaRoot .va-ms button.s[aria-pressed=true]:hover {background:color-mix(in srgb,var(--st-solo) 86%,var(--st-fg))}
+html.studio.tlq.st-edit #vaRoot .va-tools svg {width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+html.studio.tlq.st-edit #vaRoot .va-tools .va-more svg {fill:currentColor;stroke:none;width:14px;height:14px}
+html.studio.tlq.st-edit #vaRoot .va-gain {grid-area:gain;display:grid;grid-template-columns:minmax(0,1fr) 20px 54px;align-items:center;gap:10px;min-width:0}
+html.studio.tlq.st-edit #vaRoot .va-gain input[type=range] {width:100%;min-width:0;height:20px;margin:0}
+html.studio.tlq.st-edit #vaRoot .va-gain .va-db {
+  grid-column:3;width:54px;height:20px;padding:0 2px;border:0;border-radius:6px;background:var(--st-field);color:var(--st-fg);
+  font:520 11px/20px var(--st-type);text-align:center;font-variant-numeric:tabular-nums;
+  transition:background-color var(--tq-press) var(--tq-quad)
+}
+html.studio.tlq.st-edit #vaRoot .va-gain .va-db:hover {background:var(--st-push)}
+html.studio.tlq.st-edit #vaRoot .va-gain .va-knob {grid-column:2;grid-row:1;width:20px;flex-direction:row;border-radius:50%}
+html.studio.tlq.st-edit #vaRoot .va-gain .va-knob .va-ki {display:none}
+html.studio.tlq.st-edit #vaRoot .va-gain .va-kn {width:20px;height:20px;background:var(--st-field);box-shadow:none}
+html.studio.tlq.st-edit #vaRoot .va-gain .va-kh {left:9px;top:2px;height:7px;transform-origin:1px 8px;background:var(--st-fg)}
+html.studio.tlq.st-edit #vaRoot .va-row>.va-knob {display:none}
+html.studio.tlq.st-edit #vaRoot .va-plus {
+  display:grid;place-items:center;height:44px;margin-top:6px;color:var(--st-secondary);opacity:.8;cursor:pointer;background:none;border:0;width:calc(100% - 12px);border-radius:10px
+} /* (it ends where the rows' buttons do) */
+html.studio.tlq.st-edit #vaRoot .va-plus:hover {opacity:1;color:var(--st-fg);background:var(--st-field)}
+html.studio.tlq.st-edit #vaRoot .va-plus svg {width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+html.studio.tlq.st-edit #vaRoot .va-hs {background:var(--st-panel)}
+html.studio.tlq.st-edit #vaRoot .va-split {height:5px;background:var(--se-faint);box-shadow:inset 0 -1px var(--st-rim)}
+html.studio.tlq.st-edit #vaRoot .va-split::after {width:36px;height:3px;margin-top:1px;border-radius:3px;background:var(--st-push);transition:background-color var(--tq-press) var(--tq-out),opacity var(--tq-fade) var(--tq-out)}
+html.studio.tlq.st-edit #vaRoot:not(.va-stuck) .va-split:is(:hover,.drag)::after {background:var(--st-blue)}
+html.studio.tlq.st-edit #vaRoot.va-stuck .va-split::after {opacity:0} /* (no room for a taller one: nothing to take hold of) */
+html.studio.tlq.st-edit #vaRoot .va-ph::before,html.studio.tlq.st-edit #vaRoot .va-hv::before {display:none}
+/* the box a name or a value is typed in: over the name itself, in its letters */
+html.studio.tlq.st-edit #vaRoot .va-inp {height:20px;padding:0 5px;border-radius:6px;border:1px solid var(--st-link);background:var(--st-input);color:var(--st-fg);font:590 12.5px/18px var(--st-type);letter-spacing:-.01em}
+html.studio.tlq.st-edit #vaRoot .va-inp.va-iband {font:520 11px/18px var(--st-type);letter-spacing:0}
+html.studio.tlq.st-edit #vaRoot .va-inp.va-imark {height:var(--va-lane);font:450 11px/16px var(--st-type);letter-spacing:0;border-radius:5px}
+/* the dim playhead under the mouse and the rows' scroll bar come and go (vocalarrange.js seen) */
+html.studio.tlq.st-edit #vaRoot .va-hv,html.studio.tlq.st-edit #vaRoot .va-vs {display:block;opacity:0;pointer-events:none;transition:opacity var(--tq-fade) var(--tq-out)}
+html.studio.tlq.st-edit #vaRoot :is(.va-hv,.va-vs).on {opacity:1}
+html.studio.tlq.st-edit #vaRoot .va-vs.on {pointer-events:auto}
+html.studio.tlq.st-edit #vaRoot .va-hst,html.studio.tlq.st-edit #vaRoot .va-vst {transition:background-color var(--tq-press) var(--tq-out)}
+html.studio.tlq.st-edit #vaRoot .va-fold svg {transition:transform var(--tq-fold) var(--tq-out)}
+/* the Arrangement's right-click menus: the heading as the menu bar's, the row the keys are at */
+html.studio.tlq.st-edit #vaMenu .va-mhead {display:flex;align-items:center;height:26px;padding-block:0;font:600 11.5px/1 var(--st-type);letter-spacing:0;text-transform:none;color:var(--st-secondary)}
+html.studio.tlq.st-edit #vaMenu .ve-mi.vt-hi {background:var(--st-field)}
+html.studio.tlq.st-edit #vaMenu.va-keys .ve-mi:not(.vt-hi):hover {background:none}
+html.studio.tlq.st-edit #vaMenu .va-msep {background:var(--st-rim);margin:5px 7px}
+html.studio.tlq.st-edit #vaMenu .va-msw button.vt-hi {outline:2px solid var(--st-link)!important;outline-offset:2px!important} /* (the keys are at this color: the keyboard's ring) */
+/* the color card a track's palette button opens */
+.studio #tlqColors {
+  position:fixed;left:0;top:0;z-index:14;box-sizing:border-box;width:200px;padding:12px 0 5px;border-radius:12px;background:var(--st-card);color:var(--st-fg);outline:0;
+  box-shadow:0 10px 34px #0003,0 2px 8px #0002,0 0 0 1px var(--st-rim);font:480 12.5px/1.27 var(--st-type);-webkit-user-select:none;user-select:none
+}
+.studio #tlqColors[hidden] {display:none}
+.studio #tlqColors .tq-sw {display:grid;grid-template-columns:repeat(7,20px);gap:6px;padding:0 12px 8px}
+/* the colors, in the card and in a track's menu (vocalarrange.js): the one in use has a line around it, the one under the
+   mouse or the keys grows or wears the ring. (A button's own outline and shadow are the Studio's: drawn as ::after) */
+.studio :is(#tlqColors .tq-sw,#vaMenu .va-msw) button {
+  position:relative;width:20px;height:20px;padding:0;border:0;border-radius:6px;cursor:pointer;--st-ring-gap:2px;
+  transition:scale var(--tq-press) var(--tq-out)
+}
+.studio #tlqColors .tq-sw button {background:var(--c)}
+.studio :is(#tlqColors .tq-sw,#vaMenu .va-msw) button:hover {scale:1.14}
+.studio :is(#tlqColors .tq-sw,#vaMenu .va-msw) button::after {
+  content:'';position:absolute;inset:-3px;border:1.5px solid var(--st-fg);border-radius:9px;opacity:0;transition:opacity var(--tq-press) var(--tq-out)
+}
+.studio :is(#tlqColors .tq-sw,#vaMenu .va-msw) button[aria-pressed=true]::after {opacity:1}
+.studio :is(#tlqColors .tq-sw,#vaMenu .va-msw) button:focus-visible::after {opacity:0}
+/* any other color, and the theme's own: two rows, as the menus' */
+.studio #tlqColors .tq-crow {
+  position:relative;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:auto;height:30px;margin:0 5px;padding:0 7px;border:0;border-radius:8px;
+  background:transparent;color:var(--st-fg);font:inherit;text-align:left;white-space:nowrap;cursor:pointer;transition:background-color var(--tq-press) var(--tq-quad)
+}
+.studio #tlqColors button.tq-crow {width:calc(100% - 10px)}
+.studio #tlqColors .tq-crow:hover {background:var(--st-field)}
+.studio #tlqColors .tq-crow svg {flex:none;width:20px;height:20px;fill:none;stroke:var(--st-secondary);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.studio #tlqColors input[type=color] {
+  appearance:none;flex:none;width:20px;height:20px;margin:0;padding:0;border:0;border-radius:6px;background:none;cursor:pointer;--st-ring-gap:2px
+}
+.studio #tlqColors input[type=color]::-webkit-color-swatch-wrapper {padding:0}
+.studio #tlqColors input[type=color]::-webkit-color-swatch {border:0;border-radius:6px}
+/* (rows that carry the mixer's controls: the same strip and spacing as the others) */
+html.studio.tlq.st-edit #vaRoot .va-row:has(.va-knob) {gap:0;padding-left:0}
+html.studio.tlq.st-edit #vaRoot .va-row:has(.va-knob) .va-stripe {width:12px;height:auto;border-radius:10px 0 0 10px}
+html.studio.tlq.st-edit #vaRoot .va-row.audio .va-stripe::before {mask:none}
+html.studio.tlq.st-edit #vaRoot.va-slim .va-pic {
+  width:0;margin-inline:0;opacity:0;visibility:hidden;
+  transition:margin var(--tq-fade) var(--tq-out),width var(--tq-fade) var(--tq-out),opacity var(--tq-fade) var(--tq-out),visibility 0s var(--tq-fade)
+}
+/* … thinner still, between two docked plugins: less air, then what has its line in a menu goes (the lanes' button: View) */
+html.studio.tlq.st-edit #vaRoot .va-head,html.studio.tlq.st-edit #vaRoot .va-list,html.studio.tlq.st-edit #vaRoot .va-body,html.studio.tlq.st-edit #vaRoot .va-gain,html.studio.tlq.st-edit #vaRoot .va-lanes {transition:padding var(--tq-side) var(--tq-out),left var(--tq-side) var(--tq-out),margin var(--tq-side) var(--tq-out),gap var(--tq-side) var(--tq-out),width var(--tq-side) var(--tq-out),opacity var(--tq-side) var(--tq-out),visibility var(--tq-side),background-color var(--tq-press) var(--tq-out),color var(--tq-press) var(--tq-out)}
+html.studio.tlq.st-edit #vaRoot.va-thin .va-head {padding:0 8px 0 10px}
+html.studio.tlq.st-edit #vaRoot.va-thin .va-cap {min-width:0;line-height:1.4;overflow:hidden;text-overflow:ellipsis}
+html.studio.tlq.st-edit #vaRoot.va-thin .va-list {left:8px}
+html.studio.tlq.st-edit #vaRoot.va-thin .va-body {margin-inline:8px}
+html.studio.tlq.st-edit #vaRoot.va-thin .va-gain {gap:6px}
+html.studio.tlq.st-edit #vaRoot.va-thin2 .va-lanes {width:0;margin-right:-6px;opacity:0;visibility:hidden}
+
+/* ((1.1.15) the tool cards' strip (studio-tlq-params.css): slimmer, in the Studio UI's colors; hidden cards leave a thin
+   strip with the toggle upright in Studio's gray, not a tall dark band with a turned icon */
+html.studio.tlq.st-edit .tq-dock .tq-dhead {height:24px}
+html.studio.tlq.st-edit .tq-dock .tq-fold {width:28px;height:20px;border-radius:7px;color:var(--st-secondary)}
+html.studio.tlq.st-edit .tq-dock .tq-fold:hover {background:var(--st-field);color:var(--st-fg)}
+html.studio.tlq.st-edit .tq-dock:not(.tq-shut) .tq-fold {color:var(--st-link)}
+html.studio.tlq.st-edit .tq-dock.tq-shut .tq-fold {rotate:0deg;color:var(--st-secondary)}
+html.studio.tlq.st-edit .tq-dock .tq-dbody {background:var(--se-faint)}
+/* ((1.1.15) Export's main button (studio-tlq-formats.js .tf-go): the Studio UI's blue, the panel's width */
+html.studio.tlq #stInspector .tq-pane .vs-btn.tf-go {
+  display:block;width:100%;margin:0 0 8px;background:var(--st-blue);color:var(--st-over-blue);font-weight:600
+}
+html.studio.tlq #stInspector .tq-pane .vs-btn.tf-go:enabled:hover {background:color-mix(in srgb,var(--st-blue) 88%,white)}
+/* ((1.1.15) the user's "why does the hide sidebar button not make it tween, like every other gui": the rail's width (and
+   the whole side bar's) glide at the shared speed, the names fade in after it opens and out before it closes */
+html.studio.tlq #stInspector {transition:width var(--tq-side) var(--tq-out),grid-template-columns var(--tq-side) var(--tq-out)}
+html.studio.tlq #stInspector #tlqRail :is(.se-tabs button,.tq-rb,#stEditorDone) {transition:background-color var(--tq-press) var(--tq-quad),color var(--tq-press) var(--tq-quad),padding var(--tq-side) var(--tq-out),height var(--tq-side) var(--tq-out),margin var(--tq-side) var(--tq-out)}
+html.studio.tlq.st-calm #stInspector {transition:none}
+/* ((1.1.15) the rail is ONE layout in both modes: buttons the rail's width, icons at a fixed spot from the left (where they
+   sit centered in the 48 px rail), names always there after them, clipped by the rail and faded; only the rail's width
+   changes, so Hide sidebar / Show sidebar is one glide, nothing jumps */
+html.studio.tlq #stInspector #tlqRail {align-items:stretch;padding-inline:5px;overflow:hidden}
+html.studio.tlq #stInspector #tlqRail,html.studio.tlq #stInspector #tlqRail .se-tabs,html.studio.tlq #stInspector #tlqRail .tq-low {transition:padding var(--tq-side) var(--tq-out),gap var(--tq-side) var(--tq-out)} /* (a low window: its rows close up) */
+html.studio.tlq #stInspector.tq-wide #tlqRail {padding-inline:8px}
+/* (a low window: the tabs scroll, Undo, Redo and Done stay; the 4 px round them are for the focus ring) */
+html.studio.tlq #stInspector #tlqRail .se-tabs {width:auto;flex:0 1 auto;min-height:0;overflow:hidden auto;scrollbar-width:none;margin:-4px -4px 0;padding:4px}
+html.studio.tlq #stInspector #tlqRail :is(.se-tabs button,.tq-rb,#stEditorDone#stEditorDone) {
+  width:100%;min-width:38px;display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:0 0 0 10px;
+  white-space:nowrap;overflow:hidden;flex:none
+}
+html.studio.tlq #stInspector #tlqRail :is(.se-tabs button,.tq-rb) svg {flex:none}
+html.studio.tlq #stInspector #tlqRail .tq-tab::after,html.studio.tlq #stInspector #tlqRail .tq-rb::after {
+  content:attr(aria-label);font:510 13px/1 var(--st-type);letter-spacing:-.1px;color:inherit;opacity:0;translate:-4px 0;
+  transition:opacity var(--tq-fade) var(--tq-out),translate var(--tq-side) var(--tq-out)
+}
+html.studio.tlq #stInspector.tq-wide #tlqRail .tq-tab::after,html.studio.tlq #stInspector.tq-wide #tlqRail .tq-rb::after {opacity:1;translate:0 0}
+html.studio.tlq #stInspector.tq-wide #tlqRail .se-tabs button[aria-selected=true]::after {font-weight:600}
+html.studio.tlq #stInspector #tlqRail .tq-low {width:auto;flex:none;align-items:stretch;padding-inline:0}
+html.studio.tlq #stInspector #tlqRail .tq-low .tq-rb {width:100%;height:32px}
+html.studio.tlq #stInspector #tlqRail #stEditorDone#stEditorDone {height:34px;padding-left:10px;gap:12px}
+html.studio.tlq #stInspector #tlqRail #stEditorDone span {display:inline;font:600 13px/1 var(--st-type);opacity:0;transition:opacity var(--tq-fade) var(--tq-out)}
+html.studio.tlq #stInspector.tq-wide #tlqRail #stEditorDone span {opacity:1}
+html.studio.tlq #stInspector #tlqRail #stEditorDone svg {flex:none}
+@media (max-height:680px) {
+  html.studio.tlq #stInspector #tlqRail {padding-top:6px;gap:2px}
+  html.studio.tlq #stInspector #tlqRail .se-tabs {gap:2px}
+  html.studio.tlq #stInspector #tlqRail .se-tabs button {height:33px}
+  html.studio.tlq #stInspector #tlqRail .tq-low {gap:1px;padding:5px 0 7px}
+  html.studio.tlq #stInspector #tlqRail .tq-low .tq-rb {height:29px}
+  html.studio.tlq #stInspector #tlqRail #stEditorDone#stEditorDone {height:32px;margin-top:4px}
+}
+
+/* ---- ((1.1.15) the user's "the select a voice ui looks bad, and the actual selector also is bad, and in a bad spot,
+   overhaul those". The Voice panel's top (voicepanel.js): one card with the voice as a row (picture, name, a single arrow),
+   its words under it in the panel's small gray; nothing to set with no singer. ---- */
+html.studio.tlq #stInspector .tq-pane .vp-who {
+  margin:0 0 8px;padding:10px 11px 11px;border-radius:12px;background:var(--st-card)
+}
+html.studio.tlq #stInspector .tq-pane .vp-sel {
+  display:flex;align-items:center;justify-content:flex-start;gap:11px;width:100%;height:auto;min-height:56px;margin:0 0 2px;padding:7px 30px 7px 7px;border:0;border-radius:10px;
+  background:var(--st-field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='12' fill='none' stroke='%23a2a2aa' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 1.5 6.5 6 2 10.5'/%3E%3C/svg%3E") no-repeat right 12px center;
+  color:var(--st-fg);font:600 13.5px/1.25 var(--st-type);letter-spacing:-.15px;text-align:left;cursor:pointer;box-shadow:none;
+  transition:background-color var(--tq-press) var(--tq-quad),scale var(--tq-press) var(--tq-out),opacity var(--tq-press) var(--tq-quad)
+}
+html.studio.tlq #stInspector .tq-pane .vp-sel:enabled:hover {background-color:var(--st-push)}
+html.studio.tlq #stInspector .tq-pane .vp-sel:enabled:active {scale:.985}
+html.studio.tlq #stInspector .tq-pane .vp-sel .vp-dd {display:none}
+html.studio.tlq #stInspector .tq-pane .vp-sel .vp-picbox {flex:none;display:flex;min-width:42px;height:42px;border-radius:9px;overflow:hidden;background:color-mix(in srgb,var(--st-fg) 9%,transparent)} /* (over the button's ground: seen on the hovered one too) */
+html.studio.tlq #stInspector .tq-pane .vp-sel .vp-pic {display:block;width:42px;height:42px;border-radius:0;background:transparent}
+html.studio.tlq #stInspector .tq-pane .vp-sel span.vp-pic {display:grid;place-items:center;font:600 15px/1 var(--st-type);color:var(--st-secondary)} /* (no picture: the name's letters) */
+html.studio.tlq #stInspector .tq-pane .vp-sel .vp-name { /* (a long name, and "Select a Voice…" in a narrow panel: two lines) */
+  flex:1 1 auto;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow:hidden;overflow-wrap:anywhere
+}
+@media (max-width:1300px) { /* (the panel is 240 px there, 200 from 980 on) */
+  html.studio.tlq #stInspector .tq-pane .vp-sel {gap:9px;padding-right:24px;background-position:right 9px center}
+  html.studio.tlq #stInspector .tq-pane .vp-sel .vp-pic.wide {max-width:64px;object-fit:contain} /* (a banner leaves the name its room) */
+}
+@media (max-width:980px) {html.studio.tlq #stInspector .tq-pane .vp-sel .vp-picbox,html.studio.tlq #stInspector .tq-pane .vp-sel .vp-pic {min-width:34px;height:34px} html.studio.tlq #stInspector .tq-pane .vp-sel span.vp-pic {width:34px}}
+/* no singer yet: a person with a plus in the picture's place, the name in the Studio UI's blue (it is the thing to do) */
+html.studio.tlq #stInspector .tq-pane .vp-sel.vp-none .vp-picbox {
+  background:color-mix(in srgb,var(--st-blue) 16%,transparent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' fill='none' stroke='%237fb0e0' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3.6'/%3E%3Cpath d='M2.8 19c.8-3.4 3.3-5.3 6.2-5.3 1.4 0 2.6.4 3.6 1.1M17.5 13v6M14.5 16h6'/%3E%3C/svg%3E") no-repeat center
+}
+html.studio.tlq.st-light #stInspector .tq-pane .vp-sel.vp-none .vp-picbox {background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' fill='none' stroke='%232f5d8a' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3.6'/%3E%3Cpath d='M2.8 19c.8-3.4 3.3-5.3 6.2-5.3 1.4 0 2.6.4 3.6 1.1M17.5 13v6M14.5 16h6'/%3E%3C/svg%3E")}
+html.studio.tlq #stInspector .tq-pane .vp-sel.vp-none .vp-name {color:var(--st-link)}
+html.studio.tlq #stInspector .tq-pane .vp-line {padding:0;font:450 11.5px/1.4 var(--st-type);color:var(--st-secondary);white-space:normal;overflow-wrap:anywhere}
+html.studio.tlq #stInspector .tq-pane .vp-line>span {display:block} /* (the program and the maker, then the languages) */
+html.studio.tlq #stInspector .tq-pane .vp-msg {margin:0;font:450 12px/1.45 var(--st-type);color:var(--st-secondary)}
+html.studio.tlq #stInspector .tq-pane .vp-msg b {color:var(--st-fg);font-weight:600}
+html.studio.tlq #stInspector .tq-pane .vp-warn {margin:0;padding:9px 10px;border:0;border-radius:9px;background:var(--st-warn);color:var(--st-warn-ink);font:450 11.5px/1.45 var(--st-type)}
+html.studio.tlq #stInspector .tq-pane .vp-warn .vs-btn {display:block;width:100%;margin-top:8px;background:color-mix(in srgb,var(--st-warn-ink) 14%,transparent);color:inherit}
+html.studio.tlq #stInspector .tq-pane .vp-warn .vs-btn:enabled:hover {background:color-mix(in srgb,var(--st-warn-ink) 24%,transparent)}
+html.studio.tlq #stInspector .tq-pane .vp-acts {display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0}
+html.studio.tlq #stInspector .tq-pane .vp-acts>button {width:100%;margin:0;padding-inline:4px}
+html.studio.tlq #stInspector .tq-pane .vp-ask {display:grid;grid-template-columns:1fr 1fr;gap:6px}
+html.studio.tlq #stInspector .tq-pane .vp-ask[hidden] {display:none}
+html.studio.tlq #stInspector .tq-pane .vp-ask input {grid-column:1/-1}
+/* a vocal mode: its slider, and the round + for its own three */
+html.studio.tlq #stInspector .tq-pane .vp-mode {display:flex;align-items:flex-end;gap:8px}
+html.studio.tlq #stInspector .tq-pane .vp-plus {
+  display:grid;place-items:center;flex:none;width:22px;height:22px;min-height:0;margin:0 0 -3px;padding:0;border:0;border-radius:50%;background:var(--st-field);color:var(--st-secondary);cursor:pointer
+}
+html.studio.tlq #stInspector .tq-pane .vp-plus:hover {background:var(--st-push);color:var(--st-fg)}
+html.studio.tlq #stInspector .tq-pane .vp-plus svg {width:10px;height:10px;stroke-width:1.8}
+html.studio.tlq #stInspector .tq-pane .vp-plus path:not(:first-child) {transform-origin:center;transform-box:view-box;transition:scale var(--tq-press) var(--tq-out)}
+html.studio.tlq #stInspector .tq-pane .vp-plus[aria-expanded=true] path:not(:first-child) {scale:1 0}
+html.studio.tlq #stInspector .tq-pane .vp-subs {display:grid;grid-template-columns:minmax(0,1fr);gap:7px;margin-left:3px;padding-left:11px;border-left:1px solid var(--st-rim)}
+html.studio.tlq #stInspector .tq-pane .vp-subs[hidden] {display:none}
+/* Unison: where the singers stand */
+html.studio.tlq #stInspector .tq-pane .vp-seat {height:64px;border:0;border-radius:8px;background:var(--st-field);color:var(--st-link)}
+html.studio.tlq #stInspector .tq-pane .vp-seat.off {color:var(--st-secondary);background:color-mix(in srgb,var(--st-field) 50%,transparent)}
+html.studio.tlq #stInspector .tq-pane .vp-seat svg {display:block;width:100%;height:100%;stroke:none}
+
+/* AI Retakes (sidepanels.js takesBuild): a take is a row as the lists have them; its heart and its X have no ground of their own */
+html.studio.tlq #stInspector .tq-pane .tk .tk-new {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+html.studio.tlq #stInspector .tq-pane .tk .tk-new>.vs-btn {padding-inline:2px}
+html.studio.tlq #stInspector .tq-pane .tk .tk-list {gap:2px}
+html.studio.tlq #stInspector .tq-pane .tk>.tk-list {gap:8px}
+html.studio.tlq #stInspector .tq-pane .tk .tk-h {margin:0 0 2px;font:600 11.5px/1.35 var(--st-type);color:var(--st-fg)}
+html.studio.tlq #stInspector .tq-pane .tk .tk-list>.vs-row {margin-top:6px}
+html.studio.tlq #stInspector .tq-pane .tk .tk-row {
+  height:29px;gap:2px;padding:0 3px 0 9px;border:0;border-radius:8px;background:transparent;font:500 12px/1.28 var(--st-type);color:var(--st-fg);
+  transition:background-color var(--tq-press) var(--tq-quad)
+}
+html.studio.tlq #stInspector .tq-pane .tk .tk-row:hover {background:color-mix(in srgb,var(--st-field) 55%,transparent)}
+html.studio.tlq #stInspector .tq-pane .tk .tk-row.on {background:var(--st-selected);color:var(--st-fg)}
+html.studio.tlq #stInspector .tq-pane .tk .tk-row>button {
+  width:23px;height:23px;min-height:0;padding:0;border:0;border-radius:7px;background:transparent;color:var(--st-secondary);font:500 14px/1 var(--st-type);
+  transition:background-color var(--tq-press) var(--tq-quad),color var(--tq-press) var(--tq-quad)
+}
+html.studio.tlq #stInspector .tq-pane .tk .tk-row>button:enabled:hover {background:var(--st-push)}
+html.studio.tlq #stInspector .tq-pane .tk .tk-row>button:enabled:not(.lk):hover {color:var(--st-fg)} /* (a heart just pressed is pink at once, the pointer still on it) */
+html.studio.tlq #stInspector .tq-pane .tk .tk-row>button.lk {color:#e53965}
+html.studio.tlq #stInspector .tq-pane .tk .tk-nav {display:grid;grid-template-columns:1fr 1fr;gap:6px}
+html.studio.tlq #stInspector .tq-pane .tk .tk-nav>.vs-btn {padding-inline:2px}
+html.studio.tlq #stInspector .tq-pane .tk .vs-btns {display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+@media (max-width:1300px) {html.studio.tlq #stInspector .tq-pane .tk .tk-new:not(:has(>[hidden])) {grid-auto-flow:row;grid-template-columns:1fr 1fr}} /* (four of them, Studio 2: two by two) */
+@media (max-width:980px) {html.studio.tlq #stInspector .tq-pane .tk .tk-new {grid-auto-flow:row;grid-template-columns:1fr 1fr} html.studio.tlq #stInspector .tq-pane .tk .tk-new:has(>[hidden])>:first-child {grid-column:1/-1}} /* (three of them, Studio 1: All over the two) */
+/* Render: every singer's track, how far it is (sidepanels.js renderRows) */
+html.studio.tlq #stInspector .tq-pane .sp-rl {gap:10px}
+html.studio.tlq #stInspector .tq-pane .sp-rt {font:500 11.5px/1.35 var(--st-type);color:var(--st-fg)}
+html.studio.tlq #stInspector .tq-pane .sp-rt .sp-rw {color:var(--st-secondary)}
+html.studio.tlq #stInspector .tq-pane .sp-rt.bad .sp-rw,html.studio.tlq #stInspector .tq-pane .sp-rt.bad .vs-line {color:var(--st-bad)}
+html.studio.tlq #stInspector .tq-pane .sp-rt .sp-rb {background:var(--st-field)}
+html.studio.tlq #stInspector .tq-pane .sp-rt .sp-rb i {background:var(--st-blue)}
+
+/* the voice list (voicepicker.js), beside the side bar (#voicePop, class st-win) and as a window (#voiceDlg). Both stand on
+   the shared look of studio-windows.css (ground, buttons, lists, the round cross); here is what only a voice list has. The
+   styles in the script are Classic's, none of them is in the way here. --vp-side: how far its contents stand from the edge */
+html.studio #voicePop,html.studio #voiceDlg {display:flex;overflow:hidden;font:480 12.5px/1.4 var(--st-type);-webkit-user-select:none;user-select:none}
+html.studio #voicePop[hidden],html.studio #voiceDlg:not([open]) {display:none}
+/* (the window it was opened from is not seen as long as it is there: one window, one dimmed ground) */
+:is(#stR,.studio) dialog.sw-under[open],:is(#stR,.studio) dialog.sw-under[open]::backdrop {opacity:0}
+html.studio #voicePop {
+  --vp-side:16px;--vp-ground:var(--st-card);position:fixed;z-index:14;border-radius:14px;background:var(--st-card);outline:0;
+  box-shadow:0 18px 50px #0005,0 3px 10px #0002,0 0 0 1px var(--st-rim)
+}
+html.studio #voiceDlg {--vp-side:20px;--vp-ground:var(--st-panel);width:600px;height:680px}
+html.studio :is(#voicePop,#voiceDlg) > h3 {display:flex;align-items:center;gap:8px}
+html.studio #voicePop > h3 {padding:12px 10px 8px 16px}
+html.studio #voiceDlg > h3 {padding:18px 20px 12px}
+html.studio :is(#voicePop,#voiceDlg) .vp-title {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.studio :is(#voicePop,#voiceDlg) .vp-i {margin:0 auto 0 0;padding:0}
+html.studio :is(#voicePop,#voiceDlg) .sw-x svg {width:17px;height:17px;stroke-width:2.1;stroke-linejoin:round}
+html.studio :is(#voicePop,#voiceDlg) .vp-again:disabled {opacity:.44;cursor:default}
+html.studio :is(#voicePop,#voiceDlg) > .vp-note,html.studio :is(#voicePop,#voiceDlg) > .vp-tip {flex:none;margin:0 var(--vp-side) 12px;-webkit-user-select:text;user-select:text}
+html.studio :is(#voicePop,#voiceDlg) > .vp-note {color:var(--st-fg)}
+html.studio :is(#voicePop,#voiceDlg) .vp-bar {flex:none;display:flex;flex-wrap:wrap;gap:8px;padding:0 var(--vp-side) 12px}
+html.studio :is(#voicePop,#voiceDlg) .vp-q {
+  flex:1 1 200px;min-width:0;padding-left:32px;background-repeat:no-repeat;background-position:11px center;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%23929299' stroke-width='1.7' stroke-linecap='round'%3E%3Ccircle cx='6' cy='6' r='4.5'/%3E%3Cpath d='m9.5 9.5 3 3'/%3E%3C/svg%3E")
+}
+html.studio :is(#voicePop,#voiceDlg) .vp-fil {display:flex;gap:8px}
+html.studio :is(#voicePop,#voiceDlg) .vp-fil[hidden] {display:none}
+html.studio #voicePop .vp-q,html.studio #voicePop .vp-fil {flex:1 1 100%}
+html.studio :is(#voicePop,#voiceDlg) .vp-fil select {flex:1 1 0;min-width:0;max-width:none}
+html.studio #voiceDlg .vp-fil .vp-prog {flex:none;width:172px}
+html.studio #voiceDlg .vp-fil .vp-lang {flex:none;width:132px}
+@media (max-width:560px) {
+  html.studio #voiceDlg .vp-fil {flex:1 1 100%}
+  html.studio #voiceDlg .vp-fil .vp-prog,html.studio #voiceDlg .vp-fil .vp-lang {flex:1 1 0}
+}
+/* the list: the room of its scroll bar is always kept (its rows got narrower and wider while typing) */
+html.studio :is(#voicePop,#voiceDlg) .vp-list {
+  position:relative;flex:1 1 auto;min-height:0;padding:0 0 8px 8px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-gutter:stable;
+  border-top:1px solid var(--st-rim);outline:0
+}
+html.studio #voiceDlg .vp-list {padding:0 4px 10px 12px;border-bottom:1px solid var(--st-rim)}
+html.studio :is(#voicePop,#voiceDlg) .vp-group {
+  position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:0;padding:11px 8px 6px;
+  background:var(--vp-ground);color:var(--st-secondary);font:600 11.5px/1.3 var(--st-type)
+}
+html.studio :is(#voicePop,#voiceDlg) .vp-gnote {font-weight:450}
+/* the account's line under Studio 2's heading, with its two small links */
+html.studio :is(#voicePop,#voiceDlg) .vp-acctrow {display:flex;flex-wrap:wrap;align-items:center;gap:3px 12px;padding:0 8px 8px;color:var(--st-secondary);font:450 11.5px/1.4 var(--st-type)}
+html.studio :is(#voicePop,#voiceDlg) .vp-acctrow .vp-acct {min-height:22px;margin:0 -7px;padding:0 7px;border-radius:7px;background-color:transparent;color:var(--st-link);font:560 11.5px/1.4 var(--st-type)}
+html.studio :is(#voicePop,#voiceDlg) .vp-acctrow .vp-acct+.vp-acct {margin-left:0}
+html.studio :is(#voicePop,#voiceDlg) .vp-acctrow .vp-acct:hover {background-color:var(--st-field)}
+/* a voice */
+html.studio :is(#voicePop,#voiceDlg) .vp-voice {
+  display:flex;align-items:center;gap:11px;min-height:50px;box-sizing:border-box;margin:0 0 1px;padding:6px 8px;border-radius:10px;cursor:pointer;
+  transition:background-color var(--tq-press) var(--tq-quad)
+}
+html.studio :is(#voicePop,#voiceDlg) .vp-voice:hover {background-color:var(--st-field)}
+html.studio :is(#voicePop,#voiceDlg) .vp-voice.vp-sel {background-color:var(--st-selected)}
+html.studio :is(#voicePop,#voiceDlg) .vp-pic {
+  flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:9px;overflow:hidden;
+  background:color-mix(in srgb,var(--st-fg) 12%,transparent);font:620 12px/1 var(--st-type)
+}
+html.studio :is(#voicePop,#voiceDlg) .vp-ini {grid-area:1/1}
+html.studio :is(#voicePop,#voiceDlg) .vp-pic img {grid-area:1/1;display:block;/* (it fades in over the letters: voicepicker.js showPic) */width:100%;height:100%;object-fit:cover;object-position:50% 15%}
+html.studio :is(#voicePop,#voiceDlg) .vp-pic.wide img {object-position:50% 50%} /* (a banner: its own shape, whole) */
+html.studio :is(#voicePop,#voiceDlg) .vp-text {flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
+html.studio :is(#voicePop,#voiceDlg) .vp-name {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 13px/1.35 var(--st-type);letter-spacing:-.1px;transition:color var(--tq-press) var(--tq-quad)}
+html.studio :is(#voicePop,#voiceDlg) .vp-sub {color:var(--st-secondary);font:450 11.5px/1.35 var(--st-type);overflow-wrap:anywhere} /* (two lines rather than cut off) */
+/* its marks: a little darker than whatever they lie on, so they stay on a row that is chosen or under the mouse */
+html.studio :is(#voicePop,#voiceDlg) .vp-tag,html.studio :is(#voicePop,#voiceDlg) .vp-trial,html.studio :is(#voicePop,#voiceDlg) .vp-cur {
+  flex:none;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,var(--st-fg) 9%,transparent);color:var(--st-secondary);
+  font:560 10.5px/1.6 var(--st-type);white-space:nowrap
+}
+html.studio :is(#voicePop,#voiceDlg) .vp-trial,html.studio :is(#voicePop,#voiceDlg) .vp-cur {color:var(--st-link)}
+html.studio :is(#voicePop,#voiceDlg) .vp-trial-x {color:var(--st-bad)}
+html.studio :is(#voicePop,#voiceDlg) .vp-tags {display:flex;flex-wrap:wrap;gap:3px 4px;margin-top:3px}
+@media (min-width:561px) { /* (the window is wide enough for them beside the name) */
+  html.studio #voiceDlg .vp-text {display:grid;grid-template:auto auto / minmax(0,1fr) auto;align-content:center;column-gap:12px}
+  html.studio #voiceDlg .vp-sub {grid-area:2/1}
+  html.studio #voiceDlg .vp-tags {grid-area:1/2/3/3;align-self:center;justify-content:flex-end;max-width:236px;margin:0}
+}
+/* one that can't sing here: its picture dimmed, its name in the small print's gray (words made see-through could hardly be
+   read, least of all in the blue of the chosen one); never the line that says why */
+html.studio :is(#voicePop,#voiceDlg) .vp-voice:is(.vp-off,.vp-exp) {cursor:default}
+html.studio :is(#voicePop,#voiceDlg) .vp-voice:is(.vp-off,.vp-exp) .vp-pic {opacity:.6}
+html.studio :is(#voicePop,#voiceDlg) .vp-voice:is(.vp-off,.vp-exp) .vp-name {color:var(--st-secondary)}
+html.studio :is(#voicePop,#voiceDlg) .vp-voice.vp-off .vp-pic {filter:grayscale(1)}
+html.studio :is(#voicePop,#voiceDlg) .vp-voice.vp-maybe .vp-pic {opacity:.75}
+html.studio :is(#voicePop,#voiceDlg) .vp-voice.vp-maybe .vp-name {color:color-mix(in srgb,var(--st-fg) 78%,transparent)}
+html.studio :is(#voicePop,#voiceDlg) .vp-voice.vp-sel .vp-name {color:var(--st-blue)}
+/* with the keys in the list it is the chosen voice that wears the ring (around the list its heading and the round corners cut it) */
+html.studio :is(#voicePop,#voiceDlg) .vp-list:focus-visible {outline:0!important}
+html.studio :is(#voicePop,#voiceDlg) .vp-list:focus-visible .vp-voice.vp-sel {outline:2px solid var(--st-link);outline-offset:-2px}
+/* the button to sign in, the row that shows a store's other voices, nothing found */
+html.studio :is(#voicePop,#voiceDlg) .vp-signin,html.studio :is(#voicePop,#voiceDlg) .vp-more {display:block;width:calc(100% - 16px);min-height:30px;margin:3px 8px 8px;line-height:1.35;text-align:center}
+html.studio :is(#voicePop,#voiceDlg) .vp-none {margin:0;padding:28px 16px;color:var(--st-secondary);text-align:center}
+/* what it says at the bottom, and the window's buttons */
+html.studio :is(#voicePop,#voiceDlg) > .vp-msg {flex:none;margin:0;padding:10px var(--vp-side);border-top:1px solid var(--st-rim);line-height:1.4}
+html.studio #voiceDlg > .vp-msg {padding-bottom:0;border-top:0}
+html.studio #voiceDlg .vp-gap {flex:1 1 auto}
+/* ((1.1.15) the Inspector's own tabs' names (tq-name spans, studio-tlq-look.js buildRail): as the panels' names */
+html.studio.tlq #stInspector #tlqRail .tq-name {
+  font:510 13px/1 var(--st-type);letter-spacing:-.1px;opacity:0;translate:-4px 0;
+  transition:opacity var(--tq-fade) var(--tq-out),translate var(--tq-side) var(--tq-out)
+}
+html.studio.tlq #stInspector.tq-wide #tlqRail .tq-name {opacity:1;translate:0 0}
+html.studio.tlq #stInspector.tq-wide #tlqRail .se-tabs button[aria-selected=true] .tq-name {font-weight:600}
+/* ((1.1.15) Properties' singer with no singer: the arrangement's blank singer (studio-tlq-props.js tp-blank) */
+html.studio.tlq #stInspector .tp-pic.tp-blank {
+  background:var(--st-field);color:color-mix(in srgb,var(--c) 70%,var(--st-fg))
+}
+html.studio.tlq #stInspector .tp-pic.tp-blank svg {width:42%;height:42%;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+
+/* (the player's glow stays behind the editor: it showed through for a moment where the side bar had been) */
+html.studio.tlq.st-edit #amb {visibility:hidden}
+
+/* ---- (1.1.15) where the panels sit: studio-dock.js ---- */
+/* the side bar at the right: turned round, its rail at the outer edge */
+html.studio.tlq.sd-right #stInspector {
+  inset:0 0 0 auto;grid-template:"head rail" 60px "body rail" minmax(0,1fr) "foot rail" auto / calc(var(--se-width) - 48px) var(--tq-rail,48px);
+  justify-content:end;border-right:0;border-left:1px solid var(--st-stroke)
+}
+/* the playback controls under the notes; the Arrangement there has its height's edge on top */
+html.studio.tlq.st-edit.sd-tr-low #vtTr {border-bottom:0;border-top:1px solid var(--st-rim);padding:2px 12px 0}
+html.studio.tlq.st-edit #vaRoot.va-low .va-split {box-shadow:inset 0 1px var(--st-rim)}
+/* the parameters over the notes: what makes the lane taller is its lower edge */
+.studio .ve-over .tq-lane {justify-content:flex-end}
+.studio .ve-over .tq-grip {position:absolute;left:0;right:0;bottom:0;height:8px}
+.studio .ve-over .tq-lane {border-top:0;border-bottom:1px solid var(--st-rim)}
+/* a panel's own ground drags it */
+html.studio.tlq.st-edit :is(#stInspector header,#vaRoot .va-head,#vtTr,.tq-lane .tq-tabs,.vp-grab) {cursor:grab;touch-action:none}
+.studio .vp-grab {position:absolute;left:0;top:0;bottom:0;width:40px} /* (over the keys' column, no wash of its own: it lay on half of the lane's names) */
+.studio .tq-lgrab {flex:none;display:grid;gap:3px;padding:8px 4px;margin:0 -4px 0 -6px}
+.studio .tq-lgrab i {width:3px;height:3px;border-radius:50%;background:var(--st-secondary);opacity:.7;transition:opacity var(--tq-press) var(--tq-out)}
+.studio .tq-lgrab:hover i {opacity:1}
+#sdVeil {position:fixed;inset:0;z-index:59;cursor:grabbing}
+.sd-lift>* {opacity:.45;transition:opacity 220ms cubic-bezier(.2,.7,.2,1)}
+.ve-fly {box-shadow:0 10px 34px #0005}
+#sdZone,#sdChip {position:fixed;z-index:60;pointer-events:none;opacity:0;transition:opacity 220ms cubic-bezier(.2,.7,.2,1)}
+#sdZone.on,#sdChip.on {opacity:1}
+#sdZone {
+  background:color-mix(in srgb,var(--st-blue) 16%,transparent);
+  transition:opacity 220ms cubic-bezier(.2,.7,.2,1),left 220ms cubic-bezier(.2,.7,.2,1),top 220ms cubic-bezier(.2,.7,.2,1)
+}
+#sdZone i {position:absolute;background:var(--st-blue);border-radius:2px}
+#sdZone:is([data-edge=top],[data-edge=bottom]) i {left:0;right:0;height:3px}
+#sdZone[data-edge=top] i {top:0}
+#sdZone[data-edge=bottom] i {bottom:0}
+#sdZone:is([data-edge=left],[data-edge=right]) i {top:0;bottom:0;width:3px}
+#sdZone[data-edge=left] i {left:0}
+#sdZone[data-edge=right] i {right:0}
+#sdChip {left:0;top:0;padding:7px 11px;border-radius:9px;background:var(--st-card);color:var(--st-fg);font:590 12px/1.2 var(--st-type);box-shadow:0 0 0 1px var(--st-rim),0 8px 24px #0004;white-space:nowrap}
+.studio.st-calm #sdZone,.studio.st-calm #sdChip {transition:none}

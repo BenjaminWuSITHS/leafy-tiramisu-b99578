@@ -719,6 +719,9 @@ function render() {
     if (A.mode === 'make' && st) { // ((1.1.15) the Studio: the one thing to do, and Scale; six grayed cards said the same six times)
       const msg = mk('p', 'vp-msg'); msg.append(mk('b', '', 'This part has no singer.'), mk('span', '', ' Select a voice: it sings these notes, on a vocal track of its own. Its language, vocal modes and parameters show here then.')); who.appendChild(msg);
     } else if (A.mode === 'make') { const msg = mk('p', 'vp-msg'); msg.append(mk('b', '', 'This part has no singer.'), mk('span', '', ' Its notes are a score: nothing sings them. Select a voice: it sings these notes, on a vocal track of its own. Synthesizer V Studio 2, Synthesizer V Studio 1, VOCALOID7 or VoiSona, all edited here the same way.')); who.appendChild(msg); } // ((1.1.1, voice) these notes, not an empty track
+    if (A.mode === 'preview' && W().MAPWebEditHost) { // ((1.1.17) the website: no made-up voices whose settings do nothing
+      const msg = mk('p', 'vp-msg'); msg.append(mk('b', '', 'This part has no singer.'), mk('span', '', ' In the desktop app you can give it a voice.')); who.replaceChildren(msg); r.appendChild(who); return;
+    }
     if (A.mode === 'preview') who.appendChild(mk('div', 'vp-warn', 'A preview: this part has no singer, so the voice and its settings here are made up and nothing sings them. In the desktop app a vocal track\'s voice is real.'));
     if (A.mode === 'read') who.appendChild(mk('div', 'vp-warn', 'These settings are shown as the singer holds them; they can\'t be changed from here in this build.'));
     const L = P.layout(F.defs, U.bySection, common), put = (host, d, sec) => { const row = rowOf(A, d, F.can, sec, common); S.rows.set(d.id, row); host.appendChild(row.el); };
