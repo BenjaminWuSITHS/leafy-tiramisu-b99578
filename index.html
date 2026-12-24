@@ -53,7 +53,7 @@ html.st-wait.st-light::after{border-top-color:#2f5d8a}
 <meta name="twitter:description" content="Free multi-track player for the web, Windows and Mac. Play stems in perfect sync with piano roll, karaoke lyrics and visualizers for SVP, MIDI and VOCALOID.">
 <meta name="twitter:image" content="https://multiaudioplayer.com/og-image.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://multiaudioplayer.com/#website","url":"https://multiaudioplayer.com/","name":"Multi Audio Player","description":"Free multi-track player for the web, Windows and Mac. Play stems in perfect sync with piano roll, karaoke lyrics and visualizers for SVP, MIDI and VOCALOID.","inLanguage":"en"},{"@type":"Organization","@id":"https://multiaudioplayer.com/#org","name":"Multi Audio Player","url":"https://multiaudioplayer.com/","logo":"https://multiaudioplayer.com/icon-512.png"},{"@type":"SoftwareApplication","name":"Multi Audio Player","url":"https://multiaudioplayer.com/","image":"https://multiaudioplayer.com/og-image.png","description":"Free multi-track player for the web, Windows and Mac. Play stems in perfect sync with piano roll, karaoke lyrics and visualizers for SVP, MIDI and VOCALOID.","applicationCategory":"MultimediaApplication","operatingSystem":"Web, Windows, macOS","publisher":{"@id":"https://multiaudioplayer.com/#org"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}]}</script>
-<script>/* (desktop app, background mode: this page is its own window — the corner player, the see-through one that covers the screen, or the desktop pets' strip) */ if (window.mapApp && window.mapApp.coverState) { const m = /[?&]overlay=(1|corner|pet)(&|$)/.exec(location.search); if (m) document.documentElement.classList.add(m[1] === '1' ? 'overlay' : m[1]); } /* ((1.1.15) the small player in the look the app is in: Studio unless Classic was chosen; its rules: html.subst */ if (document.documentElement.classList.contains('corner')) try { const h = document.documentElement, t = localStorage.getItem('map.desktop.studio.theme'); if (localStorage.getItem('map.desktop.studio') !== 'classic') { h.dataset.stBase = t === 'light' || (t === 'auto' && !matchMedia('(prefers-color-scheme: dark)').matches) ? 'light' : 'dark'; h.classList.add('subst'); h.classList.toggle('st-light', h.dataset.stBase === 'light'); } } catch (e) {}</script>
+<script>/* (desktop app, background mode: this page is its own window — the corner player, the see-through one that covers the screen, or the desktop pets' strip) */ if (window.mapApp && window.mapApp.coverState) { const m = /[?&]overlay=(1|corner|pet)(&|$)/.exec(location.search); if (m) document.documentElement.classList.add(m[1] === '1' ? 'overlay' : m[1]); if (m && m[1] !== 'pet' && /[?&]follow=1(&|$)/.test(location.search)) document.documentElement.classList.add('follow'); /* ((1.1.18) awaypage.js) */ } /* ((1.1.15) the small player in the look the app is in: Studio unless Classic was chosen; its rules: html.subst */ if (document.documentElement.classList.contains('corner')) try { const h = document.documentElement, t = localStorage.getItem('map.desktop.studio.theme'); if (localStorage.getItem('map.desktop.studio') !== 'classic') { h.dataset.stBase = t === 'light' || (t === 'auto' && !matchMedia('(prefers-color-scheme: dark)').matches) ? 'light' : 'dark'; h.classList.add('subst'); h.classList.toggle('st-light', h.dataset.stBase === 'light'); } } catch (e) {}</script>
 <script>/* (1.0.29) the desktop app's main window: the app's own top bar (#topbar) instead of the system's title bar — said here, before anything is drawn, so nothing jumps. Not background mode's own windows, not the phone's page, not a browser. */ (function () { const h = document.documentElement, c = h.classList, a = window.mapApp; if (a && a.barKind && h.dataset.build !== 'mobile' && !c.contains('overlay') && !c.contains('corner') && !c.contains('pet')) { c.add('tb', a.barKind === 'mac' ? 'tb-mac' : 'tb-win'); if (a.barKind !== 'mac' && a.barNative) c.add('tb-wco'); if (a.devBuild) c.add('tb-dev'); } })();</script>
 <!-- App icon (browser tab, Add to Home Screen) -->
 <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
@@ -365,6 +365,7 @@ main,#tabs,#rail{text-shadow:0 0 3px var(--halo,transparent),0 0 8px var(--halo,
    Panel content
    ===================================================================== */
 .op{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:36px;margin-bottom:10px;font-size:.9rem}
+#awayRow[hidden]{display:none} /* (.op's own display is stronger than the attribute) */
 .op-wide{flex-wrap:wrap;row-gap:6px}.op-wide select{max-width:100%} /* (1.0.23: a list whose choices are long — When playback stops — goes under its name, as wide as it needs, so the choice shows whole) */
 .hint{color:var(--muted);font-size:.85rem;margin:0 0 12px}
 .hint:empty{display:none}
@@ -7337,8 +7338,8 @@ html.studio:root :is(#stBoard main,#airPanel,#stInspector,#veBar,#tqDock,dialog:
 .studio input[type=search]::-webkit-search-cancel-button:hover {background-color:var(--st-fg)}
 .studio #stBoard main :is(.op,.dbg-row) select {max-width:min(190px,62%)}
 .studio #gfxQuality {width:124px} /* (its Auto says what it comes to: as wide with every one of them) */
-/* (long choices: a little wider than the others, so that the name keeps its line; the open list has them whole) */
-.studio #stBoard main .op-wide select {max-width:64%}
+/* (long choices: a little wider than the others, and never narrower than the one chosen: the name takes a second line first) */
+.studio #stBoard main .op-wide select {flex:none;max-width:64%}
 /* Allow the largest signed sync offset (-86400.000) and the number control
    to fit together even when the user scales the font. */
 .studio #stBoard main .sy-top input[type=number] {
@@ -10501,6 +10502,7 @@ const MAP_TEXTS = {
   "set.importTracks": "Adds parts from another score file to the one that's loaded, instead of replacing it.",
   "set.lrc": "Choose a UTF-8 SBV caption file or LRC lyrics. SBV uses each caption's start and end times. A score can refine word highlighting. The project keeps your lyrics.",
   "set.stopTo": "Where the song goes when you pause or it ends. The Stop button always goes back to the start.",
+  "set.away": "While a song plays, this player opens with it as you go to another app, at the same place, and closes when you come back. Any song you have open, in a playlist or not.",
   "play.pausedCall": "Paused for a call",
   "play.pausedUnplug": "Paused: headphones unplugged",
   "play.pausedSystem": "Paused by your device",
@@ -10947,6 +10949,12 @@ const tx = MAPTexts.t;
         <option value="played">Back where it started</option>
       </select></label>
       <p class="hint" data-tx="set.stopTo"></p>
+      <label class="op op-wide app-say" id="awayRow">When you switch to another app <select autocomplete="off" id="awayTo">
+        <option value="off" selected>Off</option>
+        <option value="corner">Small corner player</option>
+        <option value="cover">Cover the screen</option>
+      </select></label>
+      <p class="hint app-say" id="awayHint" data-tx="set.away"></p>
       <label class="op">Loop a section <input autocomplete="off" type="checkbox" id="loopOn"></label>
       <p class="hint"><span data-tx="set.loop"></span> <span class="desk-say" data-tx="set.loopKeys"></span></p>
       <div class="op"><span>Start</span><span class="loop-f"><input autocomplete="off" type="text" inputmode="decimal" id="loopA" placeholder="0:00" aria-label="Loop start"><button type="button" id="loopAHere">Set here</button></span></div>
@@ -11552,6 +11560,16 @@ function fmt(s) {
 /* Audio graph. Phones only allow audio after a tap: unlock (or re-unlock after a call /
    backgrounding) on any touch, click or key. On iPhone, play even with the silent switch on. */
 const actx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
+/* ((1.1.18) When you switch to another app (Settings → Playback): FOLLOW = this page is the small player or Cover the
+   screen that shows what the MAIN window plays, at its time (awaypage.js, both sides of it). It is silent: no sound
+   device, no engine, nothing saved, no playlist of its own; what is pressed in it is done by the main window. FL is what
+   the main window last said: on (it plays, as its button shows), run (its clock moves), t (the song's time, as heard, at
+   this page's time at), rate, T (the song's length), sr (its sample rate, for the visualizer's bands). */
+const FOLLOW = document.documentElement.classList.contains('follow');
+const FL = { on: false, run: false, t: 0, at: 0, rate: 1, T: 0, sr: 0, cmd: null };
+const flTime = () => Math.max(0, FL.run ? Math.min((!tracks.some(a => a.loop) && FL.T) || Infinity, FL.t + Math.min(3, (performance.now() - FL.at) / 1000) * FL.rate) : FL.t); // (no word for 3 s: it stands. A track that loops: the song's time runs on past its length, as songTime does)
+const flCmd = (c, v) => { if (FL.cmd) FL.cmd(c, v); };
+if (FOLLOW) { actx.suspend().catch(() => {}); actx.resume = () => Promise.resolve(); }
 const master = actx.createGain();
 const localOut = actx.createGain(); // (this computer's speakers: silent while AirPlay plays the sound)
 master.connect(localOut);
@@ -12866,6 +12884,7 @@ class EngTrack {
   getAttribute(k) { return k === 'src' && this.readyState ? 'engine' : null; }
 }
 function refreshTrackStates() {
+  if (FOLLOW) return; // ((1.1.18) stand-ins: no cards)
   tracks.forEach(a => a._li.classList.toggle('playing', !a.paused));
   updateAllCard();
 }
@@ -12909,6 +12928,7 @@ allLoop.onchange = () => {
   allLoop.indeterminate = false;
 };
 function updateAllCard() {
+  if (FOLLOW) return;
   soloPaint(); // (1.0.25: M and S's look, also for a track just added while others are soloed — it is left out of the sound by applyGain)
   const ts = tracks.filter(a => !a._failed), n = ts.length; // ((1.1.15) one whose file couldn't be read counts for nothing
   cardShow(allCard, n > 1);
@@ -13654,6 +13674,7 @@ function setViz(s) {
 }
 vizSel.onchange = () => setViz(vizSel.value);
 function cycleViz() {
+  if (FOLLOW) { flCmd('viz'); return; } // ((1.1.18) the setting is the main window's, and comes back from there)
   setViz(VIZ[(VIZ.indexOf(vizStyle) + 1) % VIZ.length]);
   say('Visualizer: ' + VIZ_NAMES[vizStyle]);
 }
@@ -13671,7 +13692,7 @@ function bandEdges(n, bins) {
   const key = n + ':' + bins;
   let e = bandCache.get(key);
   if (e) return e;
-  const nyq = actx.sampleRate / 2, lo = 30, hi = Math.min(16000, nyq);
+  const nyq = (FL.sr || actx.sampleRate) / 2, lo = 30, hi = Math.min(16000, nyq);
   e = [];
   for (let i = 0; i <= n; i++) e.push(Math.round(lo * Math.pow(hi / lo, i / n) / nyq * bins));
   bandCache.set(key, e);
@@ -13708,6 +13729,7 @@ function waveData(a) {
 const anaPool = [], anaQuiet = new Map();
 let anaLate = false; // (this device's own delay is being waited for: on above 80 ms, off again only under 60. At one line, a device right on it switched many times a minute, and each switch blanked the visualizer for as long as the delay)
 function anaHeard(a, kind, buf) {
+  if (FOLLOW) return buf; // ((1.1.18) the main window's, as heard there already)
   const lat = outLatency();
   anaLate = lat > (anaLate ? 0.06 : 0.08);
   const D = heardDelay() + (anaLate ? lat : 0), key = kind === 'f' ? '_hf' : '_ht'; // (a device that plays late, Bluetooth: that too. Ordinary speakers' few hundredths: not worth keeping every reading for. While the TV shows the picture as well: see stdLate)
@@ -15084,7 +15106,7 @@ function limNode(ctx) {
   node.delay = LimiterCore.lag(ctx.sampleRate) / ctx.sampleRate;
   return node;
 }
-if (engSupported()) engLoadModule(); // (for the limiter: see limIn)
+if (engSupported() && !FOLLOW) engLoadModule(); // (for the limiter: see limIn)
 function decodeAudio(buf, ctx = actx) { // (at ctx's sample rate)
   return new Promise((res, rej) => {
     try { const p = ctx.decodeAudioData(buf, res, rej); if (p && p.then) p.then(res, rej); } catch (e) { rej(e); }
@@ -17044,7 +17066,7 @@ function videoSeekTo(t) {
    browser stops a muted video it doesn't show, or lets it run round its end, and nothing moved it afterwards. Near enough
    stays as it is: a pause stops sound and picture a few hundredths of a second apart. */
 function videoRest(t) {
-  if (wantPlay || launching || dragging || WHL.on || !hasVideo || !bg.getAttribute('src') || bg.readyState < 1) return;
+  if (FOLLOW || wantPlay || launching || dragging || WHL.on || !hasVideo || !bg.getAttribute('src') || bg.readyState < 1) return;
   if (Math.abs(vidRound(Math.max(0, t + videoOffset)) - bg.currentTime) > 0.2) videoAt(t);
 }
 /* Jump the video to song time t. */
@@ -18212,7 +18234,7 @@ const sckLen = () => (svp && svp.end > 0 ? svp.end + Math.max(0, scoreOffset) + 
 function sckTime() { const t = SCK.on ? SCK.pos + (performance.now() - SCK.t0) / 1000 * rate : SCK.pos; return Math.max(0, Math.min(t, sckLen())); }
 function sckSet(t) { SCK.pos = Math.max(0, Math.min(t, sckLen())); SCK.t0 = performance.now(); }
 function sckRun(on) { SCK.pos = sckTime(); SCK.t0 = performance.now(); SCK.on = !!on; }
-const playOn = () => wantPlay || OUT.again || OUT.hold || (SCK.on && scoreOnly()); // ((1.0.28) SCK: a score on its own, playing)
+const playOn = () => (FOLLOW ? FL.on : wantPlay || OUT.again || OUT.hold || (SCK.on && scoreOnly())); // ((1.0.28) SCK: a score on its own, playing)
 const RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 /* ((1.1.15) the tracks there is something to hear of: not those whose file couldn't be read (trackFailed) */
 const heardTracks = () => tracks.filter(a => !a._failed);
@@ -18229,6 +18251,7 @@ const mediaOff = m => (m === bg ? -videoOffset : audioOffset + m._shift);
    no plugins (the phone, a browser) and when its plugin isn't running: the file's length, as ever. */
 const songLen = m => (m._ptrack && window.MAPPluginUI && MAPPluginUI.liveLen ? Math.max(m.duration, MAPPluginUI.liveLen(m) || 0) : m.duration);
 function total() { // (the end of the last thing: a track ends at its length + S + its own shift)
+  if (FOLLOW) return FL.T;
   if (scoreOnly()) return sckLen(); // ((1.0.28) just a score: its own length)
   let T = Math.max(0, tracks.length ? audioOffset : 0, ...mediaList().map(m => isFinite(m.duration) ? songLen(m) + mediaOff(m) : 0));
   if (FREE.on) for (const a of tracks) { // a slowed-down track takes longer: the song lasts until it's done
@@ -18256,6 +18279,7 @@ function clockMedia() {
 }
 /* Song time you are hearing. */
 function songTime() {
+  if (FOLLOW) return flTime();
   if (scoreOnly()) return sckTime(); // ((1.0.28) just a score: its own clock)
   if (ND.el) return ndTime(); // (No-delay AirPlay: what its <audio> plays)
   if (ENG.on && tracks.length) return engHeard() + audioOffset;
@@ -18627,6 +18651,7 @@ function seekTo(frac) {
   LOOPS.arm = false; // ((1.0.28) Loop a section: a jump is no "reaching the end" — it loops again once playback is before its end, loopTick)
   const t = frac * total();
   nowT = t;
+  if (FOLLOW) { if (!dragging) flCmd('seek', t); return; } // ((1.1.18) a drag: once it is let go, endDrag)
   if (scoreOnly()) { sckSet(t); return; } // ((1.0.28) just a score: its clock goes there)
   if (dragging && typeof DRAGV === 'object' && DRAGV.move) { dragMove(frac, t); return; } // ((1.1.13, stream2) a drag's move: the picture at once, the keyframe there; ((1.1.14) the sound with it, as in 1.0.23: dragMove)
   if (ndSeek(t)) return; // (No-delay AirPlay: its <audio> goes there too, and what follows it follows — or, play waiting for its mix, it starts there)
@@ -18709,7 +18734,7 @@ function fracFrom(e) {
 }
 sbar.addEventListener('pointerdown', e => {
   if (e.button) return; // right / middle click
-  if (e.shiftKey && !TOUCH_SITE && total() > 0) { // ((1.0.28) Shift-drag: the section to loop, not a seek; (1.1.6, webdesk) also on the phone's page in a computer's browser)
+  if (e.shiftKey && !TOUCH_SITE && !FOLLOW && total() > 0) { // ((1.0.28) Shift-drag: the section to loop, not a seek; (1.1.6, webdesk) also on the phone's page in a computer's browser)
     LOOPS.mark = { f0: fracFrom(e), f1: fracFrom(e) };
     sbar.classList.add('drag');
     sbar.setPointerCapture(e.pointerId);
@@ -18735,6 +18760,7 @@ const endDrag = () => {
   if (!dragging) return;
   dragging = false;
   sbar.classList.remove('drag');
+  if (FOLLOW) { seekTo(dragFrac); return; }
   if (typeof dragLet === 'function' && dragLet()) return; // ((1.1.13, stream2) moved while paused: the exact place now
   if (!wantPlay) return;
   // (1.0.23, playhead review) A click while it plays jumps once, as in FL Studio: the sound and the plugins already went
@@ -19739,13 +19765,17 @@ Object.assign(window.MAPVocalHost, {
 /* Precise engine: is the song (T s long) over? (No-delay AirPlay: its <audio> says when.) Asked with every frame, and
    (1.1.16) by a timer at the end of this script: a page out of sight has no frames, so its song never ended — it was
    "playing", its clock running on past the end, until you came back. */
+const AWAYS = { over: false }; // ((1.1.18) set here, taken back by awaypage.js: once it plays again, or it is moved from there)
 function songEnds(T) {
   if (ENG.on && ENG.playing && wantPlay && !launching && !ND.el && T && engNow() + audioOffset >= T + 0.05 && !tracks.some(a => a.loop)) {
     pauseAll();
     ENG.pausedAt = T - audioOffset;
+    AWAYS.over = true; // ((1.1.18) it ended by itself: the player that shows it while you are in another app goes)
     stopBack('end'); placeTell(); // (1.0.23: When playback stops; playhead review: the host hears the end's place at once, with the stop, not 80 ms past it first)
   }
 }
+/* ((1.1.18) … and a score on its own, with nothing to hear: the same — it ended only where it was drawn. */
+function sckEnds(T) { if (SCK.on && T && !dragging && !WHL.on && sckTime() >= T && scoreOnly()) { sckRun(false); sckSet(T); if (typeof AWAYS === 'object') AWAYS.over = true; } }
 /* Progress bar: transforms only, and the page is touched only when something changed. */
 let seekF = -1, seekTxt = '', lastPlayUI = null;
 /* ((1.1.5, solid) seekTxt: the time (once a second while the song plays) goes into its text node in place. textContent put
@@ -19757,7 +19787,8 @@ function tickSeek() {
   let cur = 0;
   if (dragging && !(ENG.on && ENG.playing && wantPlay && !launching && !ND.el && dragJumpF === dragFrac)) cur = dragFrac * T; // (1.0.23, playhead review: the sound already went to the drag's place: the bar follows it, as heard)
   else if (WHL.on) { const h = wheelNow(); cur = T ? Math.min(T, h) : h; } // (a scroll over the roll: where it is, until it lands)
-  else if (scoreOnly()) { cur = sckTime(); if (SCK.on && T && cur >= T) { sckRun(false); sckSet(T); } } // ((1.0.28) just a score: its clock — stopped at its end)
+  else if (FOLLOW) { const h = flTime(); cur = T ? Math.min(T, h) : h; }
+  else if (scoreOnly()) { cur = sckTime(); sckEnds(T); } // ((1.0.28) just a score: its clock — stopped at its end)
   else if (ND.el) { const h = ndTime(); cur = T ? Math.min(T, h) : h; } // (No-delay AirPlay: its <audio>, as heard)
   else if (ENG.on) { const h = engHeard() + audioOffset; cur = T ? Math.min(T, h) : h; }
   else if (pre.on || stdPos != null || stdClk.on || (FREE.on && tracks.length)) cur = T ? Math.min(T, songTime()) : songTime();
@@ -19857,6 +19888,7 @@ function stopBack(why) {
   if (T > 0 && Math.abs(songNow() - t) > 0.0005) seekTo(clamp01(t / T)); // (a move while paused: no sound, and the pause and the move reach the host as one place)
 }
 function togglePlay() {
+  if (FOLLOW) { flCmd(FL.on ? 'pause' : 'play'); return; }
   if (COVER.on) { coverCmd('play'); return; } // (covering the screen: play / pause is the cover window's)
   if (scoreOnly()) { // ((1.0.28) just a score: its own clock — from the start again once it has reached its end)
     if (SCK.on) { sckRun(false); say('Paused'); }
@@ -20261,6 +20293,7 @@ function tbTitle() {
 if (TB.on) setInterval(() => { try { tbTitle(); } catch (e) {} }, 1000); // (a project named, a score put in: no one place hears of them all; try: the first tick may come before the script's later parts have run)
 /* Lock-screen / headset controls */
 function updateMediaSession() {
+  if (FOLLOW) return;
   try { tbTitle(); } catch (e) {}
   if (!('mediaSession' in navigator) || !window.MediaMetadata) return;
   const title = (currentProject && currentProject.name) || trackTitle(heardTracks()[0]) || 'Multi Audio Player'; // ((1.1.1, arrange) its own name, where it has one)
@@ -20322,7 +20355,7 @@ const MS_TOLD = { st: 'none', T: 0, rate: 0, pos: 0, at: 0, seen: null };
    refuses never stops the page. */
 function mediaStateTick() {
   const ms = navigator.mediaSession;
-  if (!ms) return;
+  if (!ms || FOLLOW) return;
   const has = tracks.some(a => !a._failed) && !COVER.on;
   const p = msPlan(MS_TOLD, { has, on: has && playOn(), t: has ? songTime() : 0, T: has ? total() : 0, rate, ms: performance.now() });
   if ('st' in p) try { ms.playbackState = p.st; } catch (e) {}
@@ -20441,6 +20474,7 @@ document.addEventListener('keydown', e => {
 }, true);
 addEventListener('keydown', e => {
   if (TOUCH_SITE) return; // (the phone's page as the touch app has no keyboard shortcuts; (1.1.6, webdesk) in a computer's browser it has the app's — none of them a key the browser keeps for itself: Ctrl / Alt / ⌘ with anything but S, F5, F11 … pass by)
+  if (FOLLOW) return; // ((1.1.18) the player that shows the main window's song never has the keyboard)
   if (document.querySelector('dialog[open]')) return; // (a dialog is up: the player behind it leaves every key alone, and Space and Enter reach its buttons)
   if (window.MAPVocalUI && MAPVocalUI.active && MAPVocalUI.key(e)) return; // (1.0.29, editor) Edit mode on the piano roll: the keys are the editor's — all but Space (play / pause), Ctrl+S and typing
   const t = e.target, tag = t.tagName, k = e.key;
@@ -20541,7 +20575,7 @@ const lyricBox = $('lyricBox'), lyricBoxAlpha = $('lyricBoxAlpha');
 // so they read over any video, picture or desktop. Its opacity is the song's own setting, but never below 0.6
 // there: a song saved at 0.2 would leave the box almost gone. Never behind the words on the piano roll's notes
 // (1.0.16, every roll style, whatever this says): those are drawn in the ink that reads on their note (inkFor).
-const bgmBare = () => BGM.on && !(window.MAPStudioPhone && MAPStudioPhone.mode); // (the player of background mode. (1.1.17) In the Studio on a phone a playlist plays in the player itself, which looks as ever)
+const bgmBare = () => (BGM.on || FOLLOW) && !(window.MAPStudioPhone && MAPStudioPhone.mode); // (the player of background mode. (1.1.17) In the Studio on a phone a playlist plays in the player itself, which looks as ever)
 const capOn = () => lyricBox.checked || lyrSmall || bgmBare();
 const capA = () => (bgmBare() ? Math.max(0.6, +lyricBoxAlpha.value) : +lyricBoxAlpha.value);
 const syncCapCss = () => document.documentElement.style.setProperty('--cap-a', capA()); // (the CSS boxes: --cap-bg)
@@ -27543,6 +27577,7 @@ function rlSync(force) {
   const R = rlS(), mark = $('rlApplied');
   if (!mark) return;
   if (!R.st) rlRead();
+  if (FOLLOW) { rlKey(); return; } // ((1.1.18) its controls are the main window's, tweaks and all: awaypage.js)
   const key = rlKey(), T = R.T.list[key], light = !!T.light && (R.st.shade === 'light' || (R.st.shade === 'auto' && themeKey() === 'light')), sig = key + (light ? '|light' : '|dark') + (key === 'default' ? '|2' : ''); // ((1.0.29) |2: the gray Default without glow — given once to what 1.0.28 remembered)
   if (!force && mark.value === sig) return; // (the page starts with the Default theme's dark look in its controls, and the mark says so)
   mark.value = sig;
@@ -27594,6 +27629,7 @@ function rlOwnAt(sc, t) { // (the user's own colour and opacity of part t of sc 
   return b ? rlS().own.get(rlSlot(b, m ? m.t : t)) || null : null;
 }
 function rlColOf(sc, t, P) {
+  if (FOLLOW && FL.cols && FL.cols[t]) return FL.cols[t]; // ((1.1.18) as the main window draws it)
   if (!sc || !Array.isArray(sc.names)) return spreadColor(t, 1);
   const m = Array.isArray(sc.veMap) ? sc.veMap[t] : null;
   if (m && m.t == null) return typeof m.col === 'string' && m.col ? m.col : spreadColor(t, sc.names.length); // (a singer's part: its own)
@@ -28969,9 +29005,9 @@ function paintRoll() {
   const dt = RT ? RT.dt : Math.min(0.1, (tNow - (view.at || tNow)) / 1000);
   if (!RT) view.at = tNow;
   if (!svp) { if (RT) return; barBtn.classList.remove('on'); if (document.body.classList.contains('roll-full')) document.body.classList.remove('roll-full'); placeLyrGrip(null); rollIdle(tNow); return; } // ((1.1.1) only when it is there: remove() wrote the body's class every frame even when it had none, and each write had the layout read again: markLayout)
-  const playing = RT ? true : mediaList().some(m => !m.paused) || pre.on || SCK.on;
+  const playing = RT ? true : FOLLOW ? FL.on : mediaList().some(m => !m.paused) || pre.on || SCK.on;
   const now = (RT ? RT.t : smoothTime(nowT, playing)) - scoreOffset;
-  if (!RT) synthStep(now, tracks.some(a => !a.paused) || pre.on || SCK.on);
+  if (!RT && !FOLLOW) synthStep(now, tracks.some(a => !a.paused) || pre.on || SCK.on);
   const on = RT ? true : rollEl.classList.contains('on');
   const B = RT ? RT.box : rollBox(dt);
   if (!RT) {
@@ -31764,7 +31800,7 @@ function setUpDiscord() {
 // iOS greys out file types it doesn't know (.svp, .mid, .tssln…) when a filter is set: allow everything.
 if (IS_IOS) picker.removeAttribute('accept');
 let dragDepth = 0;
-const hasFiles = e => !PET && e.dataTransfer && [...e.dataTransfer.types].includes('Files'); // (the pets take no files: a drag over a singer is refused)
+const hasFiles = e => !PET && !FOLLOW && e.dataTransfer && [...e.dataTransfer.types].includes('Files'); // (the pets take no files: a drag over a singer is refused. Nor does the player that shows the main window's song, 1.1.18)
 addEventListener('dragenter', e => { if (!hasFiles(e)) return; dragDepth++; document.body.classList.add('dropping'); });
 addEventListener('dragleave', e => { if (!hasFiles(e)) return; if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dropping'); } });
 addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
@@ -32696,7 +32732,7 @@ setInterval(filesUI, 300);
    ===================================================================== */
 const projName = $('projName'), projList = $('projList'), projStatus = $('projStatus');
 let currentProject = null;
-const DEVICE_SETTINGS = ['gfxQuality', 'syncMode', 'spkDelay', 'spkWas', 'syncStep', 'plugFolders']; // (plugFolders: Settings → Plugins, the folders of this computer's plugins)
+const DEVICE_SETTINGS = ['gfxQuality', 'syncMode', 'spkDelay', 'spkWas', 'syncStep', 'awayTo', 'plugFolders']; // (plugFolders: Settings → Plugins, the folders of this computer's plugins)
 const deviceSetting = id => id.startsWith('dbg') || DEVICE_SETTINGS.includes(id);
 function clearCurrentProject() {
   nfClear(); // ((1.1.7, nofiles) its parts that weren't on this device go with it)
@@ -32887,6 +32923,7 @@ const prefSetting = id => !id.startsWith('dbg') && !PREF_SKIP.includes(id);
 const cloudSetting = id => prefSetting(id) && !deviceSetting(id) && !projectOwn(id);
 let prefTimer = 0;
 function writePrefs() {
+  if (FOLLOW) return; // ((1.1.18) the settings are the main window's: this page only shows them)
   clearTimeout(prefTimer);
   prefTimer = 0;
   const out = {};
@@ -32894,13 +32931,13 @@ function writePrefs() {
     if (prefSetting(el.id)) out[el.id] = el.type === 'checkbox' ? el.checked : el.value;
   });
   // (background mode's window: Speaker delay and its 'was N ms' line are the main window's, which may have changed them
-  // meanwhile — Put back, Close, a new delay. This window's copy is from when it opened: what's stored stands)
-  if (SUBWIN) { try { const old = JSON.parse(localStorage.getItem(PREF_KEY) || 'null'); if (old && typeof old === 'object') for (const k of ['spkDelay', 'spkWas']) if (k in old) out[k] = old[k]; } catch (e) {} }
+  // meanwhile — Put back, Close, a new delay. This window's copy is from when it opened: what's stored stands. (1.1.18) So with When you switch to another app)
+  if (SUBWIN) { try { const old = JSON.parse(localStorage.getItem(PREF_KEY) || 'null'); if (old && typeof old === 'object') for (const k of ['spkDelay', 'spkWas', 'awayTo']) if (k in old) out[k] = old[k]; } catch (e) {} }
   try { localStorage.setItem(PREF_KEY, JSON.stringify(out)); } catch (e) {}
   cloudTouch(); // (Account: the settings changed here)
 }
 // a moment later, so dragging a slider writes once, not 60× a second…
-function savePrefs() { clearTimeout(prefTimer); prefTimer = setTimeout(writePrefs, 250); }
+function savePrefs() { if (FOLLOW) return; clearTimeout(prefTimer); prefTimer = setTimeout(writePrefs, 250); }
 // …but straight away when the page is closed or put away (phones may not come back to it)
 addEventListener('pagehide', () => { if (prefTimer) writePrefs(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && prefTimer) writePrefs(); });
@@ -33018,7 +33055,7 @@ function plChosen() { return (Array.isArray(PL.lists) && PL.lists.find(l => l &&
 // where it plays (desktop app): the small corner player, Cover the screen, or the desktop pets (it was
 // a "Cover the screen" checkbox, PL.cover, which is kept in step for an older copy of the page)
 if (!['corner', 'cover', 'pet'].includes(PL.where)) PL.where = PL.cover ? 'cover' : 'corner';
-const savePL = () => { PL.cover = PL.where === 'cover'; const c = plChosen(); if (c) c.ids = PL.ids.slice(); try { localStorage.setItem(PL_KEY, JSON.stringify(PL)); } catch (e) {} cloudTouch(); }; // (1.0.25: c — the chosen playlist keeps PL.ids as its songs; Account: the playlists changed here)
+const savePL = () => { if (FOLLOW) return; PL.cover = PL.where === 'cover'; const c = plChosen(); if (c) c.ids = PL.ids.slice(); try { localStorage.setItem(PL_KEY, JSON.stringify(PL)); } catch (e) {} cloudTouch(); }; // (1.0.25: c — the chosen playlist keeps PL.ids as its songs; Account: the playlists changed here)
 const BGM = { on: false, order: [], i: 0, gen: 0, pre: null, busy: false, keep: null, ended: 0, fails: 0, note: '', back: null, next: null };
 // (back: shuffle's round before this one, in its order — ⏮ on this round's first song goes back to its last song, the one
 //  that played before; next: shuffle's next round, chosen as this round's last song began — bgmUpcoming, bgmNext)
@@ -33610,8 +33647,8 @@ setInterval(() => {
   if (!SUBWIN && BGM.on && BGM.note && (playOn() || (BGM.note.includes('carries on') && !OUT.busy && !outOwed()))) { BGM.note = ''; bgmUI(); } // (the compact player outside the app's own windows: nothing else paints it again when the song plays on, or when the start it promised is no longer owed)
   // nothing else on screen in the compact player (no video showing, no piano roll): the visualizer fills it
   // (only once a song has loaded, so it doesn't jump up and down while songs change)
-  if (!BGM.on) document.body.classList.toggle('bgm-fill', false); // ((1.1.1) toggle: remove() wrote the body's class every 200 ms even when it had none — and each write had the layout read again for the next 600 ms, every frame: markLayout)
-  else if (!BGM.busy && !isLoading() && tracks.length) {
+  if (!BGM.on && !FOLLOW) document.body.classList.toggle('bgm-fill', false); // ((1.1.1) toggle: remove() wrote the body's class every 200 ms even when it had none — and each write had the layout read again for the next 600 ms, every frame: markLayout)
+  else if (FOLLOW || (!BGM.busy && !isLoading() && tracks.length)) {
     const vid = (bg.classList.contains('on') || artShown()) && !document.body.classList.contains('bgm-visual'); // (1.0.25: the song's cover, in the video's place, counts as one)
     document.body.classList.toggle('bgm-fill', !OVERLAY && !mobileMode() && !vid && !rollEl.classList.contains('on'));
   }
@@ -33742,7 +33779,7 @@ function once(k, src) {
 /* The compact player's controls show while the mouse moves on it (or after a tap), then fade away. */
 let bgmAwakeT = 0;
 function bgmWake() {
-  if (!BGM.on || OVERLAY || PET) return;
+  if ((!BGM.on && !FOLLOW) || OVERLAY || PET) return;
   document.body.classList.toggle('bgm-low', lyricPosSel.value !== 'bottom'); // (lyrics at the top: the song shows at the bottom)
   document.body.classList.add('bgm-awake');
   clearTimeout(bgmAwakeT);
@@ -42319,7 +42356,8 @@ if (window.MAPVocalUI && !MOBILE_BUILD) MAPVocalUI.init(edHostOf());
 if (window.MAPOpenUtau) MAPOpenUtau.init(); // (desktop app: the link with OpenUtau in Settings → Plugins, after the plugin screens — openutauui.js)
 setUpTips();
 loadPrefs(); // the settings from last time
-if (SUBWIN) { if (PET) petPage(); coverPage(); } // (background mode's own window: no updates or opened files here; the pets' strip sets up its singers and bubbles first, then plays like the others)
+if (FOLLOW) { /* awaypage.js: it shows what the main window plays */ }
+else if (SUBWIN) { if (PET) petPage(); coverPage(); } // (background mode's own window: no updates or opened files here; the pets' strip sets up its singers and bubbles first, then plays like the others)
 else {
   try { setUpUpdates(); } catch (e) { console.error(e); } // (an update bug can't stop the opened files and everything below)
   try { setUpNews(); } catch (e) { console.error(e); } // (What's new: nothing is read until it opens)
@@ -42327,7 +42365,7 @@ else {
   try { setUpAccount(); } catch (e) { console.error(e); } // (Account: nothing happens where no account service is filled in)
   try { txStart(); } catch (e) { console.error(e); } // ((1.1.12, texts) the owner's edits to the explanations, live: the texts-live block
 }
-setUpDiscord(); setUpAirplay();
+if (!FOLLOW) { setUpDiscord(); setUpAirplay(); }
 if (MOBILE_BUILD && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) // (see mobile/sw.js)
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 $('prefHint').textContent = prefsWork() ? 'Your settings are remembered on this device.'
@@ -42337,12 +42375,14 @@ refreshHints();
 syncDeps();
 paintAllRanges();
 renderProjects();
+if (!FOLLOW) { // ((1.1.18) (the page that only shows a song has no sound, no engine and no song's end to look after)
 setInterval(checkVideoSync, 150);
-setInterval(() => { if (!BGM.on) songEnds(total()); }, 250); // ((1.1.16) out of sight; background mode has its own tick for its songs' ends)
+setInterval(() => { if (!BGM.on) songEnds(total()); sckEnds(total()); }, 250); // ((1.1.16) out of sight; background mode has its own tick for its songs' ends)
 setInterval(outTick, 250);
 setInterval(checkQuiet, 100);
 setInterval(checkAudioSync, 200); setInterval(partSoloWatch, 200);
 setInterval(checkLengths, 500);
+}
 setInterval(() => { paintAllRanges(); if (!dbgPanel.hidden) dbgPanel.textContent = debugText(); }, 400);
 adaptLoop();
 vidGlowLoop();

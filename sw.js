@@ -4,7 +4,7 @@ try { importScripts('cloudsw.js'); } catch (e) {}
 // Multi Audio Player — mobile web version. Once opened it also works offline, and it keeps itself
 // up to date: when online, the page always comes fresh from the site (a new upload shows up the
 // next time it's opened); offline (or the network is very slow), the saved copy opens instead.
-const VERSION = '1b3fad1eda'; // (set by tools/build-mobile.js: a new build replaces the old saved files)
+const VERSION = '567a5e47a4'; // (set by tools/build-mobile.js: a new build replaces the old saved files)
 const CACHE = 'map-' + VERSION;
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'apple-touch-icon-precomposed.png', 'favicon-32.png', 'favicon.ico'];
 

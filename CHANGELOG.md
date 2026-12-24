@@ -15,6 +15,13 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.1.18
+<!-- date: 2026-12-24T02:25 -->
+- New in Settings, Playback: "When you switch to another app". Choose "Small corner player" or "Cover the screen", and that player opens the moment you leave the app while a song plays, with the same song at the same place. It closes when you come back.
+- It works for any song you have open, in a playlist or not, saved or not, and the sound never stops. It shows the video (in the corner), the piano roll, the lyrics and the visualizer. The corner player shows just the main singer's lyrics, unless you turn that off in Playlist.
+- You can pause the song from it (and move it, in the small corner player), go back to the full player, or close it until the next time you leave. It is off until you choose one, and in the desktop app only.
+- A score with nothing to hear now also ends when the app is out of sight.
+
 ## 1.1.17
 <!-- date: 2026-12-23T14:23 -->
 - multiaudioplayer.com has the Studio layout now, the look of the desktop app, on computers, tablets and phones. Classic is still there: turn off "Experimental Studio layout" in Settings, Appearance.
