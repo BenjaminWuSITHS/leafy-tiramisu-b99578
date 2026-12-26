@@ -15,6 +15,11 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.1.20
+<!-- date: 2026-12-25T23:00 -->
+- Fixed in the desktop app: after coming back from the small corner player, the video could stand still or show only a blur while the song went on. This happened when the window had been minimized or fully covered before the player opened.
+- A video that falls behind the song now catches up by playing a little faster for a moment. Before, it jumped, and in some videos every jump stopped the picture for a second or more, sometimes several times in a row.
+
 ## 1.1.19
 <!-- date: 2026-12-25T21:36 -->
 - In the desktop app, "When you switch to another app" (Settings, Playback) now opens its player only when another app's window takes up the whole screen, maximized or full screen. Smaller windows, or two side by side, don't open it.

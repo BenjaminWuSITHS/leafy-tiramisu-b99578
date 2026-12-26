@@ -16646,8 +16646,8 @@ const evs = { e: null, lastJump: 0, farSince: 0, lastSet: 0, lastVidSeek: 0, las
               leadUntil: 0 }; // until then (just after a start) the video follows the audio
 function engHold() { setSync(1); evs.e = null; evs.err = null; evs.farSince = 0; }
 function engVideoSync() {
-  if (!ENG.on || !ENG.playing || launching || !wantPlay || dragging) return;
-  if (actx.state !== 'running') { engHold(); return; }
+  if (!ENG.on || !ENG.playing || launching || !wantPlay || dragging) { chaseOff(); return; }
+  if (actx.state !== 'running') { chaseOff(); engHold(); return; }
   if (!hasVideo || !bg.getAttribute('src') || bg.readyState < 1) { engHold(); return; }
   const F0 = ENG.from;
   if (F0 && heardCtxTime() < F0.t + 0.05) return; // the latest start / jump isn't audible yet
@@ -16663,6 +16663,7 @@ function engVideoSync() {
   const now = performance.now(), d = vidDur(), A = engHeard() + audioOffset; // (song time)
   if (d && A + videoOffset >= d - 0.3) { // past the end of the video
     engHold();
+    if (vsync.chase) { chaseOff(); if (bg.loop) { videoLand(); return; } } // (it wasn't there yet: every round after this one would be as late)
     setVideoRate(rate); // ((1.1.19) nobody follows it from here on: a speed it was catching up at would stay on, and carry it away from the song)
     if (bg.loop && !bg.paused) videoDry(); // ((1.1.19) every round after its first, under a longer song: run dry, it would stand for good here too)
     if (bg.loop && bg.paused && now >= vsync.hold && now - evs.lastPlayTry > 1000) { evs.lastPlayTry = now; playEl(bg); } // ((1.1.16) it had stopped at its end with the song's, and the song goes on after all: a track's Loop, a singer's sound that got longer)
@@ -17820,9 +17821,10 @@ artOnBox.addEventListener('change', artShow);
    starts it. short: how much too late a start had to be (it was the slower one), learn: whether the first settled readings
    after a start may correct go, learnAt: from when. diffs, fix: the follower's last readings, and whether it is correcting;
    firmUntil: until then it closes in firmly (videoFollow). rateT: a new speed it takes when the sound's is heard (setRate).
+   chase: it is catching up by speed ({ at, from }: since when, and how far off it was then), no: not again before this (chaseStep).
    dry: since when it has had no next picture though it plays (0: it has; videoDry). */
 const vsync = { lastSeek: 0, seekAt: 0, lead: 0.15, go: 0.05, hold: 0, timer: 0, land: null, again: false, short: 0, learn: false, learnAt: 0,
-                fix: false, diffs: [], diffAt: 0, firmUntil: 0, lastDiff: 0, rateT: 0, nudges: 0, seeks: 0, settleUntil: 0, frame: null, rvfc: 0, dry: 0 };
+                fix: false, diffs: [], diffAt: 0, firmUntil: 0, lastDiff: 0, rateT: 0, nudges: 0, seeks: 0, settleUntil: 0, frame: null, rvfc: 0, dry: 0, chase: null, no: 0 };
 const vh = { hist: [] };
 // (the page can pause the video and start it again by itself. Not Safari: see engLaunch)
 const VID_HELD = !IS_WEBKIT;
@@ -17846,7 +17848,7 @@ bg.addEventListener('seeked', () => {
   if (vsync.seekAt) { // (one of the follower's own: how long it took)
     const took = (now - vsync.seekAt) / 1000;
     vsync.seekAt = 0;
-    if (took < 3) vsync.lead = Math.min(1, Math.max(0.05, vsync.lead * 0.5 + took * 0.5));
+    vsync.lead = Math.min(1, Math.max(0.05, vsync.lead * 0.5 + Math.min(3, took) * 0.5));
   }
   if (vsync.land) videoLanded();
   else if (vsync.again) { vsync.again = false; if (wantPlay && !launching && !VW.on) videoLand(); } // (Safari: it moved again meanwhile)
@@ -17867,6 +17869,10 @@ function songUntil(t) {
   const r = ENG.rep;
   return ENG.on && ENG.playing && r && r.sp > 0 && !ND.el ? r.t + (t - audioOffset - r.pos) / r.sp - heardCtxTime() : (t - songAfter(0)) / rate;
 }
+/* (1.1.20) Catching up by speed (chaseStep) is for a video that is followed, and that may do it: not with Separate track speeds,
+   not one that streams (at twice the speed it would run out of data, and hold up the whole song), not on a slow device. */
+const canChase = () => VID_HELD && !LOW_POWER && !FREE.on && !vidStreamed() && performance.now() >= vsync.no;
+function chaseOff() { if (!vsync.chase) return; vsync.chase = null; setVideoRate(rate); } // (nobody follows it now, or it goes somewhere else: its speed never stays on)
 /* Whatever start or seek of the video's own was on its way is off: nothing of it will start the video any more. */
 function videoFree() {
   clearTimeout(vsync.timer);
@@ -17874,6 +17880,7 @@ function videoFree() {
   vsync.hold = 0;
   vsync.land = null;
   vsync.again = false;
+  chaseOff();
   vsync.seekAt = 0; // (and a seek that replaces it doesn't teach vsync.lead how long that one took)
 }
 /* The video moves from here on. (Nothing reads its clock for the moment that takes: the frame it stood on says nothing.) */
@@ -17948,6 +17955,7 @@ function videoLanded() { // (its seek is done — or, 3 s on, never will be)
   vsync.timer = 0;
   vsync.land = null;
   vsync.hold = 0;
+  if (bg.seeking) vsync.lead = 1; // (a slow file: videoFree, below, forgets when this one began)
   if (!wantPlay || VW.on) return;
   // (Another jump came meanwhile: to where the song is by now. Also when the 3 s are over and the seek isn't done: videoLand
   // waits for it then, 3 s more at most (L.s: none). It would stand at the first jump's place until the song got there.)
@@ -17959,8 +17967,10 @@ function videoLanded() { // (its seek is done — or, 3 s on, never will be)
   const gap = songUntil(Math.max(0, L.s + L.v) - videoOffset) - vsync.go;
   // (The seek took longer than was allowed for, and the song is past the place already: started now it would be behind by
   // that, and played faster for seconds. Once more instead, from where it is — a short hop, and what this one took is
-  // allowed for now. Twice at most.)
-  if (gap < -0.05 && !bg.seeking && L.n < 2) videoLand(L.n + 1);
+  // allowed for now. Twice at most. (1.1.20) Not in a file whose jumps are slow, few key pictures: each one more is another
+  // second or two of standing. It starts where it is and catches up by speed, chaseStep.)
+  const d = vidDur();
+  if (gap < -0.05 && !bg.seeking && L.n < 2 && (vsync.lead < SLOW_JUMP || !canChase() || (d && L.s + L.v >= d - 0.3))) videoLand(L.n + 1); // (d: past its end nobody follows it)
   else videoGo(gap, false);
 }
 function setVideoRate(v) { if (Math.abs(bg.playbackRate - v) > 0.001) bg.playbackRate = v; }
@@ -18012,6 +18022,16 @@ function followStep(e, fixing, slow) {
   const max = off > 0.12 ? 0.05 : 0.02;
   return [true, Math.round(Math.max(-max, Math.min(max, e * 0.5)) / 0.002) * 0.002];
 }
+/* (1.1.20) Far off (diff, s: + behind, − ahead), it catches up by speed where it can: a jump stops the picture, for a tenth of a
+   second in most files, for one to six seconds in one with few key pictures. Such a jump lands late too, so the next one
+   followed at once, and the picture stood more than it moved. → how many times as fast it plays meanwhile, at most twice, at
+   least half as fast; 0: nothing to catch up, or so far off that only a jump gets there. on: it is at it already (all the way
+   back then). lead: how long its jumps take, s. */
+const SLOW_JUMP = 0.4;
+function chaseStep(diff, on, lead) {
+  if (Math.abs(diff) <= (on ? 0.04 : 0.35) || diff < -1.5 || diff > (lead >= SLOW_JUMP ? 8 : 1.5)) return 0;
+  return Math.max(0.5, Math.min(2, 1 + diff * 1.5));
+}
 /* What a start teaches about how long the video takes to move after play() (go, s). miss: how much later than reckoned it
    moved (s; −: sooner), by the middle of the first readings after it. Half of it goes into the next start's reckoning, at
    most 50 ms from one start: a start that wasn't clean (the page was busy, the sound's clock jumped) moves it only that
@@ -18029,6 +18049,7 @@ function videoDry() {
   const now = performance.now();
   if (bg.seeking || bg.readyState >= 3) { vsync.dry = 0; return bg.seeking; }
   if (!vsync.dry) vsync.dry = now;
+  else if (vsync.chase && now - vsync.dry > 300) { chaseOff(); vsync.no = now + 10000; } // (too fast for this computer)
   else if (now - vsync.dry > 1500 && now - vsync.lastSeek > 4000 && VID_HELD && !vidStreamed()) { vsync.dry = 0; vsync.seeks++; videoLand(); }
   return true;
 }
@@ -18038,7 +18059,8 @@ function videoDry() {
    and seeks are timed to land in step (videoGo, videoLand, and what's learned here), one odd reading counts for nothing (the
    middle of the last five decides), and it's left alone while it's within what nobody can see (45 ms). Once it does drift
    out it's brought all the way back, slowly (2%: a frame every second or two; 5% only when it's far enough off to be seen
-   anyway), instead of being held at the edge and nudged again and again. Far off (it stalled): one seek, landing in step.
+   anyway), instead of being held at the edge and nudged again and again. Far off (it stalled): it catches up at up to twice the speed
+   (chaseStep), or, too far for that, one seek, landing in step.
    Firmly instead — from 10 ms off, as fast as it takes, up to 10% — in these cases, as it always was:
    - where the AUDIO follows the video (phones and tablets), in the seconds after a start (settling): after them the audio
      takes over, and whatever is left then is taken out of the music, by its speed or a jump;
@@ -18049,7 +18071,7 @@ function videoDry() {
 function videoFollow(refT, settling) {
   if (!bg.getAttribute('src')) return;
   const playing = ENG.on ? ENG.playing : tracks.some(a => !a.paused);
-  if (dragging || !playing) { setVideoRate(rate); vsync.fix = false; vsync.diffs.length = 0; return; } // (in a lead-in the video just plays)
+  if (dragging || !playing) { setVideoRate(rate); vsync.fix = false; vsync.diffs.length = 0; vsync.chase = null; return; } // (in a lead-in the video just plays)
   if (videoWaits(refT)) return; // (it comes in later)
   const now = performance.now();
   if (bg.paused) { if (now >= vsync.hold) videoStart(); return; } // (hold: a start or a seek of its own that it's waiting in for the sound, videoGo)
@@ -18076,12 +18098,24 @@ function videoFollow(refT, settling) {
     else { setVideoRate(rate); vsync.lastDiff = 0; }
     return;
   }
-  if (now - vsync.diffAt > 1500) H.length = 0; // (nobody was looking meanwhile: those readings are of another time)
+  if (now - vsync.diffAt > 1500) { H.length = 0; chaseOff(); } // (nobody was looking meanwhile: those readings are of another time)
   vsync.diffAt = now;
+  const C = vsync.chase;
+  if (C) { // (catching up: until it is there, or as long as it comes closer)
+    const by = chaseStep(diff, true, vsync.lead), lost = now - C.at > 2500 && C.from - Math.abs(diff) < Math.min(C.from * 0.3, (diff > 0 ? 0.6 : 0.3) * rate); // (in 2.5 s it can win 2.5 s of the video at the song's own speed, half as much when it is ahead)
+    if (now - C.at > 2500) { C.at = now; C.from = Math.abs(diff); }
+    H.length = 0;
+    if (by && !lost) { setVideoRate(rate * by); return; }
+    vsync.chase = null;
+    if (lost) vsync.no = now + 10000; // (the computer can't play it any faster: a jump, as before)
+    setVideoRate(rate);
+  }
   H.push(diff);
   if (H.length > 5) H.shift();
   const e = median(H), far = LOW_POWER ? 0.8 : 0.35, prev = H.length > 1 ? H[H.length - 2] : 0;
   if (Math.abs(diff) > far && Math.abs(prev) > far && prev * diff > 0) { // (twice running: one odd reading isn't it)
+    const by = canChase() ? chaseStep(diff, false, vsync.lead) : 0;
+    if (by) { vsync.fix = vsync.learn = false; vsync.chase = { at: now, from: Math.abs(diff) }; vsync.nudges++; setVideoRate(rate * by); return; }
     if (now - vsync.lastSeek < (LOW_POWER ? 4000 : 2000)) { setVideoRate(rate * (1 + Math.sign(diff) * 0.05)); return; } // (not seek after seek)
     vsync.seeks++;
     videoLand();
@@ -18100,7 +18134,7 @@ function videoFollow(refT, settling) {
 let vsTick = 0;
 function checkVideoSync() { // every 150 ms
   if (ND.el) { ndFollow(); return; } // (No-delay AirPlay: everything follows its <audio>)
-  if (!bg.getAttribute('src') || !tracks.length || launching || (document.hidden && performance.now() - GATE.asked > 1500)) return; // (hidden: see afterHidden. (1.1.19) Unless the player shows this very video)
+  if (!bg.getAttribute('src') || !tracks.length || launching || (document.hidden && performance.now() - GATE.asked > 1500)) { chaseOff(); return; } // (hidden: see afterHidden. (1.1.19) Unless the player shows this very video)
   if (ENG.on) { engVideoSync(); return; }
   const now = performance.now();
   if (now - vsTick < (LOW_POWER ? 400 : 200)) return;
