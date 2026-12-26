@@ -15,6 +15,15 @@ release on GitHub, which is where the app reads it for the popup. A push that ch
 makes a new version too, so a fix to an older part's words, dates or pictures is best pushed with the next version.
 If a version has no part here, the build lists the first line of each commit since the last release instead.
 
+## 1.1.19
+<!-- date: 2026-12-25T21:36 -->
+- In the desktop app, "When you switch to another app" (Settings, Playback) now opens its player only when another app's window takes up the whole screen, maximized or full screen. Smaller windows, or two side by side, don't open it.
+- That player closes when the other window is closed, minimized or made smaller, when its app quits, and when you come back. If another window that takes up the whole screen lies under it, the player stays until that one is gone too.
+- You can move and resize the small corner player without it disappearing. It opens where you left it.
+- The video in the small corner player plays smoothly as it opens. While another window covers the full player, the full player stops drawing, so your computer has less to do.
+- Fixed in the desktop app: a video without a sound track could freeze for several seconds again and again while the song went on, in the full player too.
+- Creating an account, signing in with email, and asking for a new password can now run a quick Cloudflare check that you're not a bot. It works in the app and on the website, and most of the time there's nothing to click. Once it's turned on, older versions of the app need this update to sign in with email.
+
 ## 1.1.18
 <!-- date: 2026-12-24T02:25 -->
 - New in Settings, Playback: "When you switch to another app". Choose "Small corner player" or "Cover the screen", and that player opens the moment you leave the app while a song plays, with the same song at the same place. It closes when you come back.

@@ -830,6 +830,13 @@ button.acct-danger:hover{border-color:#c0392b}
 #acctDelGo:disabled{opacity:.5;cursor:default}
 .acct-del{border-color:color-mix(in srgb,#c0392b 55%,var(--line))}
 #viewAccount button:disabled{cursor:default;opacity:.6}
+/* (1.1.19) Cloudflare's check for bots (acctBot): there but not to be seen, unless it wants a click */
+#acctBot{height:0;overflow:hidden;opacity:0;transition:height .35s var(--ease),opacity .35s}
+#acctBot.on{opacity:1;scroll-margin-bottom:20px}
+#acctBot iframe{display:block;width:max(100%,300px);height:65px;border:0;transform-origin:0 0;color-scheme:light}
+#acctBotNo:not([hidden]){display:block;margin-top:8px}
+#acctBotSay{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){#acctBot{transition:none}}
 /* Background mode (the playlist) */
 #bgmNow[hidden],#bgmBar[hidden]{display:none}
 #bgmNow{border:1px solid var(--accent);border-radius:8px;padding:10px 12px 2px;margin:0 0 12px}
@@ -6455,7 +6462,7 @@ body.touch .no-touch+.tx-pen,body.phone .no-touch+.tx-pen,html[data-build=mobile
     }
 
     /* ---------- (1.1.7) the account itself: its profile, its password, deleting it ---------- */
-    const CODES = ['auth', 'conflict', 'input', 'quota', 'busy', 'server', 'unverified'];
+    const CODES = ['auth', 'conflict', 'input', 'quota', 'busy', 'server', 'unverified', 'check']; // ((1.1.19) check: the web app wants a (new) Turnstile token)
     /* The web app's "no" ({ ok: false, code, msg }) as what's thrown: its code (one of CODES, else 'server') and its own
        words when they are a short plain sentence (or: what to say when they aren't). */
     function said(d, or) {
@@ -6549,6 +6556,10 @@ body.touch .no-touch+.tx-pen,body.phone .no-touch+.tx-pen,html[data-build=mobile
        minutes, as the code it waits for is new. */
     let waiting = null;
     const freshWait = e => { if (waiting && waiting.email === e) waiting.t0 = env.now(); };
+    /* (1.1.19) The web app's pass for a sign-up that waits for its code (d.wait, where it checks for bots): waitVerified
+       asks login every 3 seconds, and a Turnstile token is good only once. In memory only. */
+    let pass = null;
+    const keepPass = (e, d) => { if (d.ok && d.session) pass = null; else if (typeof d.wait === 'string' && d.wait) pass = { email: e, wait: d.wait }; };
     /* Wait ms (env's timers), or less when a newer sign-in wakes it (newSignIn). */
     const rest = ms => new Promise(res => { const t = env.setTimeout(() => { nap = null; res(); }, ms); nap = () => { env.clearTimeout(t); nap = null; res(); }; });
     const need = () => { if (!configured) throw fail('input', "Accounts aren't set up in this copy of the app"); };
@@ -6636,25 +6647,32 @@ body.touch .no-touch+.tx-pen,body.phone .no-touch+.tx-pen,html[data-build=mobile
          words ('auth', 'conflict', 'quota', 'busy', 'server', 'unverified'), 'net' (it can't be reached), 'cancel' (a
          newer sign-in, Cancel, Sign out). Signed in by one → 'in', and the sync starts as after any sign-in. */
 
+      /* (1.1.19) check, the last thing signUp, resend, logIn and forgot take: the page's Turnstile token for that very
+         request (index.html acctBot), where the web app asks for one (its plain visit's `check`); one that is missing,
+         used or run out is thrown as cloud 'check'. */
+
       /* A new account: the web app sends the email a 6-digit code (and a link with it). → 'sent'. name: optional. */
-      async signUp(email, password, name) {
+      async signUp(email, password, name, check) {
         need();
         const e = checkEmail(email), p = checkNew(password);
         const nm = name == null ? '' : String(name).trim();
         if ([...nm].length > 50) throw fail('input', 'That name is too long');
         const req = { email: e, pw: await pwProof(e, p) };
         if (nm) req.name = nm;
+        if (check) req.check = check;
         const d = await api.ask('signup', req);
         if (!d.ok) throw said(d);
+        keepPass(e, d);
         freshWait(e);
         return 'sent';
       },
       /* Another code for a sign-up still waiting (the last one no longer counts). → 'sent'. */
-      async resend(email) {
+      async resend(email, check) {
         need();
         const e = checkEmail(email);
-        const d = await api.ask('resend', { email: e });
+        const d = await api.ask('resend', check ? { email: e, check } : { email: e });
         if (!d.ok) throw said(d);
+        keepPass(e, d);
         freshWait(e);
         return 'sent';
       },
@@ -6670,13 +6688,14 @@ body.touch .no-touch+.tx-pen,body.phone .no-touch+.tx-pen,html[data-build=mobile
       },
       /* Sign in with the email and password → 'in'. Thrown { cloud: 'unverified' }: the account waits for its code
          (then waitVerified, and resend). */
-      async logIn(email, password) {
+      async logIn(email, password, check) {
         need();
         const e = checkEmail(email), p = checkPw(password), my = newSignIn();
         const pw = await pwProof(e, p);
         if (my !== signing) throw fail('cancel', 'stopped');
-        const d = await api.ask('login', { email: e, pw });
+        const d = await api.ask('login', check ? { email: e, pw, check } : { email: e, pw });
         if (my !== signing) throw fail('cancel', 'stopped');
+        keepPass(e, d);
         if (!d.ok) throw said(d, 'Wrong email or password');
         return won(my, d);
       },
@@ -6697,22 +6716,27 @@ body.touch .no-touch+.tx-pen,body.phone .no-touch+.tx-pen,html[data-build=mobile
           for (;;) {
             stale();
             let d = null;
-            try { d = await api.ask('login', { email: e, pw }); }
+            // ((1.1.19) with the pass instead of a Turnstile token: one of those is good only once)
+            try { d = await api.ask('login', pass && pass.email === e ? { email: e, pw, wait: pass.wait } : { email: e, pw }); }
             catch (x) { if (x.cloud !== 'net') { stale(); throw x; } }
             stale();
+            if (d) keepPass(e, d);
             if (d && d.ok) return await won(my, d);
+            // ((1.1.19) no pass it takes: turned on meanwhile, or a week went by. Its words are for an app that knows no check)
+            if (d && d.code === 'check') throw fail('check', 'The wait for your email ran out. Sign in, or create the account again');
             if (d && d.code !== 'unverified' && d.code !== 'busy') throw said(d, 'Wrong email or password');
-            if (env.now() - w.t0 >= o.within) { signing++; throw fail('input', 'The code from the email ran out. Send a new one'); }
+            // ((1.1.19) only on an answer: a computer that slept through it has no connection yet in its first seconds)
+            if (d && env.now() - w.t0 >= o.within) { signing++; throw fail('input', 'The code from the email ran out. Send a new one'); }
             await rest(o.every);
           }
         } finally { if (waiting === w) waiting = null; }
       },
       /* Forgot password: a code by email to reset it, if that email has an account (the answer is the same either way,
          so nobody can learn who has one). → 'sent'. */
-      async forgot(email) {
+      async forgot(email, check) {
         need();
         const e = checkEmail(email);
-        const d = await api.ask('forgot', { email: e });
+        const d = await api.ask('forgot', check ? { email: e, check } : { email: e });
         if (!d.ok) throw said(d);
         return 'sent';
       },
@@ -9076,8 +9100,8 @@ dialog #stNotices #lenWarn .st-open-sync {display:none}
 /* (the one that deletes for good: as everywhere, studio-windows.css sw-bad) */
 .studio #stBoard #viewAccount #acct button#acctDelGo {background:color-mix(in srgb,var(--st-muted) 22%,var(--st-field));color:var(--st-ask)}
 .studio #stBoard #viewAccount #acct button#acctDelGo:hover:not(:disabled) {background:color-mix(in srgb,var(--st-muted) 32%,var(--st-field))}
-.studio #stBoard #viewAccount #acct button.acct-link {font-size:12px;text-decoration:none;font-weight:540}
-.studio #stBoard #viewAccount #acct button.acct-link:hover {text-decoration:underline}
+.studio #stBoard #viewAccount :is(#acct,#acctBot) button.acct-link {font-size:12px;text-decoration:none;font-weight:540}
+.studio #stBoard #viewAccount :is(#acct,#acctBot) button.acct-link:hover {text-decoration:underline}
 .studio #stBoard #acctEdit::before {
   width:14px;height:14px;
   --st-mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m14 5 5 5M4 15 16 3a2.8 2.8 0 0 1 4 4L8 19l-5 1z'/%3E%3C/svg%3E")
@@ -9817,7 +9841,7 @@ html.studio.st-touch:not(.st-keys) input[type=range]:focus-visible::-webkit-slid
 .studio.st-touch #stBoard main #plList .x svg {width:14px;height:14px}
 .studio.st-touch #stBoard main .bgm-big {font-size:14px;min-height:44px}
 /* the account's links */
-.studio.st-touch #stBoard #viewAccount #acct button.acct-link {min-height:36px;font-size:13.5px}
+.studio.st-touch #stBoard #viewAccount :is(#acct,#acctBot) button.acct-link {min-height:36px;font-size:13.5px}
 /* Settings. (A list's words are never cut: one that has no room beside its name stands under it) */
 .studio.st-touch #stBoard main :is(.op,.dbg-row):has(>select) {flex-wrap:wrap;row-gap:4px}
 .studio.st-touch #stBoard main :is(.op,.op-wide,.dbg-row)>select {max-width:100%;margin-left:auto;padding-right:23px}
@@ -10502,7 +10526,7 @@ const MAP_TEXTS = {
   "set.importTracks": "Adds parts from another score file to the one that's loaded, instead of replacing it.",
   "set.lrc": "Choose a UTF-8 SBV caption file or LRC lyrics. SBV uses each caption's start and end times. A score can refine word highlighting. The project keeps your lyrics.",
   "set.stopTo": "Where the song goes when you pause or it ends. The Stop button always goes back to the start.",
-  "set.away": "While a song plays, this player opens with it as you go to another app, at the same place, and closes when you come back. Any song you have open, in a playlist or not.",
+  "set.away": "While a song plays, this player opens when another app's window takes up the whole screen, maximized or full screen. It closes as soon as no window does anymore, and when you come back.",
   "play.pausedCall": "Paused for a call",
   "play.pausedUnplug": "Paused: headphones unplugged",
   "play.pausedSystem": "Paused by your device",
@@ -11254,6 +11278,8 @@ const tx = MAPTexts.t;
         <div class="acct-row"><button type="button" id="acctDelNo">Cancel</button><button type="submit" class="acct-danger" id="acctDelGo">Delete my account</button></div>
       </form>
     </div>
+    <div id="acctBot" inert><div id="acctBotAt"></div><button type="button" class="acct-link" id="acctBotNo" hidden>Cancel</button></div>
+    <p id="acctBotSay" role="status"></p>
   </section>
 
   <section id="viewPlaylist" hidden>
@@ -11566,6 +11592,33 @@ const actx = new (window.AudioContext || window.webkitAudioContext)({ latencyHin
    the main window last said: on (it plays, as its button shows), run (its clock moves), t (the song's time, as heard, at
    this page's time at), rate, T (the song's length), sr (its sample rate, for the visualizer's bands). */
 const FOLLOW = document.documentElement.classList.contains('follow');
+/* ((1.1.19), desktop app) One gate for all the page's animation frames, in place of a question in every loop. As a rule it
+   is open: the browser's own. off: nobody sees this window (awaypage.js, park), so nothing is drawn, as if it were
+   minimized: what waits for a frame gets it afterwards. gap: at least this many ms from one to the next (the small player on
+   a fast screen: its video comes first; it stays even, as every second, third … picture of the screen is taken). GATE.real:
+   always the browser's own. asked: when the player that shows this window's song last asked for the time (awaypage.js). */
+const GATE = { off: false, gap: 0, at: 0, id: 0, raf: 0, asked: -1e6, q: new Map(), run: null, real: f => requestAnimationFrame(f) };
+function gateStep() {
+  if (GATE.raf || GATE.off || !GATE.q.size) return;
+  GATE.raf = GATE.real(t => {
+    GATE.raf = 0;
+    if (GATE.off) return;
+    if (t - GATE.at >= GATE.gap || t < GATE.at) {
+      GATE.at = t;
+      const L = GATE.run = GATE.q; GATE.q = new Map();
+      for (const [id, f] of L) if (L.delete(id)) try { f(t); } catch (e) { setTimeout(() => { throw e; }); }
+    }
+    gateStep();
+  });
+}
+function gateSet(o) { Object.assign(GATE, o); gateStep(); }
+if (window.mapApp && typeof mapApp.awaySet === 'function') {
+  const raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window);
+  GATE.real = raf;
+  window.requestAnimationFrame = f => { if (!GATE.off && !GATE.gap) return raf(f); GATE.q.set(--GATE.id, f); gateStep(); return GATE.id; };
+  window.cancelAnimationFrame = id => { if (!GATE.q.delete(id) && !(GATE.run && GATE.run.delete(id)) && id > 0) caf(id); };
+}
+const unseen = () => document.hidden || GATE.off;
 const FL = { on: false, run: false, t: 0, at: 0, rate: 1, T: 0, sr: 0, cmd: null };
 const flTime = () => Math.max(0, FL.run ? Math.min((!tracks.some(a => a.loop) && FL.T) || Infinity, FL.t + Math.min(3, (performance.now() - FL.at) / 1000) * FL.rate) : FL.t); // (no word for 3 s: it stands. A track that loops: the song's time runs on past its length, as songTime does)
 const flCmd = (c, v) => { if (FL.cmd) FL.cmd(c, v); };
@@ -13530,7 +13583,7 @@ function glowBlur(src, dst, dx, dy) { // 1-2-1 blur along one axis (premultiplie
 /* ((1.1.15, smooth) the vocal editor has the whole window (the Studio layout): the visualizer and its glow are under it.
    Reading the glow 20 times a second had the graphics card finish all its work each time, up to 24 ms */
 const edCovers = () => { const c = document.documentElement.classList; return c.contains('st-edit') && c.contains('studio'); };
-const glowOn = () => !edCovers() && am.style.display !== 'none' && !document.hidden && !document.body.classList.contains('no-visuals');
+const glowOn = () => !edCovers() && am.style.display !== 'none' && !unseen() && !document.body.classList.contains('no-visuals');
 let glowFresh = false; // a new sample hasn't been blended in yet
 /* Read the visualizer into the target grid (ambA). */
 function sampleGlow() {
@@ -14227,6 +14280,7 @@ function showView(name) {
   hideTip();
   if (name === 'account') setTimeout(() => {
     if (!CLOUD) return;
+    acctBotFit(); // ((1.1.19) it may have opened while another tab was shown, where nothing has a size)
     acctAsk();
     // Ask the account service even when the sync socket is connected.
     if (!ACCT.held) CLOUD.checkSession?.();
@@ -16602,12 +16656,15 @@ function engVideoSync() {
   if (FREE.on) { // Separate track speeds: no syncing at all — the video just plays on
     engHold();
     setVideoRate(rate);
+    if (!bg.paused) videoDry(); // ((1.1.19) nobody follows it: run dry, it would stand for good)
     if (bg.paused && !bg.ended && performance.now() >= vsync.hold && performance.now() - evs.lastPlayTry > 1000) { evs.lastPlayTry = performance.now(); playEl(bg); } // (hold: a start or a seek of its own that it's waiting in, videoGo)
     return;
   }
   const now = performance.now(), d = vidDur(), A = engHeard() + audioOffset; // (song time)
   if (d && A + videoOffset >= d - 0.3) { // past the end of the video
     engHold();
+    setVideoRate(rate); // ((1.1.19) nobody follows it from here on: a speed it was catching up at would stay on, and carry it away from the song)
+    if (bg.loop && !bg.paused) videoDry(); // ((1.1.19) every round after its first, under a longer song: run dry, it would stand for good here too)
     if (bg.loop && bg.paused && now >= vsync.hold && now - evs.lastPlayTry > 1000) { evs.lastPlayTry = now; playEl(bg); } // ((1.1.16) it had stopped at its end with the song's, and the song goes on after all: a track's Loop, a singer's sound that got longer)
     return;
   }
@@ -17762,12 +17819,22 @@ artOnBox.addEventListener('change', artShow);
    (videoGo; Infinity while a seek of videoLand's is on its way, land) — nothing else may start it before then; timer: what
    starts it. short: how much too late a start had to be (it was the slower one), learn: whether the first settled readings
    after a start may correct go, learnAt: from when. diffs, fix: the follower's last readings, and whether it is correcting;
-   firmUntil: until then it closes in firmly (videoFollow). rateT: a new speed it takes when the sound's is heard (setRate). */
+   firmUntil: until then it closes in firmly (videoFollow). rateT: a new speed it takes when the sound's is heard (setRate).
+   dry: since when it has had no next picture though it plays (0: it has; videoDry). */
 const vsync = { lastSeek: 0, seekAt: 0, lead: 0.15, go: 0.05, hold: 0, timer: 0, land: null, again: false, short: 0, learn: false, learnAt: 0,
-                fix: false, diffs: [], diffAt: 0, firmUntil: 0, lastDiff: 0, rateT: 0, nudges: 0, seeks: 0, settleUntil: 0, frame: null, rvfc: 0 };
+                fix: false, diffs: [], diffAt: 0, firmUntil: 0, lastDiff: 0, rateT: 0, nudges: 0, seeks: 0, settleUntil: 0, frame: null, rvfc: 0, dry: 0 };
 const vh = { hist: [] };
 // (the page can pause the video and start it again by itself. Not Safari: see engLaunch)
 const VID_HELD = !IS_WEBKIT;
+/* ((1.1.19), the desktop app's own windows) A video file without a sound track that has no next picture for a moment (the
+   graphics card was busy: some hundredths of a second) stops there ('waiting') until it has a few ahead again. Chromium asks for
+   one more each time that happens, in the end for more than the decoder has to give: it stood for good, and what got it going
+   again was a jump, which takes seconds in such a file. latencyhint (seconds of pictures) says how many it waits for, and that
+   doesn't grow: 1080p60, 18 s from Play on: stood 4 to 11 s before, not once with it. Set only once it happened (a video that
+   runs well keeps Chromium's own way), and taken off again for the next video. Known only where main.js says so (VIDEO_BITS). */
+const VID_AHEAD = 0.05;
+bg.addEventListener('waiting', () => { if ('latencyHint' in bg && !bg.seeking && !bg.srcObject && !bg.hasAttribute('latencyhint')) bg.setAttribute('latencyhint', VID_AHEAD); });
+bg.addEventListener('emptied', () => bg.removeAttribute('latencyhint'));
 bg.addEventListener('seeked', () => {
   if (bg.seeking) return; // (another seek is on its way already: its own 'seeked' is the one that counts)
   const now = performance.now();
@@ -17812,6 +17879,7 @@ function videoFree() {
 /* The video moves from here on. (Nothing reads its clock for the moment that takes: the frame it stood on says nothing.) */
 function videoStart() {
   vsync.frame = null;
+  vsync.dry = 0;
   vsync.settleUntil = Math.max(vsync.settleUntil, performance.now() + 250);
   if (bg.paused) playEl(bg);
 }
@@ -17881,7 +17949,9 @@ function videoLanded() { // (its seek is done — or, 3 s on, never will be)
   vsync.land = null;
   vsync.hold = 0;
   if (!wantPlay || VW.on) return;
-  if (vsync.again && !bg.seeking) { vsync.again = false; videoLand(); return; }
+  // (Another jump came meanwhile: to where the song is by now. Also when the 3 s are over and the seek isn't done: videoLand
+  // waits for it then, 3 s more at most (L.s: none). It would stand at the first jump's place until the song got there.)
+  if (vsync.again && (!bg.seeking || L.s !== undefined)) { vsync.again = false; videoLand(); return; }
   if (L.s === undefined) { videoGo(0, false); return; }
   // (Its number changed meanwhile: it waits where the old one put it, which is right for a song time that much off. A place
   // before the video's first frame — a seek into the last moment before a late video's entrance, on a sound device that
@@ -17951,6 +18021,17 @@ function goLearn(go, miss) {
   return Math.max(0, Math.min(0.4, go + 0.5 * Math.max(-0.1, Math.min(0.1, miss))));
 }
 /* @pure:sync end */
+/* (1.1.19) → has it no picture to go on with? (It is on its way to a place, or it ran dry.) Dry: the computer was too busy for a
+   moment. As a rule it goes on by itself, but Chromium waits for more pictures each time, in the end for more than its decoder
+   has to give: then it stands for good, the song going on. A jump starts it afresh. Not one that streams: that waits for its
+   data. Asked wherever a video plays with a song: videoFollow, and engVideoSync where nobody follows it. */
+function videoDry() {
+  const now = performance.now();
+  if (bg.seeking || bg.readyState >= 3) { vsync.dry = 0; return bg.seeking; }
+  if (!vsync.dry) vsync.dry = now;
+  else if (now - vsync.dry > 1500 && now - vsync.lastSeek > 4000 && VID_HELD && !vidStreamed()) { vsync.dry = 0; vsync.seeks++; videoLand(); }
+  return true;
+}
 /* The VIDEO follows the audio (refT = song time heard): when "Follow the video" is off, and to
    recover a video that stalled. A video can only be moved by playing it faster or slower, which drops or repeats frames —
    that is what stutter is — or by a seek, which freezes it for a moment. So the aim is to have nothing to correct: starts
@@ -17972,7 +18053,7 @@ function videoFollow(refT, settling) {
   if (videoWaits(refT)) return; // (it comes in later)
   const now = performance.now();
   if (bg.paused) { if (now >= vsync.hold) videoStart(); return; } // (hold: a start or a seek of its own that it's waiting in for the sound, videoGo)
-  if (bg.seeking || bg.readyState < 3) return;
+  if (videoDry()) return;
   const d = vidDur();
   if (now < vsync.settleUntil) return;
   const want = d ? (refT + videoOffset) % d : refT + videoOffset;
@@ -18019,7 +18100,7 @@ function videoFollow(refT, settling) {
 let vsTick = 0;
 function checkVideoSync() { // every 150 ms
   if (ND.el) { ndFollow(); return; } // (No-delay AirPlay: everything follows its <audio>)
-  if (!bg.getAttribute('src') || !tracks.length || launching || document.hidden) return; // (hidden: see afterHidden)
+  if (!bg.getAttribute('src') || !tracks.length || launching || (document.hidden && performance.now() - GATE.asked > 1500)) return; // (hidden: see afterHidden. (1.1.19) Unless the player shows this very video)
   if (ENG.on) { engVideoSync(); return; }
   const now = performance.now();
   if (now - vsTick < (LOW_POWER ? 400 : 200)) return;
@@ -19257,12 +19338,12 @@ setInterval(() => {
   const inNow = !!(CLOUD && CLOUD.state().signedIn);
   if (spvIn && !inNow) SPV_CACHE.forget();
   spvIn = inNow;
-  if (SPV && SPV.file && !document.hidden) spvAgain('tick');
+  if (SPV && SPV.file && !unseen()) spvAgain('tick');
 }, 5000);
 /* Not while a song plays, a start is getting ready or files load, nor before the video's own first frame (while it may
    still come: spvFirstWait). */
 const SPV_FW = { src: '', at: 0 };
-const spvBusy = () => playOn() || !!launching || isLoading() || spvFirstWait(SPV_FW, bg.getAttribute('src') || '', bg.readyState, !!bg.error, performance.now());
+const spvBusy = () => GATE.off || playOn() || !!launching || isLoading() || spvFirstWait(SPV_FW, bg.getAttribute('src') || '', bg.readyState, !!bg.error, performance.now());
 /* The hidden <video> goes: the decoder is the playing song's alone (opened again when it is paused). */
 function spvLetGo(job) {
   const v = job && job.v;
@@ -26897,7 +26978,7 @@ function updateAdaptive() {
   // (1.0.25: no video, the song's cover in its place — read as the video is: the picture, where it is on the screen. Not
   // where it isn't shown: Visuals only, the see-through window)
   const art = !hasVideo && artShown() && artImg.naturalWidth > 0 && !OVERLAY && !document.body.classList.contains('bgm-visual');
-  if (!art && (!hasVideo || bg.readyState < 2 || !bg.videoWidth || document.hidden)) {
+  if (!art && (!hasVideo || bg.readyState < 2 || !bg.videoWidth || unseen())) {
     if (!hasVideo || !bg.videoWidth) {
       adapt.rollOnly = null;
       adapt.ambOn = false;
@@ -27183,7 +27264,7 @@ function vidGlowLoop() {
   // (quick for the first 3 s, so bars are found as soon as before; then slower devices look less often,
   // and once the bars are found and staying put, everyone looks just now and then)
   const every = vEdge.n < 6 ? 500 : vEdge.same >= 8 ? 5000 : low ? 1500 : 500;
-  if (live && !document.hidden && bg.readyState >= 2 && now - vEdge.at > every) { vEdge.at = now; scanEdges(); }
+  if (live && !unseen() && bg.readyState >= 2 && now - vEdge.at > every) { vEdge.at = now; scanEdges(); }
   const C = live ? vEdge.box : null; // the picture inside the video file (without its own black bars)
   let on = false, r = null, snug = false;
   if (live) {
@@ -27209,7 +27290,7 @@ function vidGlowLoop() {
     clip = 'inset(' + px(oy + C.t * ph) + ' ' + px(r.width - ox - C.r * pw) + ' ' + px(r.height - oy - C.b * ph) + ' ' + px(ox + C.l * pw) + ')';
   }
   if (clip !== vg.clip) { vg.clip = clip; bg.style.clipPath = clip === 'none' ? '' : clip; }
-  if (on && !document.hidden && bg.readyState >= 2) {
+  if (on && !unseen() && bg.readyState >= 2) {
     // averaged down in two steps (32 → 10 px wide): stretched over the screen that's a smooth glow
     const W = 10, H = Math.max(4, Math.min(24, Math.round(W * r.gh / r.gw)));
     const SW2 = 32, SH2 = Math.max(8, Math.round(SW2 * H / W));
@@ -40159,7 +40240,8 @@ const ACCT = { busy: false, msg: '', kind: '', wait: false, try: 0, how: null, c
   // never stored · watching: waitVerified runs · resendAt: "Send a new code" waits until then · errs: what is wrong, by
   // the id of the box it is about (a form's id: under the form) · edit: the profile editor is open, pic: its picture ·
   // safe: 'pw' (Change password) or 'del' (Delete account) open · lastCode: the code last sent by itself (typed in full))
-  email: false, step: 'in', who: '', said: '', from: 'in', pw: '', watching: false, resendAt: 0, tick: 0, errs: {}, edit: false, pic: '', safe: '', lastCode: '', railPic: null };
+  email: false, step: 'in', who: '', said: '', from: 'in', pw: '', watching: false, resendAt: 0, tick: 0, errs: {}, edit: false, pic: '', safe: '', lastCode: '', railPic: null,
+  check: '', bot: false }; // ((1.1.19) the web app's Turnstile sitekey: the email forms prove it's a person first (acctHuman); '': it doesn't ask. bot: the button waits for that)
 /* (1.1.7) Each form's boxes, by what acctCheck and acctWhere call them; and every box (and form) that has a line for
    what is wrong with it (its id + 'Err'). Passwords and codes are emptied whenever their form is put away. */
 const ACCT_FORM = {
@@ -40265,6 +40347,7 @@ function acctDraw() {
   const box = $('acct'), tab = $('tabAccount'), set = (el, off) => { if (el.hidden !== off) el.hidden = off; };
   if (!CLOUD) { set(box, true); set(tab, true); set($('projAcct'), true); return; }
   const s = CLOUD.state(), shown = acctShown(s, ACCT), step = ACCT.step;
+  if (BOT.ask && (ACCT.wait || (s.signedIn && step !== 'reset'))) acctBotStop(); // ((1.1.19) signed in another way meanwhile, or doing so)
   set(box, !shown); // (no company or email to sign in with, and nobody signed in: nothing to show)
   set(tab, !shown);
   // ((1.1.7) a reset link opened while signed in shows its form all the same: it signs in as that account)
@@ -40292,7 +40375,8 @@ function acctDraw() {
   set($('acctNameRow'), !isNew);
   set($('acctPw2Row'), !isNew);
   set($('acctForgot'), isNew);
-  acctWord('acctMailGo', isNew ? 'Create account' : 'Sign in');
+  const bot = ACCT.bot ? (acctBotOn() ? 'Check the box below' : 'Checking…') : ''; // ((1.1.19) pressed before Cloudflare's check was through)
+  acctWord('acctMailGo', bot || (isNew ? 'Create account' : 'Sign in'));
   acctWord('acctSwapQ', isNew ? 'Have an account?' : 'New here?');
   acctWord('acctSwap', isNew ? 'Sign in' : 'Create account');
   if ($('acctPw').getAttribute('autocomplete') !== (isNew ? 'new-password' : 'current-password')) $('acctPw').setAttribute('autocomplete', isNew ? 'new-password' : 'current-password');
@@ -40300,14 +40384,13 @@ function acctDraw() {
   const wait = Math.max(0, Math.ceil((ACCT.resendAt - Date.now()) / 1000)), again = wait ? 'Send a new code (' + wait + ' s)' : 'Send a new code';
   acctText('acctCodeSaid', ACCT.said);
   set($('acctCodeLink'), !ACCT.pw); // (the link signs this page in only while it waits for it: waitVerified, with the password just typed)
-  acctText('acctResend', again);
-  acctText('acctRResend', again);
+  for (const id of ['acctResend', 'acctRResend']) (wait && !bot ? acctText : acctWord)(id, bot || again); // (the seconds just count)
   $('acctResend').disabled = $('acctRResend').disabled = ACCT.busy || wait > 0;
   const forgot = step === 'forgot';
   acctText('acctResetSaid', forgot ? "Enter your account's email, and we'll send it a code to choose a new password." : ACCT.said);
   set($('acctREmailRow'), !forgot);
   for (const id of ['acctRCodeRow', 'acctRPwRow', 'acctRPw2Row', 'acctRShowRow', 'acctRResend']) set($(id), forgot);
-  acctWord('acctResetGo', forgot ? 'Send code' : 'Set password');
+  acctWord('acctResetGo', (forgot && bot) || (forgot ? 'Send code' : 'Set password'));
   acctText('acctResetBack', s.signedIn ? 'Cancel' : 'Back to sign in');
   // signed in: the profile (or its editor), Change password (email accounts), Delete account
   set($('acctMe'), !me || ACCT.edit);
@@ -40424,7 +40507,11 @@ async function acctRun(form, fn) {
       acctFocus(at === form ? null : at);
     }
   }
-  finally { ACCT.busy = false; acctPaint(); }
+  finally {
+    ACCT.busy = false;
+    if (CLOUD.state().signedIn && ACCT.step !== 'in' && ACCT.step !== 'reset') acctIn(''); // ((1.1.19) signed in another way meanwhile: the forms and what was typed go, as in CLOUD.on)
+    else acctPaint();
+  }
 }
 /* What the checks found, said under each box (the first of them gets the cursor). → true when something was. */
 function acctBad(form, found) {
@@ -40499,6 +40586,127 @@ function acctWatch() {
     if (!ACCT.busy) { ACCT.errs = { acctCode: acctSays(e) }; acctPaint(); }
   });
 }
+/* ---- (1.1.19) Is it a person? Cloudflare Turnstile, for what sends an email or tries a password. The web app says whether
+   it wants it (its plain visit's `check`: the widget's sitekey). The check is the site's own page check.html in a frame
+   under the forms — the desktop app's page is a file, and Turnstile works only on a site's address — loaded when an email
+   form is first used, never before. Nearly always nothing shows; where Cloudflare wants a click, the frame opens.
+   It takes Cloudflare some seconds: so it is asked while the form is being filled in (acctBotSoon), and the button nearly
+   always finds the token there. ---- */
+const BOT = { frame: null, from: '', key: '', ready: null, ok: null, no: null, ask: null, soon: null, rest: 0, n: 0 };
+const BOT_LOAD_MS = 15000, BOT_MS = 45000, BOT_KEEP_MS = 240000, BOT_PERSON_MS = 300000; // (a token is good for five minutes)
+const botNo = m => Object.assign(new Error(m), { cloud: 'check' }), botEnd = () => Object.assign(new Error('stopped'), { cloud: 'cancel' }); // (stopped: nothing is said)
+const botLate = () => Object.assign(botNo('The check for bots ran out. Try again'), { late: true }); // (it waited for the person)
+const acctBotOn = () => $('acctBot').classList.contains('on');
+function acctBotShow(on) {
+  const box = $('acctBot');
+  box.classList.toggle('on', on);
+  box.inert = !on;
+  $('acctBotSay').textContent = on ? "Check the box under the form to show you're not a bot" : ''; // (for a screen reader: the box's opening alone is silent)
+  acctBotFit();
+  acctPaint();
+  if (on) setTimeout(acctBotSee, 360);
+}
+/* As high as what is in it: Cloudflare's box (300 by 65 at the least: made as wide as the form where that is less), and
+   Cancel once a button waits for it. */
+function acctBotFit() {
+  const box = $('acctBot'), no = $('acctBotNo'), k = Math.min(1, (box.clientWidth || 300) / 300), h = Math.ceil(65 * k);
+  if (!acctBotOn()) { box.style.height = ''; return; }
+  if (BOT.frame) BOT.frame.style.transform = k < 1 ? 'scale(' + k + ')' : '';
+  $('acctBotAt').style.height = h + 'px';
+  no.hidden = !ACCT.bot;
+  box.style.height = h + (ACCT.bot ? 8 + (no.offsetHeight || 0) : 0) + 'px';
+}
+/* The check there is, ended: Cancel, or signed in some other way meanwhile. */
+function acctBotStop() {
+  const a = BOT.ask;
+  BOT.soon = null;
+  if (!a) return;
+  a.no(botEnd());
+  if (a.sent && BOT.frame) BOT.frame.contentWindow.postMessage({ map: 'check', n: a.n, go: '' }, BOT.from);
+}
+function acctBotSee() {
+  const box = $('acctBot');
+  if (acctBotOn() && box.scrollIntoView) box.scrollIntoView({ block: 'nearest', behavior: acctLive() ? 'smooth' : 'auto' });
+}
+function acctBotLoad() {
+  if (BOT.key !== ACCT.check) { BOT.key = ACCT.check; BOT.ready = BOT.frame = null; $('acctBotAt').replaceChildren(); } // (another widget since: a frame of its own)
+  if (BOT.ready || !ACCT.check || !ACCT.how) return BOT.ready;
+  const url = new URL('check.html', ACCT.how.redirect), f = document.createElement('iframe');
+  url.hash = 'k=' + encodeURIComponent(ACCT.check);
+  f.title = "Check that you're not a bot";
+  f.src = url.href;
+  BOT.frame = f;
+  BOT.from = url.origin;
+  const mine = BOT.ready = new Promise((ok, no) => { BOT.ok = ok; BOT.no = () => no(botNo("Couldn't load Cloudflare's check for bots. Check your connection and try again")); });
+  const t = setTimeout(BOT.no, BOT_LOAD_MS);
+  mine.then(() => clearTimeout(t), () => { clearTimeout(t); if (BOT.ready === mine) { BOT.ready = BOT.frame = null; $('acctBotAt').replaceChildren(); } }); // (the next try loads it again)
+  $('acctBotAt').replaceChildren(f);
+  return mine;
+}
+function acctBotHears(e) {
+  const m = e && e.data, a = BOT.ask;
+  if (!BOT.frame || e.source !== BOT.frame.contentWindow || e.origin !== BOT.from || !m || m.map !== 'check') return;
+  if (typeof m.ready === 'boolean') { if (m.ready) BOT.ok(); else BOT.no(); return; }
+  if (!a || m.n !== a.n) return;
+  if (typeof m.show === 'boolean') { clearTimeout(a.t); a.t = setTimeout(a.late, m.show ? BOT_PERSON_MS : BOT_MS, m.show); acctBotShow(m.show); } // (it waits for the person now)
+  else if (typeof m.token === 'string' && m.token) a.ok(m.token);
+  else {
+    console.warn("Account: Cloudflare's check for bots: " + String(m.bad).slice(0, 40)); // (its number: developers.cloudflare.com/turnstile, "Error codes")
+    a.no(m.bad === 'timeout' ? botLate() : botNo("Couldn't check that you're not a bot. Try again, or use another browser or device"));
+  }
+}
+/* → a token for that action, good once. One is asked for at a time: a new asking ends the one before. */
+async function acctBot(action) {
+  const was = BOT.ask;
+  if (was) { BOT.ask = null; was.no(botEnd()); acctBotShow(false); }
+  const a = BOT.ask = { n: ++BOT.n, t: 0, sent: false };
+  try {
+    return await new Promise((ok, no) => {
+      a.ok = ok; a.no = no;
+      a.late = person => no(person ? botLate() : botNo("Cloudflare's check for bots didn't answer. Try again"));
+      // (it can be stopped from here on, while the frame still loads too)
+      Promise.resolve(acctBotLoad()).then(() => {
+        if (BOT.ask !== a) return;
+        if (!BOT.frame) throw botNo("Couldn't check that you're not a bot. Try again"); // (turned off meanwhile)
+        a.t = setTimeout(a.late, BOT_MS);
+        a.sent = true;
+        BOT.frame.contentWindow.postMessage({ map: 'check', n: a.n, go: action, theme: themeKey() }, BOT.from);
+      }).catch(no);
+    });
+  } finally { clearTimeout(a.t); if (BOT.ask === a) { BOT.ask = null; acctBotShow(false); } }
+}
+/* A token made ahead, for what the open form sends (its fields are being used): kept until it is, or is too old. */
+const acctBotGood = (s, action) => !!s && s.action === action && s.key === ACCT.check && !(s.at && Date.now() - s.at > BOT_KEEP_MS);
+function acctBotSoon(action) {
+  if (!ACCT.check || ACCT.busy || !action || Date.now() < BOT.rest || acctBotGood(BOT.soon, action)) return;
+  const mine = BOT.soon = { action, key: ACCT.check, at: 0, token: acctBot(action) };
+  mine.token.then(() => { mine.at = Date.now(); }, () => { if (BOT.soon === mine) { BOT.soon = null; BOT.rest = Date.now() + 10000; } }); // (the button asks again, and says what is wrong; not every key typed)
+}
+/* The token for what is being sent now: the one made ahead (or on its way), else a new one. */
+async function acctBotTake(action) {
+  const s = BOT.soon, late = setTimeout(() => { ACCT.bot = true; acctBotFit(); acctPaint(); }, 300);
+  BOT.soon = null;
+  acctBotSee();
+  try {
+    // (one made ahead that failed is asked for again — not one that was stopped, or that waited for the person in vain)
+    if (acctBotGood(s, action)) try { return await s.token; } catch (e) { if (e.cloud === 'cancel' || e.late) throw e; }
+    return await acctBot(action);
+  } finally { clearTimeout(late); if (ACCT.bot) { ACCT.bot = false; acctPaint(); } }
+}
+const acctBotFor = () => ({ in: 'login', new: 'signup', forgot: 'forgot' })[ACCT.step] || ''; // (a code, and a new password with one, need none)
+/* send(token): what needs a person, with its token where the web app wants one. The web app may have begun to ask since
+   this page last heard from it, or has another widget, or asks no more: it is asked again, and what it says now is done. */
+async function acctHuman(action, send) {
+  const knew = ACCT.check;
+  try { return await send(knew ? await acctBotTake(action) : undefined); }
+  catch (e) {
+    if (!(e && e.cloud === 'check')) throw e;
+    ACCT.asked = 0;
+    await acctAsk();
+    if (ACCT.check !== knew) return send(ACCT.check ? await acctBotTake(action) : undefined);
+    throw knew ? e : botNo("Couldn't reach the account server. Try again in a moment"); // (its own words are for a version that knows no check)
+  }
+}
 /* Sign in, or Create account. */
 function acctMailGo() {
   if (!CLOUD || ACCT.busy) return;
@@ -40506,11 +40714,11 @@ function acctMailGo() {
   if (acctBad('acctMail', acctCheck(isNew ? 'new' : 'in', v))) return;
   acctRun('acctMail', async () => {
     if (isNew) {
-      await CLOUD.signUp(v.email, v.pw, v.name || undefined);
+      await acctHuman('signup', c => CLOUD.signUp(v.email, v.pw, v.name || undefined, c));
       acctCodeStep(v.email, v.pw, 'We sent a 6-digit code to ' + v.email + '. Enter it here.', true);
       return;
     }
-    try { await CLOUD.logIn(v.email, v.pw); }
+    try { await acctHuman('login', c => CLOUD.logIn(v.email, v.pw, c)); }
     catch (e) {
       if (!(e && e.cloud === 'unverified')) throw e;
       acctCodeStep(v.email, v.pw, 'Confirm your email first: enter the 6-digit code we sent to ' + v.email + '.', false);
@@ -40535,7 +40743,7 @@ function acctResendGo() {
   if (!CLOUD || ACCT.busy || ACCT.resendAt > Date.now()) return;
   const email = ACCT.who, reset = ACCT.step === 'reset';
   acctRun(reset ? 'acctReset' : 'acctCode', async () => {
-    await (reset ? CLOUD.forgot(email) : CLOUD.resend(email));
+    await acctHuman(reset ? 'forgot' : 'resend', c => (reset ? CLOUD.forgot(email, c) : CLOUD.resend(email, c)));
     acctClear([reset ? 'acctRCode' : 'acctCodeIn']);
     ACCT.lastCode = '';
     ACCT.said = (reset ? 'If there is an account for ' + email + ', we sent it a new code.' : 'We sent a new code to ' + email + '.') + ' The one before no longer works.';
@@ -40552,7 +40760,7 @@ function acctResetGo() {
     const email = acctVal('acctREmail').trim();
     if (acctBad('acctReset', acctCheck('forgot', { email }))) return;
     acctRun('acctReset', async () => {
-      await CLOUD.forgot(email);
+      await acctHuman('forgot', c => CLOUD.forgot(email, c));
       acctStep('reset', { who: email, said: 'If there is an account for ' + email + ', we sent it a 6-digit code. Enter it, and choose a new password.', focus: 'acctRCode' });
       ACCT.resendAt = Date.now() + 60000;
       acctCountdown();
@@ -40776,7 +40984,7 @@ function acctKept() {
     const k = JSON.parse(localStorage.getItem(ACCT_COS_KEY) || 'null');
     if (!k || k.url !== ACCT.how.url) return null;
     const cfg = acctCfgOf(k.list);
-    if (cfg) ACCT.email = k.email === true; // ((1.1.7) the email form, as the web app last said)
+    if (cfg) { ACCT.email = k.email === true; ACCT.check = acctSiteKey(k.check); } // ((1.1.7) the email form, as the web app last said; (1.1.19) and its check for bots)
     return cfg;
   } catch (e) { return null; }
 }
@@ -40802,10 +41010,17 @@ function acctButtons() {
 }
 /* Ask the web app which companies it has (and, 1.1.7, whether it sends email): at the start, and when Account is opened
    (at most once a minute). */
+const acctSiteKey = k => (typeof k === 'string' && /^\dx[A-Za-z0-9_-]{18,24}$/.test(k) ? k : ''); // ((1.1.19) a Turnstile sitekey (a secret is longer), or '')
 async function acctAsk() {
-  if (!CLOUD || !ACCT.how || ACCT.asking || Date.now() - ACCT.asked < 60000) return;
-  ACCT.asking = true;
-  ACCT.asked = Date.now();
+  if (!CLOUD || !ACCT.how) return;
+  if (!ACCT.asking) {
+    if (Date.now() - ACCT.asked < 60000) return;
+    ACCT.asked = Date.now();
+    ACCT.asking = acctAskNow().finally(() => { ACCT.asking = false; });
+  }
+  return ACCT.asking; // ((1.1.19) one on its way is waited for)
+}
+async function acctAskNow() {
   try {
     const wait = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(15000) } : {};
     const r = await fetch(ACCT.how.url, Object.assign({ method: 'GET', credentials: 'omit', cache: 'no-store', redirect: 'follow' }, wait));
@@ -40816,11 +41031,11 @@ async function acctAsk() {
     if (!cfg) { console.error("Account: the web app's list of sign-ins holds what looks like a secret or a token: not used"); return; }
     ACCT.cfg = cfg;
     ACCT.email = a.email === true;
-    try { localStorage.setItem(ACCT_COS_KEY, JSON.stringify({ url: ACCT.how.url, list: Object.keys(cfg.providers).map(id => ({ id, clientId: cfg.providers[id].clientId })), email: ACCT.email })); } catch (e) {}
+    ACCT.check = acctSiteKey(a.check);
+    try { localStorage.setItem(ACCT_COS_KEY, JSON.stringify({ url: ACCT.how.url, list: Object.keys(cfg.providers).map(id => ({ id, clientId: cfg.providers[id].clientId })), email: ACCT.email, check: ACCT.check })); } catch (e) {}
     acctButtons();
     acctPaint();
   } catch (e) { /* (offline, or the web app didn't answer: the companies this device knows stay) */ }
-  finally { ACCT.asking = false; }
 }
 /* (1.1.6) The page at the return address, when the sign-in it was sent back with is the desktop app's (begun there):
    the whole page becomes a card — "Signing you in…" (wait), "You're signed in" (done) or "Sign-in didn't finish" (bad,
@@ -41280,6 +41495,15 @@ function setUpAccount() {
   if (window.mapApp && typeof mapApp.onCloudNeed === 'function') mapApp.onCloudNeed((cid, i, on) => { if (CLOUD && CLOUD.streamNeed) CLOUD.streamNeed(cid, i, on); }); // ((1.1.10, cf) the player waits for that piece: it goes first
   setTimeout(acctStreamGc, 8000); // ((1.1.10, cf) a while after the start: main's cache lets go of what this computer keeps itself now
   if (ACCT_CLOUD_ONLY && !ACCT.held) { try { acctSwHello(); } catch (e) {} } // ((1.1.10, cf) the website: can its service worker answer the player? (cloudsw.js)
+  // ((1.1.19) the check for bots: its frame speaks, and is loaded once an email form is used)
+  if (typeof addEventListener === 'function') { addEventListener('message', acctBotHears); addEventListener('resize', acctBotFit); }
+  // (Cancel: none made ahead for a while, or going on in the form would open the box again)
+  $('acctBotNo').onclick = () => {
+    BOT.rest = Date.now() + 60000;
+    acctBotStop();
+    setTimeout(() => acctFocus({ code: 'acctResend', reset: 'acctRResend', forgot: 'acctResetGo' }[ACCT.step] || 'acctMailGo'), 0);
+  };
+  for (const id of ['acctMail', 'acctReset']) for (const ev of ['focusin', 'input']) $(id).addEventListener(ev, () => acctBotSoon(acctBotFor()));
   acctAsk();
   // ((1.1.7, files) opened again by Use the website: on at Projects, as the click would have)
   let open = '';

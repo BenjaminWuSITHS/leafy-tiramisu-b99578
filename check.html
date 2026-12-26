@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<title>Multi Audio Player</title>
+<!-- (1.1.19) Cloudflare Turnstile, the check that it's a person and not a bot, for the email sign-in (index.html acctBot):
+     https://multiaudioplayer.com/check.html (tools/build-mobile.js copies it to the site). A page of its own, in a frame
+     of the Account page: Turnstile works only on a site's own address, and the desktop app's page is a file — so the app
+     shows this one from the site, and the site uses the same. It keeps nothing and says nothing to anyone but the page
+     around it: only the site itself, or a page that is a file (the desktop app), never another site.
+       in:  { map: 'check', n, go: '<action>', theme: 'light' | 'dark' }   make a token for this action (go: '': no more)
+       out: { map: 'check', ready: true } · { …, n, token } · { …, n, show } (it needs a click) · { …, n, bad }
+     The address's #k= is the widget's sitekey (public). -->
+<style>html,body{margin:0;background:transparent;overflow:hidden}</style>
+</head>
+<body>
+<div id="w"></div>
+<script>
+'use strict';
+(function () {
+  var key = (/(?:^#|&)k=([^&]+)/.exec(location.hash) || [])[1] || '', now = null, api = null;
+  // who is around this page: the browsers that say (ancestorOrigins), else the address it was opened from
+  function around() {
+    if (window.parent === window) return '';
+    var a = location.ancestorOrigins;
+    if (a) return a.length === 1 ? a[0] : '';
+    try { return document.referrer ? new URL(document.referrer).origin : ''; } catch (e) { return ''; }
+  }
+  var from = around(), file = from === 'file://';
+  if (from !== location.origin && !file) return;
+  function tell(m) { m.map = 'check'; window.parent.postMessage(m, file ? '*' : from); }
+  function end() {
+    if (!now) return;
+    var w = now.w;
+    now = null;
+    try { if (w !== undefined) api.remove(w); } catch (e) {}
+  }
+  function start(m) {
+    end();
+    var me = now = { n: m.n, bad: 0, w: undefined };
+    function out(o) { if (now === me) { o.n = me.n; tell(o); } }
+    function over(o) { out(o); if (now === me) setTimeout(function () { if (now === me) end(); }, 0); }
+    try {
+      me.w = api.render('#w', {
+        sitekey: decodeURIComponent(key), action: String(m.go), theme: m.theme === 'dark' ? 'dark' : 'light', size: 'flexible',
+        appearance: 'interaction-only', 'refresh-expired': 'never', 'refresh-timeout': 'never', 'retry-interval': 1500,
+        callback: function (token) { over({ token: token }); },
+        'before-interactive-callback': function () { out({ show: true }); },
+        'after-interactive-callback': function () { out({ show: false }); },
+        'timeout-callback': function () { over({ bad: 'timeout' }); },
+        'unsupported-callback': function () { over({ bad: 'unsupported' }); },
+        // (it tries again by itself after most errors: the second is the end, and one that can't get better is at once)
+        'error-callback': function (code) { if (++me.bad >= 2 || /^(110[12]|400|2001)/.test(String(code))) over({ bad: String(code) }); return true; }
+      });
+    } catch (e) { over({ bad: 'render' }); }
+  }
+  window.addEventListener('message', function (e) {
+    var m = e.data;
+    if (e.source === window.parent && api && m && m.map === 'check' && typeof m.go === 'string') { if (m.go) start(m); else end(); }
+  });
+  window.mapCheckReady = function () { api = window.turnstile; tell({ ready: true }); };
+  var s = document.createElement('script');
+  s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=mapCheckReady';
+  s.async = true;
+  s.onerror = function () { tell({ ready: false }); };
+  document.head.appendChild(s);
+})();
+</script>
+</body>
+</html>
